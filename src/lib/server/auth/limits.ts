@@ -42,6 +42,12 @@ export const deviceLimit = (deviceId: string, userId: number): Limit => ({
 /** Counts codes apart from passwords, so that a right password doesn't clear wrong codes. */
 export const forCodes = (limit: Limit): Limit => ({ ...limit, key: sha256(`code:${limit.key}`) });
 
+/** Counts attempts at `/api/weight` apart from sign-in, so that neither makes the other wait. */
+export const forWeightCodes = (limit: Limit): Limit => ({
+	...limit,
+	key: sha256(`weight:${limit.key}`)
+});
+
 /** The account's limit on codes, which is one count whichever name the person signed in with. */
 export const accountCodeLimit = (userId: number) => forCodes(accountLimit(String(userId)));
 

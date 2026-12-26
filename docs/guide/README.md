@@ -16,6 +16,7 @@
 
 - [Put it on your phone](phone.md)
 - [Log food without a connection](offline.md)
+- [Take weights from a scale](scale.md): a Withings scale through IFTTT, or anything that can send JSON
 - [Connect Claude](connect-claude.md): the Claude app on the web, desktop and phone
 - [Connect Claude Code](connect-claude-code-and-codex.md#set-up-claude-code)
 - [Connect Codex](connect-claude-code-and-codex.md#set-up-codex)

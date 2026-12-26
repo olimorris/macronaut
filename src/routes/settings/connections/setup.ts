@@ -10,3 +10,19 @@ url = "${mcp}"
 bearer_token_env_var = "MACRONAUT_KEY"`
 	};
 }
+
+/** What to paste into each field of IFTTT's "Make a web request". IFTTT fills in the {{ }} parts. */
+export function iftttSetup(origin: string, username: string, code: string) {
+	// IFTTT gives {{ }} and <<< >>> a meaning of its own, and a username can have them in it.
+	const name = JSON.stringify(username).replace(
+		/[{}<>]/g,
+		(character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`
+	);
+	return {
+		url: `${origin}/api/weight`,
+		method: 'POST',
+		contentType: 'application/json',
+		headers: `Authorization: Bearer ${code}`,
+		body: `{"username": ${name}, "weight": "{{Weight}}", "unit": "{{Unit}}", "time": "{{DateAndTime}}"}`
+	};
+}

@@ -86,17 +86,22 @@ describe('signed out', () => {
 		'/.well-known/oauth-authorization-server',
 		'/oauth/token',
 		'/oauth/revoke',
+		'/api/weight',
 		'/offline'
 	])('%s is open', async (path) => {
 		expect((await send(new Device(), path)).reached).toBe(true);
 	});
 
-	test.each(['/mcp/more', '/oauth', '/oauth/token/more', '/.well-known/made-up'])(
-		'%s is closed',
-		async (path) => {
-			expect((await send(new Device(), path)).reached).toBe(false);
-		}
-	);
+	test.each([
+		'/mcp/more',
+		'/oauth',
+		'/oauth/token/more',
+		'/.well-known/made-up',
+		'/api/weight/more',
+		'/api/weights'
+	])('%s is closed', async (path) => {
+		expect((await send(new Device(), path)).reached).toBe(false);
+	});
 
 	test("an app's request to connect is remembered while they sign in", async () => {
 		expect(await send(new Device(), '/oauth/authorize?client_id=app&state=x')).toEqual({

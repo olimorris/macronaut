@@ -68,6 +68,6 @@ If it says the mail server took longer than 7 seconds, check the host and port. 
 1. In Settings, under **People**, press **Manage people**
 2. Press **Remove** next to their name, then confirm
 
-That deletes their account, log, targets, saved meals and fixes to scanned foods, and ends their sign-ins, connections and keys. Foods and recipes they created stay for everyone else, and nobody can edit them any more.
+That deletes their account, log, weights, targets, saved meals and fixes to scanned foods, and ends their sign-ins, connections, keys and weight codes. Foods and recipes they created stay for everyone else, and nobody can edit them any more.
 
 Backups taken before then still hold their data. See [Privacy](../privacy.md#removing-someone).

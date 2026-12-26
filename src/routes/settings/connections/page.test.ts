@@ -6,12 +6,18 @@ import { handle } from '../../../hooks.server.ts';
 import type { User } from '#lib/server/auth/accounts.ts';
 import { finishSignIn } from '#lib/server/auth/sign-in.ts';
 import { addAccount, Device, openTestDatabase, PASSWORD } from '#lib/server/auth/testing.ts';
-import { authenticators, connections, keys } from '#lib/server/db/schema.ts';
+import { authenticators, connections, keys, weightCodes } from '#lib/server/db/schema.ts';
 import { createKey, openWithKey } from '#lib/server/keys/keys.ts';
+import {
+	createWeightCode,
+	listWeightCodes,
+	openWithWeightCode
+} from '#lib/server/keys/weight-codes.ts';
 import { startConnection } from '#lib/server/oauth/connections.ts';
 import type { PageData } from './$types';
 import { actions, load } from './+page.server.ts';
 import Page from './+page.svelte';
+import { iftttSetup } from './setup.ts';
 
 let db: ReturnType<typeof openTestDatabase>;
 let ann: User;
@@ -225,5 +231,101 @@ describe('making a key', () => {
 		const code = turnOnTwoFactor()();
 		await makeKey({ name: '', code });
 		expect(await makeKey({ code })).toHaveProperty('made');
+	});
+});
+
+describe('weight codes', () => {
+	interface CodeReply {
+		status?: number;
+		data?: { weightCode: { problems: Record<string, string> } };
+		madeWeightCode?: { id: string; token: string };
+	}
+
+	const makeCode = async (form: Record<string, string> = {}) =>
+		(await press('makeWeightCode', { name: 'Scale', password: PASSWORD, ...form })) as
+			CodeReply | undefined;
+
+	const allCodes = () => db.select().from(weightCodes).all();
+
+	test('a new one is shown once, with a value for each IFTTT field', async () => {
+		const made = await makeCode();
+		const { token } = made!.madeWeightCode!;
+
+		expect(openWithWeightCode(db, 'ann', token)).toBe(ann.id);
+		const body = (await show(made)).replaceAll('&quot;', '"').replaceAll('&lt;', '<');
+		for (const text of [
+			token,
+			'https://food.example.com/api/weight',
+			'POST',
+			'application/json',
+			`Authorization: Bearer ${token}`,
+			'{"username": "Ann", "weight": "{{Weight}}", "unit": "{{Unit}}", "time": "{{DateAndTime}}"}'
+		]) {
+			expect(body).toContain(`>${text}<`);
+		}
+		expect(await show()).not.toContain('macronaut_');
+	});
+
+	test('without ORIGIN, the URL has the address the page was opened at', async () => {
+		vi.stubEnv('ORIGIN', undefined);
+		expect(await show(await makeCode())).toContain('>http://localhost/api/weight<');
+	});
+
+	test.each(['Ann "the \\ scale" O\'Neil', '{{Weight}} <<<x>>>', 'Zoë 🏋️'])(
+		'the body is valid JSON once IFTTT fills it in, for the username %s',
+		(username) => {
+			const filled = iftttSetup('https://food.example.com', username, 'code')
+				.body.replaceAll('{{Weight}}', '70')
+				.replaceAll('{{Unit}}', 'kg')
+				.replaceAll('{{DateAndTime}}', 'July 8, 2020 at 04:17AM')
+				.replace(/<<<|>>>/g, '');
+
+			expect(JSON.parse(filled)).toEqual({
+				username,
+				weight: '70',
+				unit: 'kg',
+				time: 'July 8, 2020 at 04:17AM'
+			});
+		}
+	);
+
+	test("are listed apart from keys, and nobody can see or end someone else's", async () => {
+		const mine = createWeightCode(db, ann.id, 'My scale');
+		const unused = createWeightCode(db, ann.id, 'Spare');
+		const theirs = createWeightCode(db, ben.id, 'Ben’s scale');
+		openWithWeightCode(db, 'ann', mine.token);
+
+		const body = await show();
+		expect(body).toContain('You have no keys.');
+		expect(body).toMatch(/My scale.*?Added 26 Dec 2026.*?Last used 26 Dec 2026/s);
+		expect(body).toMatch(/Spare.*?Never used/s);
+		expect(body).not.toContain('Ben’s scale');
+
+		expect(await press('endWeightCode', { id: theirs.id })).toMatchObject({ status: 404 });
+		await press('endWeightCode', { id: mine.id });
+		expect(listWeightCodes(db, ann.id).map(({ id }) => id)).toEqual([unused.id]);
+		expect(listWeightCodes(db, ben.id)).toHaveLength(1);
+	});
+
+	test.each([
+		['no name', { name: ' ' }, 'name'],
+		['a wrong password', { password: 'wrong' }, 'password']
+	])('%s makes none, and the problem shows on its own form', async (_, form, field) => {
+		const reply = await makeCode(form as Record<string, string>);
+
+		expect(reply?.status).toBe(400);
+		expect(Object.keys(reply!.data!.weightCode.problems)).toEqual([field]);
+		expect(allCodes()).toEqual([]);
+		const [keyForm, codeForm] = (await show(reply!.data)).split('Make a weight code');
+		expect(keyForm).not.toContain('aria-invalid="true"');
+		expect(codeForm).toContain('aria-invalid="true"');
+	});
+
+	test('with 2FA on, making one needs a code', async () => {
+		const code = turnOnTwoFactor();
+
+		expect((await makeCode())?.data?.weightCode.problems).toHaveProperty('code');
+		expect(allCodes()).toEqual([]);
+		expect(await makeCode({ code: code() })).toHaveProperty('madeWeightCode');
 	});
 });

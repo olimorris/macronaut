@@ -276,6 +276,40 @@ describe('opening the database', () => {
 		expect(has).toEqual([users.map((user) => ({ ...user, weight_unit: 'kg' })), logged]);
 	});
 
+	test('adding weight codes keeps existing accounts, keys and weights as they were', () => {
+		// A migrations folder that stops before the one that adds them.
+		cpSync('drizzle', dir, { recursive: true });
+		const journal = join(dir, 'meta/_journal.json');
+		const { entries, ...rest } = JSON.parse(readFileSync(journal, 'utf8'));
+		const earlier = entries.slice(
+			0,
+			entries.findIndex((entry: { tag: string }) => entry.tag === '0013_add_weight_codes')
+		);
+		writeFileSync(journal, JSON.stringify({ ...rest, entries: earlier }));
+		const path = join(dir, 'test.db');
+		const before = openDatabase(path, dir).$client;
+		before.exec(`
+			INSERT INTO users (id, username, username_key, role, password_hash, created_at)
+				VALUES (1, 'Ann', 'ann', 'member', 'hash', 5);
+			INSERT INTO keys (id, user_id, name, token_hash, scope, created_at)
+				VALUES ('k', 1, 'Laptop', 'hash', 'log:read', 6);
+			INSERT INTO weights (id, user_id, kg, day, time, source, created_at)
+				VALUES ('w', 1, 80.123, '2026-12-26', '07:05', 'typed', 7);
+		`);
+		const rows = (client: typeof before) =>
+			['users', 'keys', 'weights'].map((table) => client.prepare(`SELECT * FROM ${table}`).all());
+		const had = rows(before);
+		before.close();
+
+		const after = openDatabase(path).$client;
+		const has = rows(after);
+		const codes = after.prepare('SELECT * FROM weight_codes').all();
+		after.close();
+
+		expect(has).toEqual(had);
+		expect(codes).toEqual([]);
+	});
+
 	test('a migration that rebuilds a table keeps the rows pointing at it', () => {
 		const path = join(dir, 'test.db');
 		const create = statements(
