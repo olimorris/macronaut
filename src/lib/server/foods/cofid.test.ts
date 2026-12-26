@@ -5,7 +5,8 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { openDatabase, type Db } from '../db';
 import { addLogEntry } from '../db/log';
-import { cofidFoods, cofidServings, logEntries, users } from '../db/schema';
+import { cofidFoods, cofidServings, logEntries } from '../db/schema';
+import { addUser } from '../db/testing';
 import { cofidData, cofidPortions, loadCofidFoods, type CofidFood } from './cofid';
 
 let db: Db;
@@ -80,7 +81,7 @@ test('loading again changes no food, portion or ID, and leaves log entries alone
 	loadCofidFoods(db);
 	const before = everything();
 	const banana = stored('14-318');
-	const userId = db.insert(users).values({}).returning().get().id;
+	const userId = addUser(db);
 	addLogEntry(db, {
 		userId,
 		day: '2026-12-26',
@@ -104,7 +105,7 @@ test('loading again changes no food, portion or ID, and leaves log entries alone
 test('changed data updates foods and portions where they are, not log entries', () => {
 	loadCofidFoods(db, [food], [portion]);
 	const { id } = stored('1-1');
-	const userId = db.insert(users).values({}).returning().get().id;
+	const userId = addUser(db);
 	addLogEntry(db, {
 		userId,
 		day: '2026-12-26',

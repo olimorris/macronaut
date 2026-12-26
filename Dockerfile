@@ -21,6 +21,9 @@ COPY --from=dependencies /app/node_modules ./node_modules
 COPY --from=build /app/build ./build
 COPY package.json ./
 COPY drizzle ./drizzle
+# The password reset command, and the source it runs from.
+COPY scripts ./scripts
+COPY src/lib/server ./src/lib/server
 COPY docker/entrypoint.sh ./docker/
 # The database's folder. A new volume mounted here gets the same owner.
 RUN mkdir /data && chown node:node /data

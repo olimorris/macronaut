@@ -2,17 +2,17 @@
 
 A self-hosted nutrition and calorie tracker, to be installed with Docker.
 
-**In development.** So far it has a home page showing its name, a Settings page where you choose Light, Dark or Match device, and a database holding generic foods. There's no search screen or tracking yet.
+**In development.** So far you can create the admin account, sign in, and choose Light, Dark or Match device on the Settings page. The database holds generic foods. There's no search screen or tracking yet.
 
 ## Install it
 
 You need a Linux box with Docker. Caddy gets the certificate and serves the app over HTTPS, or you can use a Cloudflare Tunnel or your own proxy.
 
-Follow the [install guide](docs/guide/install.md). There's no published image, so Docker builds it on your box.
+Follow the [install guide](docs/guide/install.md). There's no published image, so Docker builds it on your box. Then [create the first account](#create-the-first-account).
 
 ## Run it locally
 
-You need [Node](https://nodejs.org) 24 or later and [Bun](https://bun.sh) (the version in `packageManager` in `package.json`).
+You need [Node](https://nodejs.org) 24.7 or later and [Bun](https://bun.sh) (the version in `packageManager` in `package.json`).
 
 ```sh
 bun install
@@ -22,16 +22,52 @@ bun run dev
 
 `DATABASE_PATH` in `.env` is the path of the SQLite database file. The app needs it: without it, `bun run dev` answers every page with an error and `node build` exits. The app creates the file if it's missing, but not the folder it's in.
 
-Then open the address it prints, usually <http://localhost:5173>.
+Then open the address it prints, usually <http://localhost:5173>. The first time, it asks you to [create the admin account](#create-the-first-account).
 
 To run the built app instead:
 
 ```sh
 bun run build
-DATABASE_PATH=macronaut.db node build
+DATABASE_PATH=macronaut.db ORIGIN=http://localhost:3000 node build
 ```
 
-It serves on <http://localhost:3000>. `node build` doesn't read `.env` by itself, so set the path as above or run `node --env-file=.env build`. Run it from the root of the repo, because it reads the migrations from `drizzle/`.
+It serves on <http://localhost:3000>. Without `ORIGIN` it expects HTTPS, and refuses every form sent over plain HTTP. Use Chrome or Firefox, because Safari doesn't keep the sign-in cookie without HTTPS. `node build` doesn't read `.env` by itself, so set both as above or run `node --env-file=.env build`. Run it from the root of the repo, because it reads the migrations from `drizzle/`.
+
+## Create the first account
+
+While there are no accounts, the server prints a setup code each time it starts:
+
+```
+Macronaut has no accounts yet. Open it in a browser and enter this setup code:
+
+    5AE16F-3BPC32-P1J0HT-3HBE7W
+```
+
+1. Find the code in the server's log. With Docker, run `docker compose logs app`. Otherwise it's in the terminal running `bun run dev` or `node build`. `bun run dev` prints it when you open the first page
+2. Open Macronaut in a browser. It takes you to the setup page
+3. Enter the code, a username and a password of at least 15 characters. The email is optional, and only gives you another way to sign in
+
+You're then signed in as the admin, and sign-up closes. The code stops working, and so does the one from an earlier start.
+
+On the internet, Macronaut needs HTTPS. Browsers won't keep the sign-in cookie without it.
+
+## Reset a password
+
+Macronaut never sends email, so whoever runs the server resets forgotten passwords. Give the command the person's email or username. With Docker, while Macronaut is running:
+
+```sh
+docker compose exec app node scripts/reset-password.ts ann
+```
+
+From source, use the same `DATABASE_PATH` as the server:
+
+```sh
+DATABASE_PATH=macronaut.db node scripts/reset-password.ts ann
+```
+
+It asks for the new password. The server can stay running.
+
+The person is signed out on every device. Any wait after too many wrong guesses at their account is cleared too.
 
 ## Change the database
 

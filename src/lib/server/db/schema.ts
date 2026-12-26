@@ -50,6 +50,11 @@ const userId = () =>
 		.notNull()
 		.references(() => users.id, { onDelete: 'cascade' });
 
+const createdAt = () =>
+	integer('created_at', { mode: 'timestamp_ms' })
+		.notNull()
+		.$defaultFn(() => new Date());
+
 const isGramsOrMl = (name: string, column: AnySQLiteColumn) =>
 	check(name, sql`${column} in ('g', 'ml')`);
 
@@ -57,7 +62,61 @@ const isGramsOrMl = (name: string, column: AnySQLiteColumn) =>
 const isDay = (name: string, column: AnySQLiteColumn) =>
 	check(name, sql`${column} is date(${column})`);
 
-export const users = sqliteTable('users', { id: id() });
+/**
+ * People with an account. Accounts are created in `src/lib/server/auth/accounts.ts`, which keeps
+ * `usernameKey` and `email` in the form that sign-in looks up.
+ */
+export const users = sqliteTable(
+	'users',
+	{
+		id: id(),
+		/** As the person typed it. */
+		username: text('username').notNull(),
+		/** The username with case ignored, so that Ann and ann are the same account. */
+		usernameKey: text('username_key').notNull().unique(),
+		/** With case ignored, like `usernameKey`. */
+		email: text('email').unique(),
+		role: text('role', { enum: ['admin', 'member'] }).notNull(),
+		/** Argon2id, with its parameters and salt. */
+		passwordHash: text('password_hash').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [check('users_role', sql`${t.role} in ('admin', 'member')`)]
+);
+
+/** Devices that are signed in. */
+export const sessions = sqliteTable(
+	'sessions',
+	{
+		/** The database never holds the token itself, so a copy of it can't be used to sign in. */
+		tokenHash: text('token_hash').primaryKey(),
+		userId: userId(),
+		createdAt: createdAt(),
+		lastUsedAt: integer('last_used_at', { mode: 'timestamp_ms' }).notNull()
+	},
+	(t) => [index('sessions_user').on(t.userId)]
+);
+
+/** Which accounts each device has signed in to. Kept after signing out. */
+export const knownDevices = sqliteTable(
+	'known_devices',
+	{
+		tokenHash: text('token_hash').notNull(),
+		userId: userId(),
+		lastSignInAt: integer('last_sign_in_at', { mode: 'timestamp_ms' }).notNull()
+	},
+	(t) => [primaryKey({ columns: [t.tokenHash, t.userId] })]
+);
+
+/** Wrong guesses at passwords, counted per account, visitor address or known device. */
+export const signInLimits = sqliteTable('sign_in_limits', {
+	/** A hash, so that what people type into the sign-in form isn't kept. */
+	key: text('key').primaryKey(),
+	wrongGuesses: integer('wrong_guesses').notNull(),
+	lastGuessAt: integer('last_guess_at', { mode: 'timestamp_ms' }).notNull(),
+	/** No guess is checked before this time. Null when there's no wait. */
+	waitUntil: integer('wait_until', { mode: 'timestamp_ms' })
+});
 
 export const cofidFoods = sqliteTable(
 	'cofid_foods',
@@ -142,9 +201,7 @@ export const logEntries = sqliteTable(
 		...nutrition(),
 		addedBy: text('added_by', { enum: ['person', 'ai'] }).notNull(),
 		isEstimate: integer('is_estimate', { mode: 'boolean' }).notNull(),
-		createdAt: integer('created_at', { mode: 'timestamp_ms' })
-			.notNull()
-			.$defaultFn(() => new Date()),
+		createdAt: createdAt(),
 		// The food it came from, if any. Deleting the food clears the link.
 		cofidFoodId: integer('cofid_food_id').references(() => cofidFoods.id, { onDelete: 'set null' }),
 		offFoodId: integer('off_food_id').references(() => offFoods.id, { onDelete: 'set null' }),
