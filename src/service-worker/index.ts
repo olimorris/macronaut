@@ -1,6 +1,6 @@
 /**
  * Opens the app when the server can't be reached, and keeps the last 7 days up to date. See
- * docs/adr/0010-the-last-7-days-are-kept-on-the-device-for-one-account-at-a-time.md.
+ * docs/adr/0020-the-last-7-days-are-kept-on-the-device-for-one-account-at-a-time.md.
  *
  * Two things are stored: the files listed below, in a cache for this version, and the saved days,
  * through `src/lib/offline/store.ts`. No reply to a page is ever stored.

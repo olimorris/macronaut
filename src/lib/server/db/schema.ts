@@ -121,7 +121,7 @@ export const knownDevices = sqliteTable(
  */
 export const authenticators = sqliteTable('authenticators', {
 	userId: userId().primaryKey(),
-	/** In base32, unencrypted, because the server needs it to check a code (ADR 0008). */
+	/** In base32, unencrypted, because the server needs it to check a code (ADR 0011). */
 	key: text('key').notNull(),
 	createdAt: createdAt(),
 	enabledAt: integer('enabled_at', { mode: 'timestamp_ms' }),
@@ -256,7 +256,7 @@ export const createdFoods = sqliteTable(
 		createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
 		/** As printed on the packet. Two foods can have the same one. */
 		barcode: text('barcode'),
-		/** Set when its creator deletes it, which hides it. The row and its portions stay (ADR 0012). */
+		/** Set when its creator deletes it, which hides it. The row and its portions stay (ADR 0018). */
 		deletedAt: integer('deleted_at', { mode: 'timestamp_ms' })
 	},
 	(t) => [isGramsOrMl('created_foods_per', t.per)]
@@ -288,7 +288,7 @@ export const createdServings = sqliteTable(
 
 /**
  * One person's corrections to an Open Food Facts food. Null here means "not corrected". A value
- * they've made unknown is listed in `madeUnknown` (ADR 0012).
+ * they've made unknown is listed in `madeUnknown` (ADR 0018).
  */
 export const offFixes = sqliteTable(
 	'off_fixes',
@@ -306,7 +306,7 @@ export const offFixes = sqliteTable(
 );
 
 /**
- * A dish made from foods, which anyone on the install can log (ADR 0013). Its nutrition isn't
+ * A dish made from foods, which anyone on the install can log (ADR 0019). Its nutrition isn't
  * stored: it's worked out from its ingredients each time it's read.
  */
 export const recipes = sqliteTable(
@@ -427,7 +427,7 @@ export const savedMeals = sqliteTable(
 );
 
 /**
- * What a saved meal is made of (ADR 0010). A `food` item is a link and an amount, and takes the
+ * What a saved meal is made of (ADR 0016). A `food` item is a link and an amount, and takes the
  * food's name and values when it's logged. A `typed` item has its own, as the total eaten.
  */
 export const savedMealItems = sqliteTable(

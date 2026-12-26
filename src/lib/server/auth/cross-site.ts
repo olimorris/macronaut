@@ -17,7 +17,7 @@ const formTypes = [
 
 /**
  * Whether to refuse a request as a form sent from another site. This is SvelteKit's own check, which
- * is off in `vite.config.ts` because it can't make an exception for an address (ADR 0009).
+ * is off in `vite.config.ts` because it can't make an exception for an address (ADR 0014).
  */
 export function isCrossSiteForm({
 	request,

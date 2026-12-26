@@ -1,6 +1,6 @@
 /**
  * Sends new log entries so that a retry can't store one twice. See
- * docs/adr/0008-log-entry-ids-are-made-on-the-device-and-a-repeated-send-is-stored-once.md.
+ * docs/adr/0013-log-entry-ids-are-made-on-the-device-and-a-repeated-send-is-stored-once.md.
  */
 import type { ActionResult } from '$app/forms';
 

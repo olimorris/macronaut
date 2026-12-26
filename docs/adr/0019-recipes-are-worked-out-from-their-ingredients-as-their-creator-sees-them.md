@@ -8,12 +8,12 @@ paths: ['src/lib/server/recipes/**', 'src/lib/server/foods/**', 'src/routes/reci
 
 ## Context
 
-Someone enters what went into a dish once, and anyone on the install can then log portions of it. Its ingredients are foods from any source. Those change: a created food is edited or deleted, and each person has private fixes to Open Food Facts foods (see [0012](0012-deleting-a-created-food-hides-it-and-a-fix-can-make-a-value-unknown.md)).
+Someone enters what went into a dish once, and anyone on the install can then log portions of it. Its ingredients are foods from any source. Those change: a created food is edited or deleted, and each person has private fixes to Open Food Facts foods (see [0018](0018-deleting-a-created-food-hides-it-and-a-fix-can-make-a-value-unknown.md)).
 
 ## Decision
 
 - A recipe is stored as a name, a number of portions, an optional cooked weight and a list of ingredients, each a link to a food and an amount. Its nutrition isn't stored, and is worked out each time it's read. 1 ml counts as 1 g
-- Recipes join search through a `FoodSource` (see [0004](0004-cofid-ships-inside-the-app-and-every-food-source-joins-search-through-one-interface.md)), as a food per 100 g with a "1 portion" portion. So logging, "Often at" and saved meals treat one as any other food. Log entries and saved meal items have a link column for it
+- Recipes join search through a `FoodSource` (see [0005](0005-cofid-ships-inside-the-app-and-every-food-source-joins-search-through-one-interface.md)), as a food per 100 g with a "1 portion" portion. So logging, "Often at" and saved meals treat one as any other food. Log entries and saved meal items have a link column for it
 - Everyone gets the same numbers: the ones its creator sees, with the creator's fixes and never the reader's. Once the creator is removed, their fixes are gone and the foods' shared values count. Ingredient names are the reader's own, so a fixed name stays private
 - A nutrient that any ingredient doesn't give is unknown in search and in a log entry. The recipe page shows the sum of the known values, marked incomplete
 - A recipe can't contain a recipe

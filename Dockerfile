@@ -23,7 +23,7 @@ COPY --from=dependencies /app/node_modules ./node_modules
 COPY --from=build /app/build ./build
 COPY package.json ./
 COPY drizzle ./drizzle
-# The password reset command, and the source it runs from.
+# The commands that reset a password or turn off 2FA, and the source they run from.
 COPY scripts ./scripts
 COPY src/lib/server ./src/lib/server
 COPY docker/entrypoint.sh ./docker/

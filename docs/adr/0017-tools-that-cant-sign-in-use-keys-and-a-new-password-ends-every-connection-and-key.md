@@ -18,9 +18,9 @@ paths:
 
 ## Context
 
-[0009](0009-apps-connect-through-oauth-and-only-listed-apps-can-ask.md) lets apps connect with OAuth, and only Claude's web, desktop and phone apps are listed. People also want to ask Claude Code and Codex. Those run on the person's own computer and can send a fixed bearer token. They may be used with an install that has no public address and no `ORIGIN`.
+[0014](0014-apps-connect-through-oauth-and-only-listed-apps-can-ask.md) lets apps connect with OAuth, and only Claude's web, desktop and phone apps are listed. People also want to ask Claude Code and Codex. Those run on the person's own computer and can send a fixed bearer token. They may be used with an install that has no public address and no `ORIGIN`.
 
-0009 also left connections working after a password reset, with no screen for ending one. Someone resetting a password because it was stolen would expect everything opened with it to stop.
+0014 also left connections working after a password reset, with no screen for ending one. Someone resetting a password because it was stolen would expect everything opened with it to stop.
 
 ## Decision
 
@@ -40,7 +40,7 @@ paths:
 - `resetPassword` ends every connection and key for the account, in the transaction that changes the password. Any later way to set a password has to go through it
 - Making a key or a connection checks, in the transaction that saves it, that the password hasn't changed since the request was checked. Otherwise one could be saved just after a reset
 
-**Changes to 0009**
+**Changes to 0014**
 
 - "An access token opens only this install's `/mcp`" still holds, but an OAuth access token is no longer the only thing that opens it. A key does too
 - Without `ORIGIN`, `/mcp` still answers 503 to a request with no token. A request with a token that isn't a working key now gets 401

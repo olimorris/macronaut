@@ -1,7 +1,7 @@
 /**
  * Entries added by a call that may be sent twice, such as an AI's. The caller's ID can be one that
  * someone else has used, and a call can add several entries, so it isn't an entry's ID itself. Each
- * entry's ID is worked out from the person, the call and its place in the call. See ADR 0015.
+ * entry's ID is worked out from the person, the call and its place in the call. See ADR 0022.
  */
 import { createHash } from 'node:crypto';
 import { and, asc, between, eq } from 'drizzle-orm';

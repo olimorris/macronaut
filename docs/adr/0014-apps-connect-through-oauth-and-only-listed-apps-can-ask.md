@@ -19,7 +19,7 @@ paths:
 
 ## Context
 
-People want to ask Claude what they've eaten. The Claude app reads other services over MCP, and signs in to them with OAuth. Its servers call Macronaut over the internet, so the install has to be public. Sign-in, 2FA and sessions are our own (see 0005 and 0008).
+People want to ask Claude what they've eaten. The Claude app reads other services over MCP, and signs in to them with OAuth. Its servers call Macronaut over the internet, so the install has to be public. Sign-in, 2FA and sessions are our own (see 0006 and 0011).
 
 ## Decision
 
@@ -53,14 +53,14 @@ People want to ask Claude what they've eaten. The Claude app reads other service
 
 - They all come from `ORIGIN`, never from a request. Without it, connecting apps is off, the server's log says so, and the rest of the app works
 
-**Changes to 0005**
+**Changes to 0006**
 
 - The public list gains `/mcp`, `/oauth/token`, `/oauth/revoke` and the three metadata addresses under `/.well-known/`. The approval page isn't on it
 - SvelteKit's cross-site form check is off. `isCrossSiteForm` makes the same check in `src/hooks.server.ts`, on every request, and lets only `/oauth/token` and `/oauth/revoke` through. Apps' servers post forms there with no `Origin` header. Neither reads cookies, so another site gains nothing by posting to them
 
 ## Alternatives rejected
 
-- **Better Auth's OAuth plugin**: it needs Better Auth's own users and sessions, which 0005 rejected
+- **Better Auth's OAuth plugin**: it needs Better Auth's own users and sessions, which 0006 rejected
 - **`@node-oauth/oauth2-server`**: it fits our requests more easily, but has no metadata documents, resource indicators or revocation. We'd have to write those security checks ourselves
 - **Writing the protocol ourselves**: mistakes in it let people in, and a maintained library already does it
 - **Letting apps register themselves (Dynamic Client Registration)**: MCP has deprecated it and Claude doesn't need it. It would let anyone on the internet add rows to the database

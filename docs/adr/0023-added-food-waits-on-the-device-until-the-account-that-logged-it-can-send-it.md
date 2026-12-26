@@ -19,8 +19,8 @@ paths:
 
 People log food where there's no signal, or when their server is down. The answer to a send can be lost, the app can close at any moment, and the session that sends an entry may not be the one that logged it. This builds on two decisions:
 
-- [0008](0008-log-entry-ids-are-made-on-the-device-and-a-repeated-send-is-stored-once.md) has the device make each entry's ID, and stores a repeat once. It left keeping unanswered IDs to a queue
-- [0010](0010-the-last-7-days-are-kept-on-the-device-for-one-account-at-a-time.md) keeps days on the device, removes them when the account changes, and says where a queue would go
+- [0013](0013-log-entry-ids-are-made-on-the-device-and-a-repeated-send-is-stored-once.md) has the device make each entry's ID, and stores a repeat once. It left keeping unanswered IDs to a queue
+- [0020](0020-the-last-7-days-are-kept-on-the-device-for-one-account-at-a-time.md) keeps days on the device, removes them when the account changes, and says where a queue would go
 
 ## Decision
 
@@ -34,8 +34,8 @@ People log food where there's no signal, or when their server is down. The answe
 
 **What can be added offline**
 
-- `/api/lists` sends the often-logged foods and saved meals. They're kept in 0010's database, so they go when the days do, and carry the owner's change count
-- A page saves them, not the service worker. This changes 0010's rule that pages only read. The write is refused if the owner has changed, by the same check in the same transaction
+- `/api/lists` sends the often-logged foods and saved meals. They're kept in 0020's database, so they go when the days do, and carry the owner's change count
+- A page saves them, not the service worker. This changes 0020's rule that pages only read. The write is refused if the owner has changed, by the same check in the same transaction
 
 **Sending**
 

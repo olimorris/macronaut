@@ -31,6 +31,6 @@ This changes two rules in 0002:
 ## Consequences
 
 - Anything that reads `created_foods` without going through its source has to leave deleted foods out
-- Saved meals with a deleted food still log it, because the meals module reads its row (see [0010](0010-saved-meals-link-to-foods-and-are-private.md))
+- Saved meals with a deleted food still log it, because the meals module reads its row (see [0016](0016-saved-meals-link-to-foods-and-are-private.md))
 - Nothing restores a deleted food yet. Its data is still there if something needs to
 - A new nutrient can be made unknown without another column

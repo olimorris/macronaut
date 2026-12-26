@@ -15,10 +15,10 @@ People eat the same things together, and want to log them in one tap. Foods chan
 - A food item in a saved meal is a link to the food and an amount. Logging takes the food's name and values at that moment, as that person sees them, including their own fix. The amount is read in the food's current unit
 - A typed-in item keeps its own values, as a log entry does
 - A saved meal belongs to one person. Every query is limited to them, and it goes when they do
-- `src/lib/server/meals/` is the one place that reads and writes saved meals. It writes entries through the log module (see [0007](0007-log-entries-go-through-one-module-and-today-follows-the-persons-time-zone.md))
+- `src/lib/server/meals/` is the one place that reads and writes saved meals. It writes entries through the log module (see [0010](0010-log-entries-go-through-one-module-and-today-follows-the-persons-time-zone.md))
 - A deleted created food is hidden and its row kept. Search no longer returns it, so the meals module reads its row, and saved meals with it still log
 - Logging is all or nothing. It's refused if an item's food is gone for good, or the meal has changed since the list was read
-- Entries take their IDs from the device, and ones already saved are skipped before the meal is read (see [0008](0008-log-entry-ids-are-made-on-the-device-and-a-repeated-send-is-stored-once.md))
+- Entries take their IDs from the device, and ones already saved are skipped before the meal is read (see [0013](0013-log-entry-ids-are-made-on-the-device-and-a-repeated-send-is-stored-once.md))
 
 ## Alternatives rejected
 

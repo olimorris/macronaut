@@ -1,7 +1,7 @@
 /**
  * The one place that reads and writes saved meals. As in the log module, callers say whose, and
  * every query is limited to that person, so someone else's meal ID finds nothing. Entries are
- * written through the log module. See ADR 0010.
+ * written through the log module. See ADR 0016.
  */
 import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';

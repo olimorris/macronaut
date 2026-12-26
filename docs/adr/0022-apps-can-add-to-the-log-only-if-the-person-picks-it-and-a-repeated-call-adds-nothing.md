@@ -46,10 +46,10 @@ People want to tell Claude or Codex what they ate and have it logged. Until now 
 
 **What this changes**
 
-- In [0009](0009-apps-connect-through-oauth-and-only-listed-apps-can-ask.md), `log:read` is no longer the only scope, and a connection no longer gets the scope the app asked for. It gets the one the person picked. The rest of 0009 still holds
-- In [0010](0010-an-app-that-asks-for-too-much-gets-only-the-scopes-macronaut-has.md), a request that names no scope is no longer treated as asking for `log:read`. One that asks only for `log:add` is refused, as there's no such choice
-- In [0011](0011-tools-that-cant-sign-in-use-keys-and-a-new-password-ends-every-connection-and-key.md), `KEY_SCOPES` is gone. Keys are offered the same `PERMISSIONS` as apps
-- [0008](0008-log-entry-ids-are-made-on-the-device-and-a-repeated-send-is-stored-once.md) still holds for the app. Over MCP, the caller's ID isn't the entry's ID
+- In [0014](0014-apps-connect-through-oauth-and-only-listed-apps-can-ask.md), `log:read` is no longer the only scope, and a connection no longer gets the scope the app asked for. It gets the one the person picked. The rest of 0014 still holds
+- In [0015](0015-an-app-that-asks-for-too-much-gets-only-the-scopes-macronaut-has.md), a request that names no scope is no longer treated as asking for `log:read`. One that asks only for `log:add` is refused, as there's no such choice
+- In [0017](0017-tools-that-cant-sign-in-use-keys-and-a-new-password-ends-every-connection-and-key.md), `KEY_SCOPES` is gone. Keys are offered the same `PERMISSIONS` as apps
+- [0013](0013-log-entry-ids-are-made-on-the-device-and-a-repeated-send-is-stored-once.md) still holds for the app. Over MCP, the caller's ID isn't the entry's ID
 
 ## Alternatives rejected
 
@@ -62,7 +62,7 @@ People want to tell Claude or Codex what they ate and have it logged. Until now 
 
 ## Consequences
 
-- A call sent again after all its entries have been removed logs them again, as in 0008
+- A call sent again after all its entries have been removed logs them again, as in 0013
 - An AI that uses one ID for two different foods logs only the first. The reply says so, and shows what was saved
 - An estimate with a short, common name is often refused, because it matches something
 - A new permission is an entry in `PERMISSIONS`, and needs a new approval

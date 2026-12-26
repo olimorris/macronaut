@@ -18,7 +18,7 @@ An app can ask for scopes Macronaut doesn't have, such as `openid`, along with `
 - `oidc-provider` checks the request as the app sent it, and the scopes are dropped after that
 - A connection is kept only if Allow ends with a code for the app
 
-This adds to [0009](0009-apps-connect-through-oauth-and-only-listed-apps-can-ask.md) and replaces none of it.
+This adds to [0014](0014-apps-connect-through-oauth-and-only-listed-apps-can-ask.md) and replaces none of it.
 
 ## Alternatives rejected
 

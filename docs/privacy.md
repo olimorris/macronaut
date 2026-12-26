@@ -1,0 +1,92 @@
+# Privacy
+
+Macronaut runs on a box that you, or someone you trust, control. This page says what it stores, where, and what leaves that box.
+
+Macronaut sends no email, no usage statistics and no crash reports. Nothing goes to the people who wrote it.
+
+## Who can see what
+
+- **You** see your own log, targets, saved meals and fixes to scanned foods
+- **Everyone on your install** can find the foods and recipes anyone creates, and the products anyone has looked up
+- **The admin** sees each person's username and when they joined, and can remove them. The app shows them nobody's log
+- **Whoever runs the server** can read everything. The database and backups aren't encrypted
+
+## What's stored on the server
+
+It's all in one SQLite database file on your box. With Docker it's on a volume called `data`.
+
+- **Your account:** username, email if you gave one, a hash of your password, when you joined, your time zone and which number you like to see first
+- **Your log:** what you ate, how much, the nutrition, which day and meal, and whether an AI added it. Also your targets, saved meals and fixes to scanned foods
+- **Foods and recipes:** the generic foods that ship with the app, products looked up in Open Food Facts, and foods and recipes people create, with who created them
+- **Signing in:** which devices are signed in or have signed in before, and counts of wrong guesses. Devices, and the usernames and addresses that guesses are counted against, are stored as hashes
+- **Two-factor sign-in:** the key your authenticator app uses, **unencrypted**, and hashes of your unused recovery codes
+- **Invites, connected apps and keys:** hashes of the links, codes, tokens and keys, so a copy of the database can't be used to get in. Also each app's or key's name, what it may do, and when it was added and last used
+
+Macronaut keeps no log of requests. Its own log, which `docker compose logs app` shows, has the setup code before the first account exists, backup messages and errors. Errors can include details of what went wrong. The bundled Caddy keeps no access log, though its error messages can include a visitor's address.
+
+## Backups
+
+- A full copy of the database is saved every night, and the last 14 are kept
+- Another is saved before an upgrade changes the database. These are kept until you delete them
+- They're on your box: on a Docker volume called `backups`, or in the folder you set in `BACKUPS_PATH`. From source, they're in `backups/` next to the database
+- They aren't encrypted, and hold everything above for everyone
+
+Copies you make yourself, such as [copies off the box](guide/backups.md#copy-backups-off-the-box), are yours to look after.
+
+## Removing someone
+
+Removing a person deletes their account, log, targets, saved meals, fixes, sign-ins, connections and keys from the database. Foods and recipes they created stay, without their name. Backups taken before still hold their data: nightly ones until 14 newer ones replace them, and pre-upgrade ones until you delete them.
+
+## What's stored on your phone or computer
+
+- **Cookies** that keep you signed in, remember that this device has signed in before (up to 400 days, even after signing out), and hold your time zone
+- **Your last 7 days**, and the foods you often log and saved meals, so that the app works without a connection. They're removed when you sign out, or someone else signs in
+- **Food waiting to be sent**, if you logged it offline. It stays until it's sent or you sign out
+- **The app's own files**, and your Light or Dark choice
+
+The camera's picture is read in the browser to find a barcode. It's never stored or sent.
+
+## Sent to Open Food Facts
+
+Your server, not your phone, asks [Open Food Facts](https://world.openfoodfacts.org), and only when:
+
+- someone scans or types a barcode that your install doesn't have, as a saved product or a created food
+- someone presses **Search Open Food Facts**. Nothing is searched while you type
+- someone presses **Refresh from Open Food Facts**
+
+It sends the barcode or the words searched for, which details it wants back, Macronaut's name and version, and your `OPEN_FOOD_FACTS_CONTACT` if you set one. They also see your server's address, as any site would. They don't get anyone's name, account or log.
+
+If you press a link to Open Food Facts in the app, your browser visits their site like any other.
+
+## Sent to an AI company
+
+Nothing, until someone connects one to their own account. Then what the AI reads or adds goes to the company that runs it: Anthropic for Claude and Claude Code, OpenAI for Codex, or whoever runs the model behind another tool. Their privacy terms cover it from there.
+
+Depending on what you ask, that's:
+
+- the days you ask about: what you ate, how much, the nutrition and your targets
+- summaries of a period, including the foods you log most
+- searches: matching foods and recipes, including ones other people on your install created, and your own saved meals
+- what it adds or changes in your log, and foods it creates
+- what you type to the AI itself
+
+It only ever gets the log of the person who connected it. It isn't given your username, email or password. A **Read and add** connection can change your log. You can end any connection or key in Settings, under Connections. That stops new reading, but what was already read stays with the company.
+
+To connect the Claude app, your server also fetches a description of that app from `claude.ai`. The request says nothing about you.
+
+## What Cloudflare can see
+
+Some ways of installing put Cloudflare in front of your box. Cloudflare then decrypts the traffic on the way through, so it **can read all of it**: passwords and codes, your sign-in cookie, your food log, invite links, keys, and what an AI reads.
+
+| Setup                                                                                                                                                          | What Cloudflare sees                            |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| [Cloudflare Origin Certificate](guide/install.md#cloudflare-origin-certificate)                                                                                | All traffic                                     |
+| [Cloudflare Tunnel](guide/install.md#cloudflare-tunnel)                                                                                                        | All traffic                                     |
+| [Your own proxy](guide/install.md#your-own-proxy) or [proxy in Docker](guide/install.md#your-own-proxy-in-docker), with your domain proxied through Cloudflare | All traffic                                     |
+| [Caddy with Let's Encrypt](guide/install.md#caddy-with-lets-encrypt), with Cloudflare DNS set to "DNS only"                                                    | That your domain was looked up, not the traffic |
+
+Without Cloudflare, it sees nothing. Any other proxy, CDN or tunnel service you put in front can see the same as Cloudflare would.
+
+## Getting a certificate
+
+With the Let's Encrypt setup, Caddy asks a certificate authority for a certificate for your domain. Domains with certificates are listed publicly.

@@ -1,4 +1,4 @@
-// Turns 2FA off for an account. See "Turn off 2FA for someone" in the README.
+// Turns 2FA off for an account. See docs/guide/locked-out.md.
 //
 //     node scripts/turn-off-2fa.ts <email or username>
 import { removeTwoFactor } from '../src/lib/server/two-factor/store.ts';

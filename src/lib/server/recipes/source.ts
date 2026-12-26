@@ -1,6 +1,6 @@
 /**
  * Recipes as a source of food: a food per 100 g with a "1 portion" portion. Its values are worked
- * out from its ingredients as its creator sees them, so everyone gets the same numbers (ADR 0013).
+ * out from its ingredients as its creator sees them, so everyone gets the same numbers (ADR 0019).
  */
 import { asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { Db } from '../db/index.ts';

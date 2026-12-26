@@ -2,7 +2,7 @@
  * The only code that keeps days on the device, and the lists of what can be added. They belong to
  * one account, and can be fetched again. Entries waiting to be sent can't, so those are in
  * `queue.ts`. See
- * docs/adr/0010-the-last-7-days-are-kept-on-the-device-for-one-account-at-a-time.md.
+ * docs/adr/0020-the-last-7-days-are-kept-on-the-device-for-one-account-at-a-time.md.
  *
  * The service worker writes the days, and a page writes the lists. Each function is one transaction,
  * so a write for one account can't land after a change to another.
