@@ -27,7 +27,7 @@
 	}
 
 	@media (min-width: 768px) {
-		h1 {
+		:global(:where(:root:not([data-layout='split']))) h1 {
 			font-size: var(--text-title-wide);
 		}
 	}

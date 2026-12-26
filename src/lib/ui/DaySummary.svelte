@@ -1,0 +1,232 @@
+<!-- A day's totals: the ring and macros, the other nutrients and the last 7 days. -->
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import type { DayData } from '#lib/server/offline/days.ts';
+	import CalorieRing from './CalorieRing.svelte';
+	import { fine } from './format.ts';
+	import MacroBar from './MacroBar.svelte';
+	import WeekChart from './WeekChart.svelte';
+
+	interface Props {
+		data: DayData;
+		/** The day was never loaded, so only what's waiting on this device is known. */
+		partial?: boolean;
+		/** False when a saved week no longer ends today. */
+		endsToday?: boolean;
+	}
+
+	let { data, partial = false, endsToday = true }: Props = $props();
+
+	// Tapping the ring swaps it for now. It doesn't change the setting.
+	let showEaten = $derived(data.showEaten);
+
+	const MACROS = [
+		['protein', 'Protein'],
+		['carbs', 'Carbs'],
+		['fat', 'Fat']
+	] as const;
+
+	const OTHERS = [
+		['saturatedFat', 'Saturated fat'],
+		['sugar', 'Sugar'],
+		['fibre', 'Fibre'],
+		['salt', 'Salt']
+	] as const;
+</script>
+
+<aside aria-label="Day summary">
+	<div class="numbers">
+		<div class="phone-only">
+			<CalorieRing
+				eaten={data.totals.calories.value}
+				incomplete={data.totals.calories.incomplete}
+				target={data.targets.calories}
+				bind:showEaten
+			/>
+		</div>
+		<div class="wide-only">
+			<CalorieRing
+				size="desktop"
+				eaten={data.totals.calories.value}
+				incomplete={data.totals.calories.incomplete}
+				target={data.targets.calories}
+				bind:showEaten
+			/>
+		</div>
+		<div class="macros">
+			{#each MACROS as [macro, label] (macro)}
+				<MacroBar
+					name={label}
+					colour={macro}
+					amount={Math.round(data.totals[macro].value)}
+					incomplete={data.totals[macro].incomplete}
+					target={data.targets[macro]}
+				/>
+			{/each}
+		</div>
+	</div>
+
+	{#if !data.hasGoal && !partial}
+		<p class="quiet">
+			No targets for this day. <a href={resolve('/settings')}>Set your daily targets</a>
+		</p>
+	{/if}
+
+	<details class="others">
+		<summary>Saturated fat, sugar, fibre and salt</summary>
+		<dl>
+			{#each OTHERS as [nutrient, label] (nutrient)}
+				<div>
+					<dt>{label}</dt>
+					<dd>
+						{fine(data.totals[nutrient].value)} g{data.totals[nutrient].incomplete
+							? ', incomplete'
+							: ''}
+					</dd>
+				</div>
+			{/each}
+		</dl>
+	</details>
+
+	<div class="week">
+		<WeekChart days={data.week} average={data.average} {endsToday} />
+	</div>
+</aside>
+
+<style>
+	aside,
+	.numbers {
+		display: flex;
+		gap: var(--space-6);
+	}
+
+	aside {
+		flex-direction: column;
+		min-width: 0;
+	}
+
+	.numbers {
+		align-items: center;
+	}
+
+	.macros {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: 14px;
+		min-width: 0;
+	}
+
+	.quiet {
+		margin: 0;
+		color: var(--color-quiet);
+		font-size: var(--text-base);
+		line-height: 1.4;
+	}
+
+	.others {
+		font-size: var(--text-base);
+	}
+
+	.others summary {
+		/* A list item, so it keeps the marker that shows it opens. */
+		display: list-item;
+		min-height: var(--tap);
+		padding: var(--space-3) 0;
+		color: var(--color-quiet);
+		cursor: pointer;
+	}
+
+	dl {
+		margin: 0;
+	}
+
+	dl div {
+		display: flex;
+		justify-content: space-between;
+		padding: var(--space-2) 0;
+		border-top: 1px solid var(--color-line);
+	}
+
+	dd {
+		margin: 0;
+	}
+
+	.week {
+		display: none;
+	}
+
+	/* Each folding layout has its own size of ring. */
+	:global(:root[data-layout='column']) aside {
+		--ring-size: 9.25rem;
+		--ring-number: 2.125rem;
+
+		gap: var(--space-4);
+
+		.numbers {
+			gap: var(--space-5);
+		}
+
+		.macros {
+			gap: var(--space-3);
+		}
+	}
+
+	:global(:root[data-layout='upright']) aside {
+		--ring-size: 12.5rem;
+		--ring-number: 2.75rem;
+
+		.numbers {
+			gap: var(--space-10);
+		}
+
+		.macros {
+			gap: var(--space-5);
+		}
+	}
+
+	/* The ring in the middle of the left side, and the chart at its foot. */
+	:global(:root[data-layout='split']) aside {
+		--ring-size: 11.5rem;
+		--ring-number: 2.625rem;
+
+		flex: 1;
+		gap: var(--space-4);
+
+		.numbers {
+			margin-top: auto;
+			gap: var(--space-6);
+		}
+
+		.macros {
+			gap: var(--space-4);
+		}
+
+		.week {
+			display: block;
+			margin-top: auto;
+		}
+	}
+
+	@media (min-width: 768px) {
+		:global(:where(:root:not([data-layout='split']))) aside {
+			flex: 1 1 17.5rem;
+			order: 1;
+			gap: 2.25rem;
+		}
+
+		:global(:where(:root:not([data-layout='split']))) .numbers {
+			flex-direction: column;
+			align-items: stretch;
+			gap: var(--space-7);
+		}
+
+		:global(:where(:root:not([data-layout='split']))) .macros {
+			gap: 18px;
+		}
+
+		:global(:where(:root:not([data-layout='split']))) .week {
+			display: block;
+		}
+	}
+</style>

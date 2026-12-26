@@ -72,13 +72,7 @@
 
 <div class={['calories', size]}>
 	{#if target === null}
-		<div
-			class="ring"
-			role="img"
-			aria-label={spoken}
-			style:width="{pixels}px"
-			style:height="{pixels}px"
-		>
+		<div class="ring" role="img" aria-label={spoken} style:--ring="{pixels}px">
 			{@render face()}
 		</div>
 	{:else}
@@ -86,8 +80,7 @@
 			type="button"
 			class="ring"
 			aria-label="{spoken}. Show calories {showEaten ? 'left' : 'eaten'}"
-			style:width="{pixels}px"
-			style:height="{pixels}px"
+			style:--ring="{pixels}px"
 			onclick={() => (showEaten = !showEaten)}
 		>
 			{@render face()}
@@ -116,6 +109,9 @@
 
 	.ring {
 		position: relative;
+		/* A folding layout can ask for another size. */
+		width: var(--ring-size, var(--ring));
+		height: var(--ring-size, var(--ring));
 		padding: 0;
 		border: 0;
 		border-radius: 50%;
@@ -125,6 +121,8 @@
 
 	svg {
 		display: block;
+		width: 100%;
+		height: 100%;
 		fill: none;
 	}
 
@@ -162,7 +160,7 @@
 	.number {
 		font-family: var(--font-display);
 		font-weight: 600;
-		font-size: var(--text-ring);
+		font-size: var(--ring-number, var(--text-ring));
 		line-height: 1;
 		letter-spacing: -0.03em;
 	}

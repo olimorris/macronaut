@@ -11,6 +11,7 @@
 	import { addToLog } from '#lib/ui/log.svelte.ts';
 	import { mealAt, type Meal } from '#lib/ui/meals.ts';
 	import Notice from '#lib/ui/Notice.svelte';
+	import SplitDay from '#lib/ui/SplitDay.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
 	import TimeZone from '#lib/ui/TimeZone.svelte';
 	import Camera from './Camera.svelte';
@@ -100,91 +101,93 @@
 
 <TimeZone known={data.timeZone} />
 
-<div class="screen">
-	<div class={['camera', { small: view.name === 'create', none: noCamera }]}>
-		{#if view.name === 'found' || view.name === 'missing' || view.name === 'create'}
-			<!-- Focused, because what had the focus has gone. -->
-			<button
-				type="button"
-				class="round"
-				aria-label="Back to scanning"
-				onclick={scanAgain}
-				{@attach (button) => button.focus()}
-			>
-				<ChevronIcon direction="left" />
-			</button>
-		{:else}
-			<!-- Built with `resolve`, then given its query. -->
-			<!-- eslint-disable svelte/no-navigation-without-resolve -->
-			<a class="round" href={resolve('/add') + back} aria-label="Back to add food">
-				<ChevronIcon direction="left" />
-			</a>
-			<!-- eslint-enable svelte/no-navigation-without-resolve -->
-		{/if}
-		{#if !noCamera && view.name !== 'create'}
-			<div class="picture">
-				<Camera
-					reading={view.name === 'scan' && !problem}
-					onread={lookUp}
-					onproblem={(message) => (noCamera = message)}
-				/>
-			</div>
-		{/if}
-	</div>
+<SplitDay summary={data.summary} account={data.account} route="/scan" {meal}>
+	<div class="screen">
+		<div class={['camera', { small: view.name === 'create', none: noCamera }]}>
+			{#if view.name === 'found' || view.name === 'missing' || view.name === 'create'}
+				<!-- Focused, because what had the focus has gone. -->
+				<button
+					type="button"
+					class="round"
+					aria-label="Back to scanning"
+					onclick={scanAgain}
+					{@attach (button) => button.focus()}
+				>
+					<ChevronIcon direction="left" />
+				</button>
+			{:else}
+				<!-- Built with `resolve`, then given its query. -->
+				<!-- eslint-disable svelte/no-navigation-without-resolve -->
+				<a class="round" href={resolve('/add') + back} aria-label="Back to add food">
+					<ChevronIcon direction="left" />
+				</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			{/if}
+			{#if !noCamera && view.name !== 'create'}
+				<div class="picture">
+					<Camera
+						reading={view.name === 'scan' && !problem}
+						onread={lookUp}
+						onproblem={(message) => (noCamera = message)}
+					/>
+				</div>
+			{/if}
+		</div>
 
-	<div class="sheet">
-		{#if view.name === 'found' && meal}
-			<AmountPanel food={view.food} {meal} {back} onadd={add} />
-		{:else if view.name === 'create'}
-			<FoodForm
-				action="{resolve('/add')}?/create"
-				barcode={view.barcode}
-				submit="Save food"
-				onsaved={(saved) => (view = { name: 'found', food: saved.food as FoodResult })}
-			>
-				{#snippet heading()}
-					<h1>Create a food</h1>
-				{/snippet}
-			</FoodForm>
-		{:else if view.name === 'missing'}
-			<h1>Not found</h1>
-			<p role="alert">
-				Nobody here has added {view.barcode}, and Open Food Facts doesn't have it. Create the food
-				from its label, and the next scan finds it.
-			</p>
-			<div class="ways">
-				<Button size="large" onclick={create}>Create a food</Button>
-				<Button variant="outlined" size="large" onclick={scanAgain}>Scan again</Button>
-			</div>
-		{:else}
-			<h1>Scan a barcode</h1>
-			<!-- Always here, because screen readers only announce changes to a region they know about. -->
-			<p role="status">
-				{#if view.name === 'looking'}
-					Looking it up…
-				{:else if noCamera}
-					{noCamera}
-				{:else if !problem}
-					Hold the barcode inside the frame, or type it.
-				{/if}
-			</p>
-			<form onsubmit={submit} novalidate>
-				<TextField
-					variant="form"
-					label="Barcode"
-					inputmode="numeric"
-					autocomplete="off"
-					error={problem}
-					bind:value={typed}
-				/>
-				<Button type="submit" size="large" disabled={view.name === 'looking'}>Look it up</Button>
-				{#if problem && !noCamera}
+		<div class="sheet">
+			{#if view.name === 'found' && meal}
+				<AmountPanel food={view.food} {meal} {back} onadd={add} />
+			{:else if view.name === 'create'}
+				<FoodForm
+					action="{resolve('/add')}?/create"
+					barcode={view.barcode}
+					submit="Save food"
+					onsaved={(saved) => (view = { name: 'found', food: saved.food as FoodResult })}
+				>
+					{#snippet heading()}
+						<h1>Create a food</h1>
+					{/snippet}
+				</FoodForm>
+			{:else if view.name === 'missing'}
+				<h1>Not found</h1>
+				<p role="alert">
+					Nobody here has added {view.barcode}, and Open Food Facts doesn't have it. Create the food
+					from its label, and the next scan finds it.
+				</p>
+				<div class="ways">
+					<Button size="large" onclick={create}>Create a food</Button>
 					<Button variant="outlined" size="large" onclick={scanAgain}>Scan again</Button>
-				{/if}
-			</form>
-		{/if}
+				</div>
+			{:else}
+				<h1>Scan a barcode</h1>
+				<!-- Always here, because screen readers only announce changes to a region they know about. -->
+				<p role="status">
+					{#if view.name === 'looking'}
+						Looking it up…
+					{:else if noCamera}
+						{noCamera}
+					{:else if !problem}
+						Hold the barcode inside the frame, or type it.
+					{/if}
+				</p>
+				<form onsubmit={submit} novalidate>
+					<TextField
+						variant="form"
+						label="Barcode"
+						inputmode="numeric"
+						autocomplete="off"
+						error={problem}
+						bind:value={typed}
+					/>
+					<Button type="submit" size="large" disabled={view.name === 'looking'}>Look it up</Button>
+					{#if problem && !noCamera}
+						<Button variant="outlined" size="large" onclick={scanAgain}>Scan again</Button>
+					{/if}
+				</form>
+			{/if}
+		</div>
 	</div>
-</div>
+</SplitDay>
 
 <Notice />
 
@@ -194,8 +197,8 @@
 		display: flex;
 		flex: 1;
 		flex-direction: column;
-		margin: calc(-1 * var(--space-7)) calc(-1 * var(--space-5))
-			calc(-1 * (var(--space-7) + var(--safe-bottom)));
+		margin: calc(-1 * var(--page-pad-top)) calc(-1 * var(--page-pad-right))
+			calc(-1 * var(--page-pad-bottom)) calc(-1 * var(--page-pad-left));
 	}
 
 	/* Dark in both themes, as in the mockup. */
@@ -279,8 +282,26 @@
 		gap: var(--space-4);
 	}
 
+	/* Less of the camera and tighter spacing, so the panel fits a short screen. */
+	:global(:root:is([data-layout='column'], [data-layout='split'])) {
+		.camera:not(.none, .small) {
+			min-height: 12rem;
+		}
+
+		.sheet {
+			gap: var(--space-3);
+			padding: var(--space-5) var(--space-4) max(var(--space-6), var(--safe-bottom));
+			--panel-gap: 14px;
+		}
+	}
+
+	/* The navigation column has the strip, and the camera fills its side. */
+	:global(:root[data-layout='split']) .screen {
+		border-radius: 0;
+	}
+
 	@media (min-width: 768px) {
-		.screen {
+		:global(:where(:root:not([data-layout='split']))) .screen {
 			flex: none;
 			width: 100%;
 			max-width: 32rem;
@@ -290,7 +311,7 @@
 			border-radius: 28px;
 		}
 
-		.sheet {
+		:global(:where(:root:not([data-layout='split']))) .sheet {
 			padding-bottom: var(--space-7);
 		}
 	}

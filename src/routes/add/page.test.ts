@@ -373,3 +373,20 @@ test('the address can name a food to choose an amount of', async () => {
 	expect((await open(`/add?food=cofid-${rice}`)).picked).toMatchObject({ name: 'Rice, boiled' });
 	expect((await open('/add?food=cofid-999')).picked).toBeNull();
 });
+
+test('comes with the totals of the day being added to, to show beside it', async () => {
+	await send('add', [
+		['id', uuid()],
+		['day', YESTERDAY],
+		['meal', 'snacks'],
+		['calories', '500']
+	]);
+
+	const { summary, day } = await open(`/add?day=${YESTERDAY}&meal=lunch`);
+
+	expect(day).toBe(YESTERDAY);
+	expect(summary.day).toBe(YESTERDAY);
+	expect(summary.totals.calories.value).toBe(500);
+	expect(summary.week.map((one) => one.calories)).toEqual([0, 0, 0, 0, 0, 500, 0]);
+	expect((await open('/add')).summary.totals.calories.value).toBe(0);
+});

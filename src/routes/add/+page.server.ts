@@ -16,6 +16,7 @@ import {
 	refresh,
 	searchOpenFoodFacts
 } from '#lib/server/open-food-facts/index.ts';
+import { loadDay } from '#lib/server/offline/days.ts';
 import { readBarcode } from '#lib/ui/barcode.ts';
 import { parseNumber } from '#lib/ui/format.ts';
 import { isMeal } from '#lib/ui/meals.ts';
@@ -25,8 +26,10 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = ({ locals, cookies, url }) => {
 	const db = getDb();
 	const userId = locals.user!.id;
-	const { today, timeZone } = todayFor(db, userId, cookies.get(TIME_ZONE_COOKIE));
-	const day = url.searchParams.get('day');
+	const now = todayFor(db, userId, cookies.get(TIME_ZONE_COOKIE));
+	const { today, timeZone } = now;
+	const asked = url.searchParams.get('day');
+	const day = asked && isDay(asked) ? asked : today;
 	const meal = url.searchParams.get('meal');
 
 	const find = foodFinder(db, userId);
@@ -38,7 +41,9 @@ export const load: PageServerLoad = ({ locals, cookies, url }) => {
 		picked: find(source, Number(foodId)) ?? null,
 		timeZone,
 		today,
-		day: day && isDay(day) ? day : today,
+		day,
+		/** The day's totals, shown beside this screen on a folding phone opened on its side. */
+		summary: loadDay(db, userId, day, now),
 		/** Null to have the device pick one from its own clock. */
 		meal: isMeal(meal) ? meal : null,
 		// Every meal's, so that changing the meal doesn't wait for the server.

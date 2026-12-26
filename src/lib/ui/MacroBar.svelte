@@ -73,12 +73,12 @@
 	}
 
 	@media (min-width: 768px) {
-		.macro {
+		:global(:where(:root:not([data-layout='split']))) .macro {
 			gap: var(--space-2);
 			font-size: var(--text-base);
 		}
 
-		.track {
+		:global(:where(:root:not([data-layout='split']))) .track {
 			height: 8px;
 		}
 	}

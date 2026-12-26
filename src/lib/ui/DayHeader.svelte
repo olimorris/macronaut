@@ -6,22 +6,42 @@
 	import { settingsLink } from './navigation.ts';
 	import SettingsIcon from './SettingsIcon.svelte';
 
-	let { day, previous, next }: { day: string; previous: string; next: string } = $props();
+	interface Props {
+		day: string;
+		previous: string;
+		next: string;
+		/** Where the days either side are, when it isn't Today. The page keeps what's typed in it. */
+		href?: (day: string) => string;
+	}
 
-	const dayHref = (day: string) => `${resolve('/')}?day=${day}`;
+	let { day, previous, next, href }: Props = $props();
+
+	const dayHref = (day: string) => href?.(day) ?? `${resolve('/')}?day=${day}`;
 </script>
 
 <!-- The links below are all built with `resolve`, then given their query. -->
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <header>
-	<a class="step previous" href={dayHref(previous)} aria-label="Previous day">
+	<a
+		class="step previous"
+		href={dayHref(previous)}
+		data-sveltekit-keepfocus={href ? true : undefined}
+		data-sveltekit-noscroll={href ? true : undefined}
+		aria-label="Previous day"
+	>
 		<ChevronIcon direction="left" />
 	</a>
 	<h1>
 		<span class="phone-only">{dayTitle(day, 'short')}</span>
 		<span class="wide-only">{dayTitle(day, 'long')}</span>
 	</h1>
-	<a class="step next" href={dayHref(next)} aria-label="Next day">
+	<a
+		class="step next"
+		href={dayHref(next)}
+		data-sveltekit-keepfocus={href ? true : undefined}
+		data-sveltekit-noscroll={href ? true : undefined}
+		aria-label="Next day"
+	>
 		<ChevronIcon direction="right" />
 	</a>
 	<a
@@ -56,16 +76,24 @@
 		width: var(--tap);
 		height: var(--tap);
 		border-radius: var(--radius-pill);
-		background: var(--color-soft);
+		background: var(--color-step, var(--color-soft));
 		color: var(--color-text);
 	}
 
+	:global(:root[data-layout='column']) h1 {
+		font-size: var(--text-logo);
+	}
+
+	:global(:root[data-layout='upright']) h1 {
+		font-size: 1.5rem;
+	}
+
 	@media (min-width: 768px) {
-		header {
+		:global(:where(:root:not([data-layout='split']))) header {
 			justify-content: flex-start;
 		}
 
-		h1 {
+		:global(:where(:root:not([data-layout='split']))) h1 {
 			order: -1;
 			margin-right: auto;
 			font-size: var(--text-title-wide);
@@ -73,7 +101,7 @@
 			text-align: left;
 		}
 
-		.step {
+		:global(:where(:root:not([data-layout='split']))) .step {
 			border: 1px solid var(--color-line);
 			border-radius: var(--radius-small);
 			background: var(--color-bg);

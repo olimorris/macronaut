@@ -1,17 +1,14 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import type { NavLink } from './navigation';
+	import { dayOnScreen } from './day-on-screen.ts';
+	import { dayQuery, type NavLink } from './navigation.ts';
 
 	let { links, current }: { links: NavLink[]; current: string | null } = $props();
 
 	// From Today, "Add food" adds to the day on screen.
-	const query = (href: string) => {
-		if (href !== '/add' || current !== '/') return '';
-		// Without a connection there's no data, so the day is only in the address.
-		const day = page.data.day ?? (page.error && page.url.searchParams.get('day'));
-		return day ? `?day=${day}` : '';
-	};
+	const query = (href: string) =>
+		href === '/add' && current === '/' ? dayQuery(dayOnScreen(page)) : '';
 </script>
 
 <nav class="bottom-bar phone-only" aria-label="Main">
@@ -41,6 +38,11 @@
 		border-top: 1px solid var(--color-line);
 		background: var(--color-bg);
 		font-size: var(--text-base);
+	}
+
+	/* The navigation column takes its place. */
+	:global(:root:is([data-layout='column'], [data-layout='split'])) .bottom-bar {
+		display: none;
 	}
 
 	a {

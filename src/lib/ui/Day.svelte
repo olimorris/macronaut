@@ -9,17 +9,16 @@
 	import type { DayData } from '#lib/server/offline/days.ts';
 	import AmountPanel from './AmountPanel.svelte';
 	import Button from './Button.svelte';
-	import CalorieRing from './CalorieRing.svelte';
 	import CloseIcon from './CloseIcon.svelte';
 	import DayHeader from './DayHeader.svelte';
+	import DaySummary from './DaySummary.svelte';
+	import { folding } from './folding.svelte.ts';
 	import FoodSearch from './FoodSearch.svelte';
 	import { fine, whole } from './format.ts';
 	import { addToLog } from './log.svelte.ts';
-	import MacroBar from './MacroBar.svelte';
 	import { MEAL_LABELS, mealAt, MEALS, type Meal } from './meals.ts';
 	import RefusedElsewhere from './RefusedElsewhere.svelte';
 	import WaitingEntry from './WaitingEntry.svelte';
-	import WeekChart from './WeekChart.svelte';
 
 	interface Props {
 		data: DayData;
@@ -54,21 +53,7 @@
 
 	type Entry = ShownEntry;
 
-	// Tapping the ring swaps it for now. It doesn't change the setting.
-	let showEaten = $derived(data.showEaten);
-
-	const MACROS = [
-		['protein', 'Protein'],
-		['carbs', 'Carbs'],
-		['fat', 'Fat']
-	] as const;
-
-	const OTHERS = [
-		['saturatedFat', 'Saturated fat'],
-		['sugar', 'Sugar'],
-		['fibre', 'Fibre'],
-		['salt', 'Salt']
-	] as const;
+	let folded = $derived(folding());
 
 	const COLUMNS = ['Food', 'Amount', 'kcal', 'Protein', 'Carbs', 'Fat'];
 
@@ -174,10 +159,13 @@
 
 {#snippet line(entry: Entry)}
 	<span>
-		{name(entry)} <span class="quiet">{amount(entry)}</span>
+		{name(entry)}{#if folded && amount(entry)},{/if} <span class="quiet">{amount(entry)}</span>
 		{#if entry.label}<span class="quiet label">{entry.label}</span>{/if}
 	</span>
-	<span>{entry.calories === null ? 'Unknown' : whole(entry.calories)} kcal</span>
+	<span>
+		{entry.calories === null ? 'Unknown' : whole(entry.calories)}
+		<span class={{ 'visually-hidden': folded }}>kcal</span>
+	</span>
 {/snippet}
 
 {#snippet addButton()}
@@ -204,209 +192,166 @@
 	</div>
 {/snippet}
 
-<DayHeader day={data.day} previous={data.previous} next={data.next} />
+<div class="split today">
+	<div class="head">
+		<DayHeader day={data.day} previous={data.previous} next={data.next} />
 
-<RefusedElsewhere {account} day={data.day} />
+		<RefusedElsewhere {account} day={data.day} />
 
-{#if partial}
-	<p class="quiet">
-		This day isn't saved on this device, so only what you've added here shows. You need a connection
-		to see the rest.
-	</p>
-{/if}
-
-<div class="day">
-	<aside aria-label="Day summary">
-		<div class="numbers">
-			<div class="phone-only">
-				<CalorieRing
-					eaten={data.totals.calories.value}
-					incomplete={data.totals.calories.incomplete}
-					target={data.targets.calories}
-					bind:showEaten
-				/>
-			</div>
-			<div class="wide-only">
-				<CalorieRing
-					size="desktop"
-					eaten={data.totals.calories.value}
-					incomplete={data.totals.calories.incomplete}
-					target={data.targets.calories}
-					bind:showEaten
-				/>
-			</div>
-			<div class="macros">
-				{#each MACROS as [macro, label] (macro)}
-					<MacroBar
-						name={label}
-						colour={macro}
-						amount={Math.round(data.totals[macro].value)}
-						incomplete={data.totals[macro].incomplete}
-						target={data.targets[macro]}
-					/>
-				{/each}
-			</div>
-		</div>
-
-		{#if !data.hasGoal && !partial}
+		{#if partial}
 			<p class="quiet">
-				No targets for this day. <a href={resolve('/settings')}>Set your daily targets</a>
+				This day isn't saved on this device, so only what you've added here shows. You need a
+				connection to see the rest.
 			</p>
 		{/if}
-
-		<details class="others">
-			<summary>Saturated fat, sugar, fibre and salt</summary>
-			<dl>
-				{#each OTHERS as [nutrient, label] (nutrient)}
-					<div>
-						<dt>{label}</dt>
-						<dd>
-							{fine(data.totals[nutrient].value)} g{data.totals[nutrient].incomplete
-								? ', incomplete'
-								: ''}
-						</dd>
-					</div>
-				{/each}
-			</dl>
-		</details>
-
-		<div class="wide-only">
-			<WeekChart days={data.week} average={data.average} {endsToday} />
-		</div>
-	</aside>
-
-	<!-- Phones list each meal's foods, and open to the entries. -->
-	<div class="meals phone-only">
-		{#each meals as meal (meal.meal)}
-			{#if meal.entries.length === 0}
-				<div class="meal blank">
-					<div>
-						<h2>{meal.label}</h2>
-						<p class="quiet">Nothing logged yet</p>
-					</div>
-					{#if meal.copy.length > 0}
-						{@render copyButton(meal, 'Copy yesterday')}
-					{/if}
-				</div>
-			{:else}
-				<details class="meal" open={meal.entries.some((e) => e.waiting?.state === 'refused')}>
-					<summary>
-						<span class="title">
-							<span>{meal.label}</span>
-							<span>
-								{whole(meal.calories.value)}{meal.calories.incomplete ? ', incomplete' : ''}
-							</span>
-						</span>
-						<span class="quiet">{meal.entries.map(name).join(', ')}</span>
-						{#if byAi(meal.entries) > 0}
-							<span class="quiet">{byAi(meal.entries)} added by AI</span>
-						{/if}
-						{#if unsent(meal.entries)}
-							<span class="unsent">{unsent(meal.entries)}</span>
-						{/if}
-					</summary>
-					<ul>
-						{#each meal.entries as entry (entry.id)}
-							<li>
-								{#if entry.waiting}
-									<div class="line">{@render line(entry)}</div>
-									<WaitingEntry entry={entry.waiting} />
-								{:else}
-									<a class="line" href={resolve('/today/entry/[id]', { id: entry.id })}>
-										{@render line(entry)}
-									</a>
-								{/if}
-							</li>
-						{/each}
-					</ul>
-					{@render saveButton(meal)}
-				</details>
-			{/if}
-		{/each}
 	</div>
 
-	<div class="tables wide-only">
-		<div class="finder">
-			{#if offline}
-				<p class="quiet">Searching for food needs a connection.</p>
-			{/if}
-			<!-- Kept if the connection drops, with whatever was typed. -->
-			{#if saved}
-				<div>{@render addButton()}</div>
-			{:else}
-				<FoodSearch
-					bind:query
-					onpick={(food) => (picked = food)}
-					instead={picked && meal ? amountPanel : undefined}
-				>
-					{#snippet beside()}
-						{@render addButton()}
-					{/snippet}
-				</FoodSearch>
-			{/if}
-		</div>
+	<div class="day">
+		<DaySummary {data} {partial} {endsToday} />
 
-		{#each meals as meal (meal.meal)}
-			<section>
-				<div class="title">
-					<h2>{meal.label}</h2>
-					{#if meal.entries.length > 0}
-						<span class="quiet">
-							{whole(meal.calories.value)} kcal{meal.calories.incomplete ? ', incomplete' : ''}
-						</span>
-					{/if}
-				</div>
+		<!-- Phones list each meal's foods, and open to the entries. -->
+		<div class="meals phone-only">
+			{#each meals as meal (meal.meal)}
 				{#if meal.entries.length === 0}
-					<div class="empty">
-						<p class="quiet">Nothing logged yet</p>
+					<div class="meal blank">
+						<div>
+							<h2>{meal.label}</h2>
+							<p class="quiet">Nothing logged yet</p>
+						</div>
 						{#if meal.copy.length > 0}
-							{@render copyButton(meal, `Copy yesterday's ${meal.label.toLowerCase()}`)}
+							{@render copyButton(meal, 'Copy yesterday')}
 						{/if}
 					</div>
 				{:else}
-					<table>
-						<thead class={{ 'visually-hidden': meal.meal !== firstWithEntries }}>
-							<tr>
-								{#each COLUMNS as column (column)}
-									<th scope="col">{column}</th>
-								{/each}
-							</tr>
-						</thead>
-						<tbody>
+					<!-- A folding layout lists the foods without a tap, so there's nothing to open or shut. -->
+					<details
+						class="meal"
+						open={folded || meal.entries.some((e) => e.waiting?.state === 'refused')}
+					>
+						<summary
+							tabindex={folded ? -1 : undefined}
+							onclick={(event) => folded && event.preventDefault()}
+						>
+							<span class="title">
+								<span>{meal.label}</span>
+								<span>
+									{whole(meal.calories.value)}{meal.calories.incomplete ? ', incomplete' : ''}
+								</span>
+							</span>
+							{#if !folded}
+								<span class="quiet">{meal.entries.map(name).join(', ')}</span>
+							{/if}
+							<!-- Each food says so itself when they're listed. -->
+							{#if !folded && byAi(meal.entries) > 0}
+								<span class="quiet">{byAi(meal.entries)} added by AI</span>
+							{/if}
+							{#if unsent(meal.entries)}
+								<span class="unsent">{unsent(meal.entries)}</span>
+							{/if}
+						</summary>
+						<ul>
 							{#each meal.entries as entry (entry.id)}
+								<li>
+									{#if entry.waiting}
+										<div class="line">{@render line(entry)}</div>
+										<WaitingEntry entry={entry.waiting} />
+									{:else}
+										<a class="line" href={resolve('/today/entry/[id]', { id: entry.id })}>
+											{@render line(entry)}
+										</a>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+						{@render saveButton(meal)}
+					</details>
+				{/if}
+			{/each}
+		</div>
+
+		<div class="tables wide-only">
+			<div class="finder">
+				{#if offline}
+					<p class="quiet">Searching for food needs a connection.</p>
+				{/if}
+				<!-- Kept if the connection drops, with whatever was typed. -->
+				{#if saved}
+					<div>{@render addButton()}</div>
+				{:else}
+					<FoodSearch
+						bind:query
+						onpick={(food) => (picked = food)}
+						instead={picked && meal ? amountPanel : undefined}
+					>
+						{#snippet beside()}
+							{@render addButton()}
+						{/snippet}
+					</FoodSearch>
+				{/if}
+			</div>
+
+			{#each meals as meal (meal.meal)}
+				<section>
+					<div class="title">
+						<h2>{meal.label}</h2>
+						{#if meal.entries.length > 0}
+							<span class="quiet">
+								{whole(meal.calories.value)} kcal{meal.calories.incomplete ? ', incomplete' : ''}
+							</span>
+						{/if}
+					</div>
+					{#if meal.entries.length === 0}
+						<div class="empty">
+							<p class="quiet">Nothing logged yet</p>
+							{#if meal.copy.length > 0}
+								{@render copyButton(meal, `Copy yesterday's ${meal.label.toLowerCase()}`)}
+							{/if}
+						</div>
+					{:else}
+						<table>
+							<thead class={{ 'visually-hidden': meal.meal !== firstWithEntries }}>
 								<tr>
-									<th scope="row">
-										{#if entry.waiting}
-											<span class="name">{name(entry)}</span>
-										{:else}
-											<a href={resolve('/today/entry/[id]', { id: entry.id })}>{name(entry)}</a>
-										{/if}
-										{#if entry.label}<span class="label">{entry.label}</span>{/if}
-									</th>
-									<td>{amount(entry)}</td>
-									{#each [entry.calories, entry.protein, entry.carbs, entry.fat] as value, column (column)}
-										<td>
-											{#if value === null}
-												<span aria-hidden="true">–</span>
-												<span class="visually-hidden">Unknown</span>
-											{:else}
-												{whole(value)}
-											{/if}
-										</td>
+									{#each COLUMNS as column (column)}
+										<th scope="col">{column}</th>
 									{/each}
 								</tr>
-								{#if entry.waiting}
-									<tr class="under">
-										<td colspan={COLUMNS.length}><WaitingEntry entry={entry.waiting} /></td>
+							</thead>
+							<tbody>
+								{#each meal.entries as entry (entry.id)}
+									<tr>
+										<th scope="row">
+											{#if entry.waiting}
+												<span class="name">{name(entry)}</span>
+											{:else}
+												<a href={resolve('/today/entry/[id]', { id: entry.id })}>{name(entry)}</a>
+											{/if}
+											{#if entry.label}<span class="label">{entry.label}</span>{/if}
+										</th>
+										<td>{amount(entry)}</td>
+										{#each [entry.calories, entry.protein, entry.carbs, entry.fat] as value, column (column)}
+											<td>
+												{#if value === null}
+													<span aria-hidden="true">–</span>
+													<span class="visually-hidden">Unknown</span>
+												{:else}
+													{whole(value)}
+												{/if}
+											</td>
+										{/each}
 									</tr>
-								{/if}
-							{/each}
-						</tbody>
-					</table>
-					{@render saveButton(meal)}
-				{/if}
-			</section>
-		{/each}
+									{#if entry.waiting}
+										<tr class="under">
+											<td colspan={COLUMNS.length}><WaitingEntry entry={entry.waiting} /></td>
+										</tr>
+									{/if}
+								{/each}
+							</tbody>
+						</table>
+						{@render saveButton(meal)}
+					{/if}
+				</section>
+			{/each}
+		</div>
 	</div>
 </div>
 
@@ -422,29 +367,6 @@
 		gap: var(--space-6);
 	}
 
-	aside,
-	.numbers {
-		display: flex;
-		gap: var(--space-6);
-	}
-
-	aside {
-		flex-direction: column;
-		min-width: 0;
-	}
-
-	.numbers {
-		align-items: center;
-	}
-
-	.macros {
-		display: flex;
-		flex: 1;
-		flex-direction: column;
-		gap: 14px;
-		min-width: 0;
-	}
-
 	.quiet {
 		margin: 0;
 		color: var(--color-quiet);
@@ -456,34 +378,6 @@
 	.label {
 		display: block;
 		font-size: var(--text-small);
-	}
-
-	.others {
-		font-size: var(--text-base);
-	}
-
-	.others summary {
-		/* A list item, so it keeps the marker that shows it opens. */
-		display: list-item;
-		min-height: var(--tap);
-		padding: var(--space-3) 0;
-		color: var(--color-quiet);
-		cursor: pointer;
-	}
-
-	dl {
-		margin: 0;
-	}
-
-	dl div {
-		display: flex;
-		justify-content: space-between;
-		padding: var(--space-2) 0;
-		border-top: 1px solid var(--color-line);
-	}
-
-	dd {
-		margin: 0;
 	}
 
 	.meal {
@@ -688,32 +582,120 @@
 		text-decoration: underline;
 	}
 
-	@media (min-width: 768px) {
+	.head {
+		display: contents;
+	}
+
+	:global(:root[data-layout]) {
+		.meal {
+			padding: 0.625rem 0;
+		}
+
+		.meal summary {
+			cursor: default;
+		}
+
+		.meal .title {
+			margin-bottom: 0.125rem;
+		}
+
+		ul {
+			margin: 0;
+		}
+
+		li {
+			border-top: 0;
+		}
+
+		.line {
+			align-items: baseline;
+			min-height: 1.5rem;
+			padding: 0;
+			color: var(--color-quiet);
+		}
+
+		.line .quiet {
+			font-size: inherit;
+		}
+
+		.line .label {
+			font-size: var(--text-small);
+		}
+
+		/* Kept, though the mockups leave it out, and quiet so as not to crowd the list. */
+		.save :global(.button) {
+			margin-block: -0.5rem -0.625rem;
+			border-color: transparent;
+			color: var(--color-accent);
+		}
+
+		.save {
+			padding-top: 0;
+		}
+
+		.blank h2 {
+			font-size: var(--text-medium);
+		}
+
+		.blank .quiet {
+			font-size: var(--text-small);
+		}
+	}
+
+	:global(:root[data-layout='column']) .day {
+		gap: var(--space-4);
+	}
+
+	/* The day on the left and the meals on the right. */
+	:global(:root[data-layout='split']) {
+		.today {
+			grid-template-rows: auto minmax(0, 1fr);
+		}
+
+		.head {
+			--color-step: var(--color-bg);
+
+			display: flex;
+			flex-direction: column;
+			grid-area: 1 / 1;
+			gap: var(--space-4);
+			padding: var(--space-6) var(--space-6) 0;
+			background: var(--color-soft);
+		}
+
 		.day {
+			display: contents;
+		}
+
+		.day > :global(aside) {
+			grid-area: 2 / 1;
+			overflow-y: auto;
+			padding: var(--space-6) var(--space-6) max(var(--space-10), var(--safe-bottom));
+			background: var(--color-soft);
+		}
+
+		.meals {
+			grid-area: 1 / 2 / span 2;
+			min-width: 0;
+			overflow-y: auto;
+			padding: var(--space-6) var(--space-3) max(var(--space-10), var(--safe-bottom)) var(--space-6);
+		}
+
+		.meal:first-child {
+			border-top: 0;
+		}
+	}
+
+	@media (min-width: 768px) {
+		:global(:where(:root:not([data-layout='split']))) .day {
 			flex-direction: row;
 			flex-wrap: wrap;
 			align-items: flex-start;
 			gap: 3rem;
 		}
 
-		.tables {
+		:global(:where(:root:not([data-layout='split']))) .tables {
 			flex: 2 1 30rem;
-		}
-
-		aside {
-			flex: 1 1 17.5rem;
-			order: 1;
-			gap: 2.25rem;
-		}
-
-		.numbers {
-			flex-direction: column;
-			align-items: stretch;
-			gap: var(--space-7);
-		}
-
-		.macros {
-			gap: 18px;
 		}
 	}
 </style>
