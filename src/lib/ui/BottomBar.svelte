@@ -1,0 +1,59 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import type { NavLink } from './navigation';
+
+	let { links, current }: { links: NavLink[]; current: string | null } = $props();
+</script>
+
+<nav class="bottom-bar phone-only" aria-label="Main">
+	{#each links.filter((link) => link.places.includes('bottom-bar')) as link (link.href)}
+		<a
+			href={resolve(link.href as '/')}
+			class={{ prominent: link.prominent }}
+			aria-current={link.href === current ? 'page' : undefined}
+		>
+			{link.label}
+		</a>
+	{/each}
+</nav>
+
+<style>
+	.bottom-bar {
+		position: sticky;
+		bottom: 0;
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		padding: var(--space-3) var(--space-5) var(--space-7);
+		border-top: 1px solid var(--color-line);
+		background: var(--color-bg);
+		font-size: var(--text-base);
+	}
+
+	a {
+		flex: 1;
+		display: grid;
+		place-items: center;
+		min-height: 3.25rem;
+		color: var(--color-quiet);
+		text-decoration: none;
+	}
+
+	a:hover {
+		color: var(--color-text);
+	}
+
+	a[aria-current='page'] {
+		color: var(--color-accent);
+		font-weight: 600;
+	}
+
+	a.prominent {
+		flex: 1.5;
+		border-radius: var(--radius-pill);
+		background: var(--color-accent);
+		color: var(--color-on-accent);
+		font-size: var(--text-large);
+		font-weight: 600;
+	}
+</style>
