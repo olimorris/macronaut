@@ -15,6 +15,7 @@ export const settingsLink: NavLink = { href: '/settings', label: 'Settings', pla
 /** Every navigation link, in the order shown. */
 export const links: NavLink[] = [
 	{ href: '/', label: 'Today', places: ['sidebar', 'bottom-bar'] },
+	{ href: '/foods', label: 'Foods', places: ['sidebar'] },
 	{ href: '/add', label: 'Add food', places: ['bottom-bar'], prominent: true },
 	settingsLink
 ];
@@ -22,6 +23,8 @@ export const links: NavLink[] = [
 /** Pages whose mockup has no bottom bar. */
 export const pagesWithoutBottomBar: PageRouteId[] = [
 	'/add',
+	'/foods/new',
+	'/foods/[source]/[id]',
 	'/meals',
 	'/meals/new',
 	'/meals/[id]',

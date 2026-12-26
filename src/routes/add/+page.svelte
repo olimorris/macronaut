@@ -8,6 +8,7 @@
 	import ChevronIcon from '#lib/ui/ChevronIcon.svelte';
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
 	import DirectEntry from '#lib/ui/DirectEntry.svelte';
+	import FoodForm from '#lib/ui/FoodForm.svelte';
 	import FoodSearch from '#lib/ui/FoodSearch.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import { addToLog } from '#lib/ui/log.svelte.ts';
@@ -23,8 +24,10 @@
 	/** Null until the device has picked one, unless the address says. */
 	let meal = $state<Meal | null>(untrack(() => data.meal));
 	let query = $state('');
-	/** What's open over the list: a food's amount panel, or typed-in values. */
-	let open = $state<{ food: FoodResult; start?: number } | 'direct' | null>(null);
+	/** What's open over the list: a food's amount panel, typed-in values, or a new food. */
+	let open = $state<{ food: FoodResult; start?: number } | 'direct' | 'create' | null>(
+		untrack(() => (data.picked ? { food: data.picked } : null))
+	);
 	/** The often-logged food whose plus button is waiting for the server. */
 	let adding = $state<string | null>(null);
 
@@ -36,6 +39,11 @@
 	// Today's own address has no day, so that it moves on at midnight.
 	let backHref = $derived(
 		data.day === data.today ? resolve('/') : `${resolve('/')}?day=${data.day}`
+	);
+
+	/** Brings someone back here from editing the food that's open. */
+	let back = $derived(
+		`?meal=${meal}${data.day === data.today ? '' : `&day=${data.day}`}` as `?${string}`
 	);
 
 	async function add(what: string, fields: Fields) {
@@ -54,7 +62,7 @@
 		]);
 
 	async function addOpened(amount: number) {
-		if (open !== null && open !== 'direct') await addFood(open.food, amount);
+		if (open !== null && typeof open === 'object') await addFood(open.food, amount);
 	}
 
 	async function addUsual(food: FoodResult, amount: number) {
@@ -141,6 +149,14 @@
 			<Button
 				variant="outlined"
 				size="large"
+				disabled={meal === null}
+				onclick={() => (open = 'create')}
+			>
+				Create a food
+			</Button>
+			<Button
+				variant="outlined"
+				size="large"
 				href="/meals"
 				query="?day={data.day}{meal ? `&meal=${meal}` : ''}"
 			>
@@ -161,8 +177,18 @@
 		<div class="sheet">
 			{#if open === 'direct'}
 				<DirectEntry {meal} onadd={add} />
+			{:else if open === 'create'}
+				<FoodForm
+					action="?/create"
+					submit="Save food"
+					onsaved={(saved) => (open = { food: saved.food as FoodResult })}
+				>
+					{#snippet heading()}
+						<h2 class="form-title">Create a food</h2>
+					{/snippet}
+				</FoodForm>
 			{:else}
-				<AmountPanel food={open.food} start={open.start} {meal} onadd={addOpened} />
+				<AmountPanel food={open.food} start={open.start} {meal} {back} onadd={addOpened} />
 			{/if}
 		</div>
 	{/if}
@@ -244,6 +270,13 @@
 		font-weight: 600;
 	}
 
+	.form-title {
+		color: var(--color-text);
+		font-family: var(--font-display);
+		font-size: 1.625rem;
+		letter-spacing: -0.02em;
+	}
+
 	p {
 		margin: 0;
 		color: var(--color-quiet);
@@ -253,12 +286,13 @@
 
 	.other-ways {
 		display: flex;
+		flex-wrap: wrap;
 		gap: var(--space-2);
 		margin-top: auto;
 	}
 
 	.other-ways :global(.button) {
-		flex: 1;
+		flex: 1 0 auto;
 	}
 
 	/* On a phone the panel sits at the bottom of the screen. */

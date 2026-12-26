@@ -14,6 +14,7 @@ import {
 	users
 } from '#lib/server/db/schema.ts';
 import { addUser } from '#lib/server/db/testing.ts';
+import { deleteFood, saveFix } from '#lib/server/foods/manage.ts';
 import { foodSources } from '#lib/server/foods/sources.ts';
 import { addLogEntry, entriesForDay, updateEntry } from '#lib/server/log/entries.ts';
 import { listMeals, type SavedMeal } from '#lib/server/meals/index.ts';
@@ -242,6 +243,32 @@ describe('logging a saved meal', () => {
 		expect(entries()).toMatchObject([
 			{ name: 'Oat milk', calories: 92, fat: 4, createdFoodId: milk }
 		]);
+	});
+
+	test('still logs a food its creator has deleted, for everyone who saved it', async () => {
+		db.update(createdFoods).set({ createdBy: ben }).run();
+		const hers = await made([food('created', milk, 200)]);
+		const his = await made([food('created', milk, 100)], ben);
+
+		expect(deleteFood(db, ben, milk)).toBe(true);
+
+		expect(await log(tap(hers))).toBeUndefined();
+		expect(await log(tap(his), ben)).toBeUndefined();
+		expect(entries()).toMatchObject([{ name: 'Oat milk', calories: 92, createdFoodId: milk }]);
+		expect(entries(ben)).toMatchObject([{ calories: 46, createdFoodId: milk }]);
+	});
+
+	test('logs a value the person has made unknown as unknown, for them alone', async () => {
+		const hers = await made([food('off', bar, 50)]);
+		const his = await made([food('off', bar, 50)], ben);
+		const original = db.select().from(offFoods).get()!;
+		saveFix(db, ann, bar, { ...original, calories: null });
+
+		await log(tap(hers));
+		await log(tap(his), ben);
+
+		expect(entries()).toMatchObject([{ calories: null, offFoodId: bar }]);
+		expect(entries(ben)).toMatchObject([{ calories: 200, offFoodId: bar }]);
 	});
 });
 

@@ -5,7 +5,7 @@ import BottomBar from './BottomBar.svelte';
 import Button from './Button.svelte';
 import CalorieRing from './CalorieRing.svelte';
 import MacroBar from './MacroBar.svelte';
-import type { NavLink } from './navigation';
+import { links as appLinks, type NavLink } from './navigation';
 import Sidebar from './Sidebar.svelte';
 
 /** The text a person would see, without tags or Svelte's markers. */
@@ -78,6 +78,15 @@ describe('navigation', () => {
 		const bottomBar = text(render(BottomBar, { props: { links, current: '/' } }).body);
 
 		expect(sidebar).toBe('Macronaut Today Settings');
+		expect(bottomBar).toBe('Today Add food');
+	});
+
+	test('Foods is in the sidebar after Today, and not in the bottom bar', () => {
+		const props = { links: appLinks, current: '/settings' };
+		const sidebar = text(render(Sidebar, { props }).body);
+		const bottomBar = text(render(BottomBar, { props }).body);
+
+		expect(sidebar).toBe('Macronaut Today Foods Settings');
 		expect(bottomBar).toBe('Today Add food');
 	});
 

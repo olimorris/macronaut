@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { and, eq } from 'drizzle-orm';
@@ -159,6 +159,45 @@ describe('opening the database', () => {
 		writeMigrations('INSERT INTO missing VALUES (1)');
 
 		expect(() => openDatabase(join(dir, 'test.db'), dir)).toThrow('no such table: missing');
+	});
+
+	test('adding food editing keeps created foods, portions and fixes as they were', () => {
+		// A migrations folder that stops before the one that adds it.
+		cpSync('drizzle', dir, { recursive: true });
+		const journal = join(dir, 'meta/_journal.json');
+		const { entries, ...rest } = JSON.parse(readFileSync(journal, 'utf8'));
+		const earlier = entries.slice(
+			0,
+			entries.findIndex((entry: { tag: string }) => entry.tag === '0008_add_food_editing')
+		);
+		writeFileSync(journal, JSON.stringify({ ...rest, entries: earlier }));
+		const path = join(dir, 'test.db');
+		const before = openDatabase(path, dir).$client;
+		before.exec(`
+			INSERT INTO users (id, username, username_key, role, password_hash, created_at)
+				VALUES (1, 'Ann', 'ann', 'member', '', 0);
+			INSERT INTO created_foods (id, name, per, calories, fat, created_by)
+				VALUES (1, 'Sourdough', 'g', 250, 0, 1);
+			INSERT INTO created_servings (id, food_id, name, multiplier) VALUES (1, 1, '1 slice', 0.4);
+			INSERT INTO off_foods (id, barcode, name, per, calories) VALUES (1, '1', 'Oat bar', 'g', 450);
+			INSERT INTO off_fixes (user_id, food_id, calories) VALUES (1, 1, 400);
+		`);
+		const tables = ['created_foods', 'created_servings', 'off_foods', 'off_fixes'];
+		const rows = (client: typeof before) =>
+			tables.map((table) => client.prepare(`SELECT * FROM ${table}`).all());
+		const had = rows(before);
+		before.close();
+
+		const after = openDatabase(path).$client;
+		const has = rows(after);
+		after.close();
+
+		expect(has).toEqual([
+			[{ ...(had[0][0] as object), barcode: null, deleted_at: null }],
+			had[1],
+			had[2],
+			[{ ...(had[3][0] as object), made_unknown: '[]' }]
+		]);
 	});
 
 	test('a migration that rebuilds a table keeps the rows pointing at it', () => {

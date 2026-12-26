@@ -146,7 +146,8 @@ describe('the often-logged list', () => {
 		expect(text).toContain('Often at dinner');
 		expect(text).toContain('180 g, 234 kcal');
 		expect(body).toContain('aria-label="Add Rice, boiled"');
-		expect(text).not.toMatch(/scan|barcode|recipe|create/i);
+		expect(text).toContain('Create a food');
+		expect(text).not.toMatch(/scan|barcode|recipe/i);
 		expect(text).toContain('Saved meals');
 		expect(body).toContain('href="/meals?day=2026-12-26&amp;meal=dinner"');
 	});
@@ -320,4 +321,52 @@ test('search finds foods with their portions', async () => {
 	expect(result).toMatchObject({
 		foods: [{ source: 'cofid', name: 'Rice, boiled', portions: [{ name: '1 bowl' }] }]
 	});
+});
+
+describe('creating a food', () => {
+	const label: Form = Object.entries({
+		name: 'Sourdough',
+		per: 'g',
+		basis: 'serving',
+		serving: '40',
+		calories: '120',
+		protein: '0',
+		fat: '',
+		'portion-name': '1 slice',
+		'portion-amount': '40'
+	});
+
+	test('answers with the food, ready for an amount of it to be logged', async () => {
+		const result = (await send('create', label)) as { food: { id: number } };
+
+		expect(result.food).toMatchObject({
+			source: 'created',
+			name: 'Sourdough',
+			calories: 300,
+			protein: 0,
+			fat: null,
+			mine: true,
+			portions: [{ name: '1 slice', multiplier: 0.4 }]
+		});
+
+		await send(
+			'add',
+			food(uuid(), result.food.id, 80, { day: YESTERDAY, meal: 'lunch', source: 'created' })
+		);
+		expect(entries(YESTERDAY)).toMatchObject([
+			{ meal: 'lunch', name: 'Sourdough', calories: 240, createdFoodId: result.food.id }
+		]);
+	});
+
+	test('is refused, with what is wrong, without a name', async () => {
+		expect(await send('create', [['per', 'g']])).toMatchObject({
+			status: 400,
+			data: { problems: { name: expect.any(String) } }
+		});
+	});
+});
+
+test('the address can name a food to choose an amount of', async () => {
+	expect((await open(`/add?food=cofid-${rice}`)).picked).toMatchObject({ name: 'Rice, boiled' });
+	expect((await open('/add?food=cofid-999')).picked).toBeNull();
 });

@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import type { SQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../db';
 import {
@@ -10,6 +10,7 @@ import {
 	offFoods,
 	offServings
 } from '../db/schema';
+import type { Nutrient } from '../log/nutrition';
 
 /** A food as one person sees it. Nutrition is per 100 of `per`, and null means unknown. */
 export type SourceFood = {
@@ -24,6 +25,10 @@ export type SourceFood = {
 	sugar: number | null;
 	fibre: number | null;
 	salt: number | null;
+	/** True when the person created this food, so they can edit it. */
+	mine?: boolean;
+	/** True when the person has fixed this food for themselves. */
+	fixed?: boolean;
 };
 
 /** A named serving. Multiply the food's per-100 values by `multiplier` to get its nutrition. */
@@ -76,6 +81,13 @@ const cofid: FoodSource = {
 const fixed = <T>(fix: SQLiteColumn, original: SQLiteColumn): SQL<T> =>
 	sql<T>`coalesce(${fix}, ${original})`;
 
+/** Like `fixed`, except that the person can also have made the value unknown. */
+const fixedNutrient = (nutrient: Nutrient) =>
+	sql<number | null>`case
+		when exists (select 1 from json_each(${offFixes.madeUnknown}) where value = ${nutrient}) then null
+		else ${fixed(offFixes[nutrient], offFoods[nutrient])}
+	end`;
+
 const openFoodFacts: FoodSource = {
 	name: 'off',
 	foods: (db, userId) =>
@@ -84,14 +96,15 @@ const openFoodFacts: FoodSource = {
 				id: offFoods.id,
 				name: fixed<string>(offFixes.name, offFoods.name),
 				per: fixed<'g' | 'ml'>(offFixes.per, offFoods.per),
-				calories: fixed<number | null>(offFixes.calories, offFoods.calories),
-				protein: fixed<number | null>(offFixes.protein, offFoods.protein),
-				carbs: fixed<number | null>(offFixes.carbs, offFoods.carbs),
-				fat: fixed<number | null>(offFixes.fat, offFoods.fat),
-				saturatedFat: fixed<number | null>(offFixes.saturatedFat, offFoods.saturatedFat),
-				sugar: fixed<number | null>(offFixes.sugar, offFoods.sugar),
-				fibre: fixed<number | null>(offFixes.fibre, offFoods.fibre),
-				salt: fixed<number | null>(offFixes.salt, offFoods.salt)
+				calories: fixedNutrient('calories'),
+				protein: fixedNutrient('protein'),
+				carbs: fixedNutrient('carbs'),
+				fat: fixedNutrient('fat'),
+				saturatedFat: fixedNutrient('saturatedFat'),
+				sugar: fixedNutrient('sugar'),
+				fibre: fixedNutrient('fibre'),
+				salt: fixedNutrient('salt'),
+				fixed: sql`${offFixes.userId} is not null`.mapWith(Boolean)
 			})
 			.from(offFoods)
 			.leftJoin(offFixes, and(eq(offFixes.foodId, offFoods.id), eq(offFixes.userId, userId)))
@@ -99,10 +112,21 @@ const openFoodFacts: FoodSource = {
 	portions: portionsFrom(offServings)
 };
 
-/** Foods that people create are shared by everyone on the install. */
+/**
+ * Foods that people create are shared by everyone on the install. A deleted one is left out, so it
+ * can't be found or newly logged.
+ */
 const created: FoodSource = {
 	name: 'created',
-	foods: (db) => db.select(columns(createdFoods)).from(createdFoods).all(),
+	foods: (db, userId) =>
+		db
+			.select({
+				...columns(createdFoods),
+				mine: sql`${createdFoods.createdBy} is ${userId}`.mapWith(Boolean)
+			})
+			.from(createdFoods)
+			.where(isNull(createdFoods.deletedAt))
+			.all(),
 	portions: portionsFrom(createdServings)
 };
 
