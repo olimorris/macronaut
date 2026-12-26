@@ -2,7 +2,7 @@
 
 Macronaut runs on your own Linux box with Docker. There's no published image, so you clone the repo and Docker builds it there.
 
-It's early days: so far you get a home page showing its name, a Settings page where you choose Light, Dark or Match device, and an empty database.
+Macronaut is a calorie and nutrition tracker, still in development. You log what you eat and see each day's meals and totals against your targets. Add food by searching or scanning a barcode, create your own foods and recipes, save meals, and invite other people.
 
 ## Before you start
 
@@ -44,7 +44,7 @@ To switch from one to another later, run `docker compose down` before you edit `
    ```
 
 4. Run `docker compose up -d`
-5. Open `https://macronaut.example.com`
+5. Open `https://macronaut.example.com`, then [create the admin account](#create-the-admin-account)
 
 Caddy gets the certificate and renews it. If the page doesn't load, `docker compose logs caddy` says why.
 
@@ -60,7 +60,7 @@ Cloudflare sits in front of your box and can read all the traffic that passes th
 2. Set the SSL/TLS encryption mode to "Full (strict)"
 3. Under SSL/TLS, Origin Server, create an Origin Certificate for your domain
 4. In the repo on your box, make a `certs` folder. Save the certificate as `certs/origin.pem` and the private key as `certs/origin.key`, then run `chmod 600 certs/origin.key`
-5. Allow ports 80 and 443 only from [Cloudflare's addresses](https://www.cloudflare.com/ips/). Ports that Docker publishes can bypass `ufw`, so a `ufw` rule may do nothing. Use a firewall that Docker's ports obey, such as your hosting provider's
+5. Allow ports 80 and 443 only from [Cloudflare's addresses](https://www.cloudflare.com/ips/). Ports that Docker publishes can bypass `ufw`, so a `ufw` rule may do nothing. Use a firewall that Docker's ports obey, such as your hosting provider's. After step 7, [test it](#test-your-firewall)
 6. In `.env`, set:
 
    ```sh
@@ -70,7 +70,7 @@ Cloudflare sits in front of your box and can read all the traffic that passes th
    ```
 
 7. Run `docker compose up -d`
-8. Open `https://macronaut.example.com`
+8. Open `https://macronaut.example.com`, then [create the admin account](#create-the-admin-account)
 
 The visitor's address comes from `cf-connecting-ip` here. `x-forwarded-for` would give you Cloudflare's address, because Caddy replaces what Cloudflare put there.
 
@@ -90,7 +90,7 @@ Cloudflare sits in front of your box and can read all the traffic that passes th
 2. Run `docker compose up -d`. The app is now on `127.0.0.1:6227`, which only the box itself can reach. If something else on the box uses that port, [change it](#change-the-port)
 3. [Create a tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) and run `cloudflared` on the box itself, not in a container
 4. Give the tunnel a public hostname, your domain, with the service `http://localhost:6227`
-5. Open your domain
+5. Open your domain, then [create the admin account](#create-the-admin-account)
 
 Set `ADDRESS_HEADER` only when visitors can't reach the app except through the tunnel, because otherwise they can fake their address. That's true with the setup above. `XFF_DEPTH` doesn't apply, and you don't need `DOMAIN`.
 
@@ -117,7 +117,7 @@ This is for a proxy running directly on the box. For a proxy in a container, see
    }
    ```
 
-4. Open your domain
+4. Open your domain, then [create the admin account](#create-the-admin-account)
 
 Set `ADDRESS_HEADER` only when visitors can't reach the app except through your proxy, because otherwise they can fake their address. `XFF_DEPTH` is the number of proxies a request goes through: 2 if there's a CDN or load balancer in front of yours. You don't need `DOMAIN`.
 
@@ -143,7 +143,7 @@ This is for Caddy, or another proxy, running in a container on the same box. Mac
    ```
 
 3. Run `docker compose up -d`. If there's no network with that name, it stops and says so
-4. Add this to your Caddyfile, with your domain:
+4. That Caddy may serve other sites, so back up your Caddyfile first. Then add this to it, with your domain:
 
    ```
    macronaut.example.com {
@@ -151,7 +151,13 @@ This is for Caddy, or another proxy, running in a container on the same box. Mac
    }
    ```
 
-5. Reload Caddy:
+5. Check the Caddyfile:
+
+   ```sh
+   docker exec <container> caddy validate --config /etc/caddy/Caddyfile
+   ```
+
+   If it reports an error, fix that before you go on. Then reload Caddy:
 
    ```sh
    docker exec -w /etc/caddy <container> caddy reload
@@ -159,7 +165,7 @@ This is for Caddy, or another proxy, running in a container on the same box. Mac
 
    This expects the Caddyfile at `/etc/caddy/Caddyfile`, where the official image keeps it. If the change doesn't show up, run `docker restart <container>`: a container that mounts the Caddyfile on its own can go on seeing the old file after an edit
 
-6. Open your domain
+6. Open your domain, then [create the admin account](#create-the-admin-account)
 
 Another proxy has to do what [Your own proxy](#your-own-proxy) lists, pointed at `http://macronaut:6227`.
 
@@ -177,7 +183,31 @@ ADDRESS_HEADER=cf-connecting-ip
 
 `XFF_DEPTH` doesn't apply.
 
-This is only safe when nothing but Cloudflare can reach your proxy. Otherwise anyone who finds your box's address can send that header themselves and fake their own. Allow your proxy's ports only from [Cloudflare's addresses](https://www.cloudflare.com/ips/), with a firewall that Docker's ports obey, such as your hosting provider's. `ufw` may do nothing. If your proxy also has to take visitors directly, for another site, leave `ADDRESS_HEADER` unset. The app then sees every visitor as your proxy.
+In Cloudflare, set the SSL/TLS encryption mode to "Full (strict)". Caddy may log a failed `tls-alpn-01` challenge, because that method doesn't work through Cloudflare's proxy. That's fine if "certificate obtained successfully" follows.
+
+This is only safe when nothing but Cloudflare can reach your proxy. Otherwise anyone who finds your box's address can send that header themselves and fake their own. Allow your proxy's ports only from [Cloudflare's addresses](https://www.cloudflare.com/ips/), with a firewall that Docker's ports obey, such as your hosting provider's. `ufw` may do nothing. Then [test it](#test-your-firewall). If your proxy also has to take visitors directly, for another site, leave `ADDRESS_HEADER` unset. The app then sees every visitor as your proxy.
+
+## Create the admin account
+
+The first time you open Macronaut, it asks for a setup code. Find it with:
+
+```sh
+docker compose logs app
+```
+
+A new code is made each time the app starts until the first account exists, so use the latest one. Enter it with a username and a password of at least 15 characters. The email is optional. That account is the admin, and nobody else can sign up without an invite from it.
+
+## Test your firewall
+
+If you've allowed ports 80 and 443 only from Cloudflare, run this from another computer, with your domain and your server's IP address:
+
+```sh
+curl -kI --connect-timeout 5 --resolve <domain>:443:<server IP> https://<domain>
+```
+
+It should fail to connect. If you get headers back, the port is open. Running it on the server proves nothing, because that traffic doesn't pass through your hosting provider's firewall.
+
+A failure only covers the network you ran it from, so also check your provider's rules for both IPv4 and IPv6. Look at UDP port 443 as well as TCP: Macronaut's Caddy publishes both.
 
 ## Change the port
 
