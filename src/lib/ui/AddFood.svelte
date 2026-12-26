@@ -13,6 +13,7 @@
 	import ChevronIcon from './ChevronIcon.svelte';
 	import CloseIcon from './CloseIcon.svelte';
 	import DirectEntry from './DirectEntry.svelte';
+	import { foodName } from './food-name.ts';
 	import FoodForm from './FoodForm.svelte';
 	import FoodSearch from './FoodSearch.svelte';
 	import ListRow from './ListRow.svelte';
@@ -79,7 +80,7 @@
 	/** Only an often-logged food can wait on the device. Any other has to be saved straight away. */
 	const addFood = (food: FoodResult, amount: number, isOften = false) =>
 		add(
-			food.name,
+			foodName(food),
 			[
 				['source', food.source],
 				['foodId', String(food.id)],
@@ -116,7 +117,7 @@
 				<div>
 					{#each often[meal] as { food, amount } (`${food.source}-${food.id}`)}
 						<ListRow
-							title={food.name}
+							title={foodName(food)}
 							detail="{quantity(amount, food.per)}, {kcal(forAmount(food.calories, amount))}"
 							onclick={() => (open = { food, start: amount, often: true })}
 						>
@@ -124,7 +125,7 @@
 								<Button
 									variant="round"
 									tinted
-									label="Add {food.name}"
+									label="Add {foodName(food)}"
 									disabled={adding !== null}
 									onclick={() => addUsual(food, amount)}
 								>

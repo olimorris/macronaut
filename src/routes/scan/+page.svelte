@@ -6,6 +6,7 @@
 	import { ask } from '#lib/ui/ask.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import ChevronIcon from '#lib/ui/ChevronIcon.svelte';
+	import { foodName } from '#lib/ui/food-name.ts';
 	import FoodForm from '#lib/ui/FoodForm.svelte';
 	import { addToLog, undoAdded } from '#lib/ui/log.svelte.ts';
 	import { isMeal, MEAL_LABELS, mealAt, MEALS, type Meal } from '#lib/ui/meals.ts';
@@ -94,12 +95,13 @@
 		if (view.name !== 'found') return;
 		const found = view;
 		const to = meal!;
+		const name = foodName(food);
 		const ids = await addToLog({
 			action: 'add',
 			account: data.account,
 			day: data.day,
 			meal: to,
-			what: food.name,
+			what: name,
 			fields: [
 				['source', food.source],
 				['foodId', String(food.id)],
@@ -109,7 +111,7 @@
 		if (!ids) return;
 		added.unshift({
 			id: ids[0],
-			name: food.name,
+			name,
 			amount: quantity(amount, food.per),
 			meal: to,
 			undoing: false,
@@ -118,7 +120,7 @@
 		gate.hold(found.barcode);
 		// They may have gone back and scanned something else while this was being saved.
 		if (view !== found) return;
-		said = `Added ${food.name} to ${MEAL_LABELS[to].toLowerCase()}`;
+		said = `Added ${name} to ${MEAL_LABELS[to].toLowerCase()}`;
 		scanAgain();
 		// Back up to the camera, ready for the next packet. Open on its side, only this half scrolls.
 		screen.scrollIntoView({ block: 'start' });

@@ -5,6 +5,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { FoodResult } from '#lib/server/foods/search.ts';
+	import { foodName } from './food-name.ts';
 	import ListRow from './ListRow.svelte';
 	import { latestOnly } from './latest.ts';
 	import { post } from './log.svelte.ts';
@@ -74,7 +75,7 @@
 		{:else}
 			{#each answer.result as food (`${food.source}-${food.id}`)}
 				<ListRow
-					title={food.name}
+					title={foodName(food)}
 					detail="{kcal(food.calories)} per 100 {food.per}"
 					onclick={() => onpick(food)}
 				/>

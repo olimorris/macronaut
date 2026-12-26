@@ -8,6 +8,7 @@
 	import ChevronIcon from '#lib/ui/ChevronIcon.svelte';
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
 	import DirectEntry from '#lib/ui/DirectEntry.svelte';
+	import { foodName } from '#lib/ui/food-name.ts';
 	import FoodSearch from '#lib/ui/FoodSearch.svelte';
 	import { sendForm } from '#lib/ui/forms.ts';
 	import ListRow from '#lib/ui/ListRow.svelte';
@@ -79,9 +80,11 @@
 	});
 
 	const itemName = (item: Item) =>
-		item.kind === 'food'
-			? (item.food?.name ?? 'A food that no longer exists')
-			: (item.name ?? 'Typed-in calories');
+		item.kind === 'typed'
+			? (item.name ?? 'Typed-in calories')
+			: item.food
+				? foodName(item.food)
+				: 'A food that no longer exists';
 
 	function detail(item: Item) {
 		if (item.kind === 'food') {
@@ -110,8 +113,9 @@
 	const amountStart = (at: number | undefined) =>
 		items.find(({ key }) => key === at)?.item.amount ?? undefined;
 
-	async function putAmount(amount: number) {
-		if (open?.view === 'amount') put({ kind: 'food', food: open.food, amount }, open.at);
+	/** `food` is the one that's open, with any newer values from refreshing it. */
+	async function putAmount(amount: number, food: FoodResult) {
+		if (open?.view === 'amount') put({ kind: 'food', food, amount }, open.at);
 	}
 
 	async function putTyped(_: string, fields: Fields) {

@@ -195,7 +195,7 @@ describe('opening the database', () => {
 		expect(has).toEqual([
 			[{ ...(had[0][0] as object), barcode: null, deleted_at: null }],
 			had[1],
-			had[2],
+			[{ ...(had[2][0] as object), brand: null }],
 			[{ ...(had[3][0] as object), made_unknown: '[]' }]
 		]);
 	});

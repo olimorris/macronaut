@@ -200,6 +200,74 @@ describe('looking up a barcode', () => {
 	});
 });
 
+describe('the brand', () => {
+	const PRINGLES = { product_name: 'Sour Cream & Onion', brands: 'Pringles, Kellogg’s' };
+
+	/** Beans saved before brands were kept, which Ann has fixed. */
+	async function older() {
+		standIn();
+		const { food } = await scan(BEANS);
+		db.update(offFoods).set({ brand: null }).run();
+		db.insert(offFixes).values({ userId: ann, foodId: food!.id, calories: 99 }).run();
+		return food!;
+	}
+
+	const everythingSaved = () => [savedFoods(), savedPortions(), db.select().from(offFixes).all()];
+
+	test.each<Record<string, string>>([{}, { source: 'off' }])(
+		'is saved apart from the name (%j)',
+		async (how) => {
+			standIn({ products: { [BEANS]: PRINGLES } });
+
+			const { food } = await send('lookup', { barcode: BEANS, ...how });
+
+			expect(food).toMatchObject({ brand: 'Pringles', name: 'Sour Cream & Onion' });
+			expect(savedFoods()).toMatchObject([{ brand: 'Pringles', name: 'Sour Cream & Onion' }]);
+		}
+	);
+
+	test.each([
+		['Pringles', PRINGLES],
+		['', { product_name: 'New name', nutriments: { 'energy-kcal_100g': 1 } }]
+	])('of an older food is filled in once, as %j, and nothing else changes', async (brand, now) => {
+		await older();
+		const [[food], ...rest] = everythingSaved();
+		const requests = standIn({ products: { [BEANS]: now } });
+
+		const { food: shown } = await scan(BEANS);
+
+		expect(shown).toMatchObject({ brand, name: 'In a rich tomato sauce', calories: 99 });
+		expect(everythingSaved()).toEqual([[{ ...food, brand }], ...rest]);
+		expect((await scan(BEANS, ben)).food).toMatchObject({ brand });
+		expect(requests).toHaveLength(1);
+	});
+
+	test.each([
+		['is down', { instead: () => new Response('Sorry', { status: 502 }) }],
+		['says there were too many requests', { instead: () => new Response('', { status: 429 }) }],
+		['no longer has it', { products: { [BEANS]: undefined } }]
+	])('of an older food can wait when Open Food Facts %s', async (_, answers) => {
+		const { id } = await older();
+		const before = everythingSaved();
+		standIn(answers);
+
+		expect((await scan(BEANS)).food).toMatchObject({ id, name: 'In a rich tomato sauce' });
+		expect(everythingSaved()).toEqual(before);
+
+		standIn();
+		expect((await scan(BEANS)).food).toMatchObject({ brand: 'HEINZ BEANZ' });
+	});
+
+	test('of an older food can wait when this minute has no requests left', async () => {
+		const { id } = await older();
+		const requests = standIn();
+		for (let i = 0; i < 15; i++) await scan(UNKNOWN);
+
+		expect((await scan(BEANS)).food).toMatchObject({ id, brand: null });
+		expect(requests).toHaveLength(15);
+	});
+});
+
 describe('refreshing a food', () => {
 	/** Beans that both people have logged, and Ann has fixed. */
 	async function beans() {
@@ -226,6 +294,7 @@ describe('refreshing a food', () => {
 		expect(before.map((rows) => rows.length)).toEqual([1, 2]);
 		const now = {
 			product_name: 'New beans',
+			brands: 'New brand',
 			nutriments: { 'energy-kcal_100g': 70, proteins_100g: 4 },
 			product_quantity: 415,
 			product_quantity_unit: 'g'
@@ -234,8 +303,16 @@ describe('refreshing a food', () => {
 
 		const { food: shown } = await refresh(food);
 
-		expect(shown).toMatchObject({ id: food.id, name: 'New beans', calories: 99, protein: 4 });
-		expect(savedFoods()).toMatchObject([{ id: food.id, calories: 70, protein: 4, salt: null }]);
+		expect(shown).toMatchObject({
+			id: food.id,
+			name: 'New beans',
+			brand: 'New brand',
+			calories: 99,
+			protein: 4
+		});
+		expect(savedFoods()).toMatchObject([
+			{ id: food.id, brand: 'New brand', calories: 70, protein: 4, salt: null }
+		]);
 		expect(savedPortions()).toEqual([
 			{ name: 'Half pack', multiplier: 2.075 },
 			{ name: 'Whole pack', multiplier: 4.15 }

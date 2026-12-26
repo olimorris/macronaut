@@ -313,6 +313,21 @@ describe('fixing an Open Food Facts food', () => {
 	});
 });
 
+test('a fix never stores the brand in the name, however often it is saved', async () => {
+	db.update(offFoods).set({ brand: 'Oaties' }).run();
+
+	for (const calories of ['400', '410']) {
+		const { food } = (await open('off', bar)) as { food: { name: string } };
+		expect(food.name).toBe('Oat bar');
+		await send('save', 'off', bar, { ...asShown, name: food.name, calories });
+	}
+	expect(db.select().from(offFixes).get()).toMatchObject({ name: null, calories: 410 });
+
+	const { body } = render(Page, { props: { data: (await list()) as never } });
+	expect(body).toContain('>Oaties Oat bar<');
+	expect(body).toContain('aria-label="Edit Oaties Oat bar"');
+});
+
 test.each(['save', 'reset', 'delete'] as const)(
 	'a request to %s a CoFID food is refused',
 	async (action) => {

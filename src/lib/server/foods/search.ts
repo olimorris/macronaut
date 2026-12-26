@@ -1,3 +1,4 @@
+import { foodName } from '../../ui/food-name';
 import type { Db } from '../db';
 import { finder, type FoodResult } from './finder';
 import { compareRanks, matcher } from './match';
@@ -6,8 +7,8 @@ import { foodSources, type FoodSource } from './sources';
 export type { FoodResult };
 
 /**
- * Finds foods by name in every source, best first, as the given person should see them. Words can
- * be part-typed and in any order.
+ * Finds foods by brand and name in every source, best first, as the given person should see them.
+ * Words can be part-typed and in any order.
  */
 export function searchFoods(
 	db: Db,
@@ -18,7 +19,7 @@ export function searchFoods(
 	const rank = matcher(query);
 
 	const matches = sources.flatMap((source) => {
-		const found = source.foods(db, userId).filter((food) => rank(food.name, false));
+		const found = source.foods(db, userId).filter((food) => rank(foodName(food), false));
 		if (found.length === 0) return [];
 		const portions = Map.groupBy(
 			source.portions(
@@ -33,7 +34,7 @@ export function searchFoods(
 				multiplier
 			}));
 			return {
-				rank: rank(food.name, own.length > 0)!,
+				rank: rank(foodName(food), own.length > 0)!,
 				result: { source: source.name, ...food, portions: own }
 			};
 		});
@@ -41,7 +42,8 @@ export function searchFoods(
 
 	return matches
 		.sort(
-			(a, b) => compareRanks(a.rank, b.rank) || a.result.name.localeCompare(b.result.name, 'en')
+			(a, b) =>
+				compareRanks(a.rank, b.rank) || foodName(a.result).localeCompare(foodName(b.result), 'en')
 		)
 		.slice(0, limit)
 		.map((match) => match.result);

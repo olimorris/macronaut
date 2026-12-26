@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Device } from '#lib/server/auth/testing.ts';
 import { openDatabase, type Db } from '#lib/server/db/index.ts';
-import { createdFoods } from '#lib/server/db/schema.ts';
+import { createdFoods, offFoods } from '#lib/server/db/schema.ts';
 import { addUser } from '#lib/server/db/testing.ts';
 import { deleteFood } from '#lib/server/foods/manage.ts';
 import { entriesForDay } from '#lib/server/log/entries.ts';
@@ -55,6 +55,19 @@ const entry = (changes: object = {}) => ({
 });
 
 const entries = (userId = ann) => entriesForDay(db, userId, DAY);
+
+test('a food with a brand is logged with it, and changing the brand leaves the entry', async () => {
+	const { id: foodId } = db
+		.insert(offFoods)
+		.values({ barcode: '1', brand: 'Pringles', name: 'Sour Cream & Onion', per: 'g' })
+		.returning()
+		.get();
+	await ask(POST, ann, entry({ item: { kind: 'food', source: 'off', foodId, amount: 30 } }));
+
+	db.update(offFoods).set({ brand: 'Other' }).run();
+
+	expect(entries()).toMatchObject([{ name: 'Pringles Sour Cream & Onion' }]);
+});
 
 test('sending one again stores it once and succeeds, even once its food is gone', async () => {
 	const sent = entry();

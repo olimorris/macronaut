@@ -9,9 +9,10 @@ import { and, eq, isNull } from 'drizzle-orm';
 import type { Db } from '../db/index.ts';
 import { createdFoods, createdServings, offFixes, offFoods } from '../db/schema.ts';
 import { NUTRIENTS, type Nutrient, type Nutrition } from '../log/nutrition.ts';
+import { foodName } from '../../ui/food-name.ts';
 import { editable } from '../../ui/format.ts';
 import { foodFinder } from './search.ts';
-import { ingredientSources, type Portion } from './sources.ts';
+import { ingredientSources, type Portion, type SourceFood } from './sources.ts';
 
 /** What a person says about a food. Nutrition is per 100 of `per`, and null means unknown. */
 export type FoodValues = Nutrition & { name: string; per: 'g' | 'ml' };
@@ -150,7 +151,7 @@ export function myFoods(db: Db, userId: number) {
 	const all = ingredientSources.flatMap((source) =>
 		source.foods(db, userId).map((food) => ({ ...food, source: source.name }))
 	);
-	const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'en');
+	const byName = (a: SourceFood, b: SourceFood) => foodName(a).localeCompare(foodName(b), 'en');
 	return {
 		created: all.filter((food) => food.mine).sort(byName),
 		fixed: all.filter((food) => food.fixed).sort(byName)

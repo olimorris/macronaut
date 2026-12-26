@@ -1,6 +1,7 @@
 import type { ActionResult } from '$app/forms';
 import { render } from 'svelte/server';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import AddFood from './AddFood.svelte';
 import AmountPanel from './AmountPanel.svelte';
 import { latestOnly } from './latest.ts';
 import { addToLog, notice, undoAdded, undoLastAdd } from './log.svelte.ts';
@@ -173,6 +174,20 @@ const food = {
 	salt: null,
 	portions: [{ name: 'Half can', multiplier: 2 }]
 };
+
+test('the brand is in front of the name in "Often at" and the amount panel', () => {
+	const branded = { ...food, brand: 'Heinz' };
+	const often = { breakfast: [], lunch: [], snacks: [], dinner: [{ food: branded, amount: 200 }] };
+	const day = '2026-12-26';
+	const props = { account: '1', day, today: day, meal: 'dinner' as const, often };
+
+	const list = render(AddFood, { props }).body;
+	const panel = render(AddFood, { props: { ...props, picked: branded } }).body;
+
+	expect(list).toContain('>Heinz Baked beans<');
+	expect(list).toContain('aria-label="Add Heinz Baked beans"');
+	expect(panel).toMatch(/<h2[^>]*>Heinz Baked beans</);
+});
 
 test.each([1.1, 0.58])('a portion of %f times 100 g shows as chosen', (multiplier) => {
 	const { body } = render(AmountPanel, {

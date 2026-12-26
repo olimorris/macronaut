@@ -8,6 +8,7 @@
 	import type { Match } from '#lib/server/open-food-facts/index.ts';
 	import { ask } from './ask.ts';
 	import Button from './Button.svelte';
+	import { foodName } from './food-name.ts';
 	import ListRow from './ListRow.svelte';
 	import OffCredit from './OffCredit.svelte';
 	import { kcal } from './portion.ts';
@@ -71,8 +72,8 @@
 		<div>
 			{#each matches as match (match.barcode)}
 				<ListRow
-					title={match.name}
-					detail="{match.brand ? `${match.brand}, ` : ''}{kcal(match.calories)} per 100 {match.per}"
+					title={foodName(match)}
+					detail="{kcal(match.calories)} per 100 {match.per}"
 					onclick={() => pick(match)}
 				/>
 			{/each}

@@ -1,0 +1,1 @@
+ALTER TABLE `off_foods` ADD `brand` text;

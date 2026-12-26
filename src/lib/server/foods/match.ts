@@ -1,15 +1,5 @@
-// Matching and ranking by name. It works on names alone, whichever source they come from.
-
-/** Lower case, without accents or apostrophes, split at anything but letters and digits. */
-function words(text: string): string[] {
-	return (
-		text
-			.normalize('NFD')
-			.replace(/[\p{M}'’]/gu, '')
-			.toLowerCase()
-			.match(/[\p{L}\p{N}]+/gu) ?? []
-	);
-}
+// Matching and ranking by name, whichever source it comes from. A food's name comes with its brand.
+import { words } from '../../ui/food-name';
 
 /** The word, and what it could be the plural of: bananas, tomatoes, berries. */
 function forms(word: string): string[] {

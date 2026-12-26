@@ -10,6 +10,7 @@ const values = (nutriments: object) => read({ nutriments });
 test('a real product becomes a food', () => {
 	expect(readProduct(beans.product)).toEqual({
 		name: 'In a rich tomato sauce',
+		brand: 'HEINZ BEANZ',
 		per: 'g',
 		calories: 81.5,
 		protein: 4.8,
@@ -24,6 +25,14 @@ test('a real product becomes a food', () => {
 			{ name: 'Half pack', multiplier: 1 }
 		]
 	});
+});
+
+test.each([
+	[' Pringles , Kellogg’s', 'Pringles'],
+	[undefined, ''],
+	[['Pringles'], '']
+])('of the brands %j, the brand is %j', (brands, brand) => {
+	expect(read({ brands }).brand).toBe(brand);
 });
 
 test('a value the data leaves out is unknown, and a zero stays zero', () => {

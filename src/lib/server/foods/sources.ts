@@ -16,7 +16,13 @@ import { recipeSource } from '../recipes/source';
 /** A food as one person sees it. Nutrition is per 100 of `per`, and null means unknown. */
 export type SourceFood = {
 	id: number;
+	/** Without the brand. `foodName` puts them together, to show or log. */
 	name: string;
+	/**
+	 * Only for an Open Food Facts food, and empty or null if it isn't known. Foods kept on a device
+	 * by older versions of the app don't have it.
+	 */
+	brand?: string | null;
 	per: 'g' | 'ml';
 	calories: number | null;
 	protein: number | null;
@@ -103,6 +109,7 @@ const openFoodFacts: FoodSource = {
 			.select({
 				id: offFoods.id,
 				name: fixed<string>(offFixes.name, offFoods.name),
+				brand: offFoods.brand,
 				per: fixed<'g' | 'ml'>(offFixes.per, offFoods.per),
 				calories: fixedNutrient('calories'),
 				protein: fixedNutrient('protein'),
