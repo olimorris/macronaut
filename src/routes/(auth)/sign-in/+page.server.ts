@@ -2,15 +2,17 @@ import { fail, redirect } from '@sveltejs/kit';
 import { hasAccounts } from '#lib/server/auth/accounts.ts';
 import { waitMessage } from '#lib/server/auth/limits.ts';
 import { endPendingSignIn, pendingUser } from '#lib/server/auth/pending.ts';
+import { returnAddress, withReturn } from '#lib/server/auth/return-to.ts';
 import { checkPassword, enterCode, finishSignIn } from '#lib/server/auth/sign-in.ts';
 import { getDb } from '#lib/server/db/index.ts';
 import { codeProblem } from '#lib/server/two-factor/manage.ts';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ locals, cookies }) => {
-	if (locals.user) redirect(303, '/');
+export const load: PageServerLoad = ({ locals, cookies, url }) => {
+	const returnTo = returnAddress({ url });
+	if (locals.user) redirect(303, returnTo ?? '/');
 	if (!hasAccounts(getDb())) redirect(303, '/setup');
-	return { needsCode: pendingUser(getDb(), cookies) !== undefined };
+	return { needsCode: pendingUser(getDb(), cookies) !== undefined, returnTo };
 };
 
 export const actions: Actions = {
@@ -30,22 +32,24 @@ export const actions: Actions = {
 		}
 
 		const { needsCode } = finishSignIn(db, event.cookies, result.user);
-		redirect(303, needsCode ? '/sign-in' : '/');
+		const returnTo = returnAddress(event);
+		redirect(303, needsCode ? withReturn('/sign-in', returnTo) : (returnTo ?? '/'));
 	},
 
 	async code(event) {
+		const returnTo = returnAddress(event);
 		const form = await event.request.formData();
 		const result = enterCode(getDb(), event, String(form.get('code') ?? ''));
 		// Too long has passed since the password, so this shows the password form again.
-		if ('expired' in result) redirect(303, '/sign-in');
+		if ('expired' in result) redirect(303, withReturn('/sign-in', returnTo));
 
 		const error = codeProblem(result);
 		if (error) return fail('wait' in result ? 429 : 400, { error });
-		redirect(303, '/');
+		redirect(303, returnTo ?? '/');
 	},
 
-	startAgain({ cookies }) {
-		endPendingSignIn(getDb(), cookies);
-		redirect(303, '/sign-in');
+	startAgain(event) {
+		endPendingSignIn(getDb(), event.cookies);
+		redirect(303, withReturn('/sign-in', returnAddress(event)));
 	}
 };

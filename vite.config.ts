@@ -10,7 +10,10 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter()
+			adapter: adapter(),
+			// SvelteKit's cross-site check has no way to let the token endpoint through. The same check is
+			// in `src/lib/server/auth/cross-site.ts`, which `src/hooks.server.ts` runs on every request.
+			csrf: { trustedOrigins: ['*'] }
 		})
 	]
 });

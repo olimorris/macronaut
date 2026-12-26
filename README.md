@@ -14,6 +14,12 @@ Follow the [install guide](docs/guide/install.md). There's no published image, s
 
 The app saves a full copy of its database every night and keeps the last 14. It also saves one before an upgrade changes the database. The [backup guide](docs/guide/backups.md) covers restoring one and copying them off the box.
 
+## Connect Claude
+
+The Claude app can read your food log and goals, and answer "what have I eaten today?". It can't change anything. Your install has to be reachable from the internet, and what Claude reads is sent to Anthropic.
+
+Follow the [Claude guide](docs/guide/connect-claude.md). It hasn't been tested with the real Claude app yet.
+
 ## Run it locally
 
 You need [Node](https://nodejs.org) 24.7 or later and [Bun](https://bun.sh) (the version in `packageManager` in `package.json`).

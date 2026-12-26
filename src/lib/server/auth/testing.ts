@@ -44,9 +44,11 @@ export class Device {
 	event(path: string, form?: Record<string, string>) {
 		const url = new URL(path, 'http://localhost');
 		const body = form && new URLSearchParams(form);
+		// A browser always says which site a form was sent from.
+		const headers = form && { origin: url.origin };
 		return {
 			url,
-			request: new Request(url, { method: form ? 'POST' : 'GET', body }),
+			request: new Request(url, { method: form ? 'POST' : 'GET', headers, body }),
 			cookies: this.cookies,
 			locals: { user: null },
 			getClientAddress: () => this.address,

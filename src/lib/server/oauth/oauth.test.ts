@@ -1,0 +1,638 @@
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { TOTP } from 'otpauth';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { actions as signInActions } from '../../../routes/(auth)/sign-in/+page.server.ts';
+import { finishSignIn } from '../auth/sign-in.ts';
+import { addAccount, Device, openTestDatabase, PASSWORD, redirectOf } from '../auth/testing.ts';
+import { authenticators, connections, connectionTokens, users } from '../db/schema.ts';
+import { addLogEntry } from '../log/entries.ts';
+import { eq } from 'drizzle-orm';
+import { endConnection } from './connections.ts';
+import { appFetch, ORIGIN, TestApp, visit } from './testing.ts';
+
+let db: ReturnType<typeof openTestDatabase>;
+const { apps } = vi.hoisted(() => ({ apps: [] as string[] }));
+
+vi.mock('$app/env', () => ({ dev: false, building: false }));
+vi.mock('./apps.ts', () => ({ allowedApps: apps }));
+vi.mock(import('../db/index.ts'), async (original) => ({ ...(await original()), getDb: () => db }));
+
+const START = new Date('2026-12-26T12:00:00Z').getTime();
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+const after = (ms: number) => vi.setSystemTime(Date.now() + ms);
+
+let app: TestApp;
+let outside: ReturnType<typeof vi.fn<typeof fetch>>;
+let logs: ReturnType<typeof vi.spyOn>[];
+let appNumber = 0;
+
+beforeEach(() => {
+	vi.useFakeTimers({ toFake: ['Date'], now: START });
+	vi.stubEnv('ORIGIN', ORIGIN);
+	db = openTestDatabase();
+	// A new address each time, because the library remembers the details of ones it has read.
+	app = new TestApp(`https://app.example.org/${++appNumber}/details.json`);
+	apps.push(app.clientMetadataUrl);
+	outside = vi.fn<typeof fetch>(async () => Response.json(app.details));
+	vi.stubGlobal('fetch', outside);
+	logs = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
+		vi.spyOn(console, level).mockImplementation(() => {})
+	);
+});
+
+afterEach(() => {
+	apps.length = 0;
+	vi.useRealTimers();
+	vi.unstubAllGlobals();
+	vi.unstubAllEnvs();
+	vi.restoreAllMocks();
+	db.$client.close();
+});
+
+async function signedIn(name = 'Ann') {
+	const device = new Device();
+	const user = await addAccount(db, name);
+	finishSignIn(db, device.cookies, user);
+	return { device, user };
+}
+
+const transport = (from = app) =>
+	new StreamableHTTPClientTransport(new URL(`${ORIGIN}/mcp`), {
+		authProvider: from,
+		fetch: appFetch
+	});
+
+/** Has the app call `/mcp` with no token, and returns the address it opens in the browser. */
+async function ask(from = app) {
+	await expect(
+		new Client({ name: 'test', version: '1' }).connect(transport(from))
+	).rejects.toThrow();
+	return from.asked!;
+}
+
+const codeIn = (address: string) => new URL(address).searchParams.get('code')!;
+
+/** Goes from no token to a saved one, for a person who allows it. */
+async function connect(device: Device, from = app) {
+	const { to } = await visit(device, await ask(from), 'allow');
+	await transport(from).finishAuth(new URL(to!).searchParams);
+	return from.saved!;
+}
+
+const post = (path: string, form: Record<string, string>) =>
+	appFetch(`${ORIGIN}${path}`, { method: 'POST', body: new URLSearchParams(form) });
+
+const swapCode = (code: string, changes: Record<string, string> = {}) =>
+	post('/oauth/token', {
+		grant_type: 'authorization_code',
+		code,
+		client_id: app.clientMetadataUrl,
+		redirect_uri: app.redirectUrl,
+		code_verifier: app.verifier,
+		...changes
+	});
+
+const refresh = (token: string, clientId = app.clientMetadataUrl) =>
+	post('/oauth/token', { grant_type: 'refresh_token', refresh_token: token, client_id: clientId });
+
+const callTool = (token: string | undefined, headers: Record<string, string> = {}) =>
+	appFetch(`${ORIGIN}/mcp`, {
+		method: 'POST',
+		headers: {
+			'content-type': 'application/json',
+			accept: 'application/json, text/event-stream',
+			'mcp-protocol-version': '2025-11-25',
+			...(token && { authorization: `Bearer ${token}` }),
+			...headers
+		},
+		body: JSON.stringify({
+			jsonrpc: '2.0',
+			id: 1,
+			method: 'tools/call',
+			params: { name: 'read_day', arguments: {} }
+		})
+	});
+
+const opens = async (token: string) => (await callTool(token)).status;
+
+function eat(userId: number, name: string) {
+	const day = '2026-12-26';
+	addLogEntry(db, { userId, day, meal: 'lunch', addedBy: 'person', isEstimate: false, name });
+}
+
+describe('the whole flow', () => {
+	test.each([
+		['2025-11-25', 'legacy' as const],
+		['2026-07-28', { pin: '2026-07-28' }]
+	])('from the first 401 to a tool result and a refresh, on MCP %s', async (version, mode) => {
+		const { device, user } = await signedIn();
+		eat(user.id, 'Porridge');
+		const read = async () => {
+			const client = new Client({ name: 'test', version: '1' }, { versionNegotiation: { mode } });
+			await client.connect(transport());
+			expect(client.getNegotiatedProtocolVersion()).toBe(version);
+			const { tools } = await client.listTools();
+			const result = await client.callTool({ name: 'read_day', arguments: {} });
+			return { tools, day: result.structuredContent as Record<string, unknown> };
+		};
+
+		const first = await connect(device);
+		const { tools, day } = await read();
+
+		expect(day).toMatchObject({ date: '2026-12-26', meals: { lunch: [{ name: 'Porridge' }] } });
+		expect(tools.map(({ name }) => name)).toEqual(['read_day']);
+		expect(tools[0].annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+		expect(Object.keys(tools[0].inputSchema.properties!)).toEqual(['date']);
+
+		// The client gets a 401 for the old token and swaps its refresh token by itself.
+		after(HOUR);
+		await read();
+		expect(app.saved!.access_token).not.toBe(first.access_token);
+	});
+
+	test('with 2FA on, signing in asks for the code and then returns to the same request', async () => {
+		const user = await addAccount(db);
+		const key = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+		db.insert(authenticators).values({ userId: user.id, key, enabledAt: new Date() }).run();
+		const device = new Device();
+		const asked = await ask();
+
+		const signIn = (await visit(device, asked)).to!;
+		expect(signIn).toMatch(/^\/sign-in\?return=/);
+		expect(outside).not.toHaveBeenCalled();
+
+		const send = (action: 'password' | 'code', form: Record<string, string>) =>
+			redirectOf(() => signInActions[action](device.event(signIn, form) as never));
+		expect(await send('password', { login: 'ann', password: PASSWORD })).toBe(signIn);
+		expect((await visit(device, asked)).to).toBe(signIn);
+		const back = await send('code', { code: new TOTP({ secret: key }).generate() });
+
+		expect(new URL(back!, ORIGIN).href).toBe(asked.href);
+		expect((await visit(device, back!)).page).toMatchObject({ username: 'Ann' });
+		await connect(device);
+		expect(await opens(app.saved!.access_token)).toBe(200);
+	});
+
+	test('without 2FA, the password alone returns to the request', async () => {
+		await addAccount(db);
+		const device = new Device();
+		const asked = await ask();
+		const signIn = (await visit(device, asked)).to!;
+
+		const back = await redirectOf(() =>
+			signInActions.password(device.event(signIn, { login: 'ann', password: PASSWORD }) as never)
+		);
+
+		expect(new URL(back!, ORIGIN).href).toBe(asked.href);
+	});
+
+	test.each([
+		'https://evil.example/oauth/authorize',
+		'//evil.example/oauth/authorize',
+		'/\\evil.example/oauth/authorize',
+		'/settings',
+		'javascript:alert(1)'
+	])('sign-in never returns to %s', async (address) => {
+		await addAccount(db);
+		const page = `/sign-in?${new URLSearchParams({ return: address })}`;
+		const event = new Device().event(page, { login: 'ann', password: PASSWORD });
+		expect(await redirectOf(() => signInActions.password(event as never))).toBe('/');
+	});
+});
+
+describe('the 401', () => {
+	test("points to details that use this install's own address, whatever host was asked", async () => {
+		const reply = await callTool(undefined);
+		expect(reply.status).toBe(401);
+		const [, details] = /resource_metadata="([^"]+)"/.exec(reply.headers.get('www-authenticate')!)!;
+
+		const mcp = await (await appFetch(details)).json();
+		expect(mcp).toMatchObject({ resource: `${ORIGIN}/mcp`, authorization_servers: [ORIGIN] });
+		const oauth = await (await appFetch(`${ORIGIN}/.well-known/oauth-authorization-server`)).json();
+		expect(oauth).toMatchObject({
+			issuer: ORIGIN,
+			authorization_endpoint: `${ORIGIN}/oauth/authorize`,
+			token_endpoint: `${ORIGIN}/oauth/token`,
+			revocation_endpoint: `${ORIGIN}/oauth/revoke`,
+			client_id_metadata_document_supported: true,
+			token_endpoint_auth_methods_supported: ['none'],
+			code_challenge_methods_supported: ['S256']
+		});
+		expect(oauth).not.toHaveProperty('registration_endpoint');
+	});
+
+	test('with ORIGIN unset, connecting is off everywhere', async () => {
+		const { device } = await signedIn();
+		const asked = await ask();
+		vi.stubEnv('ORIGIN', undefined);
+
+		expect((await callTool(undefined)).status).toBe(503);
+		expect((await refresh('made-up')).status).toBe(503);
+		expect(await visit(device, asked)).toMatchObject({ status: 503 });
+	});
+});
+
+describe('the approval page', () => {
+	test('says who is asking, where it leads and what it allows, and refuses to be framed', async () => {
+		const { device } = await signedIn();
+
+		const { page, headers } = await visit(device, await ask());
+
+		expect(page).toMatchObject({
+			appName: 'Test App',
+			returnsTo: 'app.example.org',
+			username: 'Ann',
+			allows: ['Read your food log and your goals']
+		});
+		expect(headers).toMatchObject({
+			'Content-Security-Policy': "frame-ancestors 'none'",
+			'X-Frame-Options': 'DENY'
+		});
+		expect(db.select().from(connections).all()).toEqual([]);
+	});
+
+	test('refusing sends access_denied and creates nothing', async () => {
+		const { device } = await signedIn();
+
+		const { to } = await visit(device, await ask(), 'refuse');
+
+		const { origin, pathname, searchParams } = new URL(to!);
+		expect(origin + pathname).toBe(app.redirectUrl);
+		expect(Object.fromEntries(searchParams)).toMatchObject({
+			error: 'access_denied',
+			state: 'the-state',
+			iss: ORIGIN
+		});
+		expect(db.select().from(connections).all()).toEqual([]);
+	});
+
+	test('allowing stores whose it is, which app, what it can do and when', async () => {
+		const { device, user } = await signedIn();
+
+		await connect(device);
+
+		expect(db.select().from(connections).all()).toMatchObject([
+			{
+				userId: user.id,
+				appId: app.clientMetadataUrl,
+				appName: 'Test App',
+				scope: 'log:read',
+				createdAt: new Date(START)
+			}
+		]);
+	});
+
+	test.each([
+		['an unknown app', { client_id: 'https://other.example/app.json' }],
+		['an app that is not an address', { client_id: 'claude' }],
+		['another address', { redirect_uri: 'https://evil.example/callback' }],
+		['an address with more on the end', { redirect_uri: 'https://app.example.org/callback/more' }],
+		['another port', { redirect_uri: 'https://app.example.org:444/callback' }]
+	])('%s gets an error page and is never redirected', async (_, changes) => {
+		const { device } = await signedIn();
+		const asked = await ask();
+		for (const [name, value] of Object.entries(changes)) asked.searchParams.set(name, value);
+
+		for (const press of [undefined, 'allow', 'refuse'] as const) {
+			const shown = await visit(device, asked, press);
+			expect(shown).toMatchObject({ status: 400 });
+			expect(shown.to).toBeUndefined();
+		}
+		expect(db.select().from(connections).all()).toEqual([]);
+	});
+
+	test('a request without PKCE is refused', async () => {
+		const { device } = await signedIn();
+		const asked = await ask();
+		asked.searchParams.delete('code_challenge');
+
+		const { to } = await visit(device, asked, 'allow');
+
+		expect(new URL(to!).searchParams.get('error')).toBe('invalid_request');
+		expect(db.select().from(connections).all()).toEqual([]);
+	});
+
+	test('a request for a token for somewhere else is refused', async () => {
+		const { device } = await signedIn();
+		const asked = await ask();
+		asked.searchParams.set('resource', 'https://other.example/mcp');
+
+		const { to } = await visit(device, asked, 'allow');
+
+		expect(new URL(to!).searchParams.get('error')).toBe('invalid_target');
+	});
+});
+
+describe('requests to other servers', () => {
+	test("only a signed-in person's approval page makes one, and it follows no redirect", async () => {
+		const { device } = await signedIn();
+		const asked = await ask();
+		await visit(new Device(), asked);
+		await swapCode('made-up');
+		await refresh('made-up');
+		await post('/oauth/revoke', { token: 'made-up', client_id: app.clientMetadataUrl });
+		expect(outside).not.toHaveBeenCalled();
+
+		await visit(device, asked);
+
+		expect(outside).toHaveBeenCalledOnce();
+		const [address, options] = outside.mock.calls[0];
+		expect(String(address)).toBe(app.clientMetadataUrl);
+		expect(options).toMatchObject({ redirect: 'manual' });
+	});
+
+	test('an app off the list is never fetched', async () => {
+		const { device } = await signedIn();
+		const asked = await ask();
+		asked.searchParams.set('client_id', 'https://other.example/app.json');
+
+		await visit(device, asked);
+
+		expect(outside).not.toHaveBeenCalled();
+	});
+
+	test('details that redirect somewhere else are refused', async () => {
+		const { device } = await signedIn();
+		outside.mockResolvedValue(
+			new Response(null, { status: 302, headers: { location: 'http://127.0.0.1/' } })
+		);
+
+		expect(await visit(device, await ask())).toMatchObject({ status: 400 });
+		const asked = new Set(outside.mock.calls.map(([address]) => String(address)));
+		expect([...asked]).toEqual([app.clientMetadataUrl]);
+	});
+});
+
+describe('a code', () => {
+	let code: string;
+
+	beforeEach(async () => {
+		const { device } = await signedIn();
+		code = codeIn((await visit(device, await ask(), 'allow')).to!);
+	});
+
+	test('works once, and a second use ends the connection', async () => {
+		const reply = await swapCode(code);
+		expect(reply.status).toBe(200);
+		const { access_token, expires_in } = await reply.json();
+		expect(expires_in).toBe(3600);
+
+		const again = await swapCode(code);
+
+		expect(again.status).toBe(400);
+		expect(await again.json()).toMatchObject({ error: 'invalid_grant' });
+		expect(await opens(access_token)).toBe(401);
+	});
+
+	test('two uses at the same moment give one set of tokens at most', async () => {
+		const replies = await Promise.all([swapCode(code), swapCode(code)]);
+		expect(replies.filter(({ ok }) => ok).length).toBeLessThanOrEqual(1);
+	});
+
+	test('expires within 10 minutes', async () => {
+		after(10 * MINUTE);
+		expect((await swapCode(code)).status).toBe(400);
+	});
+
+	test('needs the matching verifier, app and redirect address', async () => {
+		const other = new TestApp('https://other.example/details.json');
+		apps.push(other.clientMetadataUrl);
+		for (const changes of [
+			{ code_verifier: 'x'.repeat(43) },
+			{ client_id: other.clientMetadataUrl },
+			{ redirect_uri: other.redirectUrl }
+		] as Record<string, string>[]) {
+			expect((await swapCode(code, changes)).status).toBe(400);
+		}
+		const withoutAddress = await post('/oauth/token', {
+			grant_type: 'authorization_code',
+			code,
+			client_id: app.clientMetadataUrl,
+			code_verifier: app.verifier
+		});
+		expect(withoutAddress.status).toBe(400);
+
+		expect((await swapCode(code)).status).toBe(200);
+	});
+});
+
+describe('tokens', () => {
+	test('an access token lasts an hour', async () => {
+		const { device } = await signedIn();
+		const { access_token } = await connect(device);
+
+		after(HOUR - MINUTE);
+		expect(await opens(access_token)).toBe(200);
+		after(MINUTE);
+		expect(await opens(access_token)).toBe(401);
+	});
+
+	test('a refresh token is replaced when used. Using the old one is refused', async () => {
+		const { device } = await signedIn();
+		const { refresh_token } = await connect(device);
+
+		const next = await (await refresh(refresh_token!)).json();
+		expect(next.refresh_token).not.toBe(refresh_token);
+		expect(await opens(next.access_token)).toBe(200);
+
+		const again = await refresh(refresh_token!);
+		expect(again.status).toBe(400);
+		expect(await again.json()).toMatchObject({ error: 'invalid_grant' });
+	});
+
+	test('two refreshes at the same moment give one set of tokens at most', async () => {
+		const { device } = await signedIn();
+		const { refresh_token } = await connect(device);
+
+		const replies = await Promise.all([refresh(refresh_token!), refresh(refresh_token!)]);
+
+		expect(replies.filter(({ ok }) => ok).length).toBeLessThanOrEqual(1);
+	});
+
+	test('a connection ends after 90 days without use', async () => {
+		const { device } = await signedIn();
+		const first = await connect(device);
+		after(89 * DAY);
+		const reply = await refresh(first.refresh_token!);
+		expect(reply.status).toBe(200);
+		const next = await reply.json();
+
+		after(90 * DAY);
+		const late = await refresh(next.refresh_token);
+
+		expect(late.status).toBe(400);
+		expect(await late.json()).toMatchObject({ error: 'invalid_grant' });
+	});
+
+	test('a connection ends a year after approval, however much it is used', async () => {
+		const { device } = await signedIn();
+		let tokens = await connect(device);
+		for (let day = 80; day <= 360; day += 80) {
+			after(80 * DAY);
+			tokens = await (await refresh(tokens.refresh_token!)).json();
+		}
+		vi.setSystemTime(START + 365 * DAY - 30 * MINUTE);
+		tokens = await (await refresh(tokens.refresh_token!)).json();
+		expect(await opens(tokens.access_token)).toBe(200);
+
+		after(30 * MINUTE);
+
+		expect(await opens(tokens.access_token)).toBe(401);
+		expect((await refresh(tokens.refresh_token!)).status).toBe(400);
+	});
+
+	test('the database has only hashes, and the logs have none of them', async () => {
+		const { device } = await signedIn();
+		const code = codeIn((await visit(device, await ask(), 'allow')).to!);
+		const first = await (await swapCode(code)).json();
+		const second = await (await refresh(first.refresh_token)).json();
+		await opens(second.access_token);
+		await refresh(first.refresh_token);
+		const { to } = await visit(device, await ask(), 'allow');
+		await transport().finishAuth(new URL(to!).searchParams);
+
+		const stored = JSON.stringify([
+			db.select().from(connections).all(),
+			db.select().from(connectionTokens).all()
+		]);
+		const logged = JSON.stringify(logs.map((log) => log.mock.calls));
+		const secrets = [code, first.access_token, first.refresh_token];
+		secrets.push(second.access_token, second.refresh_token);
+		secrets.push(codeIn(to!), app.saved!.access_token, app.saved!.refresh_token);
+		expect(db.select().from(connectionTokens).all().length).toBeGreaterThan(0);
+		for (const secret of secrets) {
+			expect(secret).toHaveLength(43);
+			expect(stored).not.toContain(secret);
+			expect(logged).not.toContain(secret);
+		}
+	});
+
+	test('a token opens nothing but /mcp, and a session cookie does not open /mcp', async () => {
+		const { device } = await signedIn();
+		const { access_token } = await connect(device);
+		const authorization = `Bearer ${access_token}`;
+
+		await expect(appFetch(`${ORIGIN}/`, { headers: { authorization } })).rejects.toMatchObject({
+			location: '/sign-in'
+		});
+		expect((await appFetch(`${ORIGIN}/api/log`, { headers: { authorization } })).status).toBe(401);
+		const cookie = [...device.jar].map((pair) => pair.join('=')).join('; ');
+		expect((await callTool(undefined, { cookie })).status).toBe(401);
+	});
+
+	test('a token from another install is refused', async () => {
+		const { device } = await signedIn();
+		const { access_token } = await connect(device);
+		vi.stubEnv('ORIGIN', 'https://moved.example.com');
+		expect(await opens(access_token)).toBe(401);
+	});
+
+	test('a token without the read scope is refused, by its own scope or the connection', async () => {
+		const { device } = await signedIn();
+		const { access_token } = await connect(device);
+		const [row] = db
+			.select()
+			.from(connectionTokens)
+			.where(eq(connectionTokens.kind, 'access'))
+			.all();
+		const setToken = (scope: string) =>
+			db
+				.update(connectionTokens)
+				.set({ details: { ...row.details, scope } })
+				.where(eq(connectionTokens.kind, 'access'))
+				.run();
+
+		setToken('other');
+		const refused = await callTool(access_token);
+		expect(refused.status).toBe(403);
+		expect(refused.headers.get('www-authenticate')).toContain('insufficient_scope');
+
+		setToken('log:read');
+		expect(await opens(access_token)).toBe(200);
+		db.update(connections).set({ scope: 'other' }).run();
+		expect(await opens(access_token)).toBe(403);
+	});
+});
+
+describe('ending a connection', () => {
+	test('refuses its tokens from the next request, and leaves other connections alone', async () => {
+		const { device } = await signedIn();
+		const { access_token, refresh_token } = await connect(device);
+		const [{ id }] = db.select().from(connections).all();
+		const other = new TestApp(app.clientMetadataUrl);
+		const kept = await connect(device, other);
+
+		endConnection(db, id);
+
+		expect(await opens(access_token)).toBe(401);
+		const reply = await refresh(refresh_token!);
+		expect(await reply.json()).toMatchObject({ error: 'invalid_grant' });
+		expect(await opens(kept.access_token)).toBe(200);
+	});
+
+	test.each(['access_token', 'refresh_token'] as const)(
+		'the app can do it with its %s, and another app cannot',
+		async (kind) => {
+			const { device } = await signedIn();
+			const tokens = await connect(device);
+			const other = new TestApp('https://other.example/details.json');
+			apps.push(other.clientMetadataUrl);
+			const revoke = (client: string) =>
+				post('/oauth/revoke', { token: tokens[kind]!, client_id: client });
+
+			await revoke(other.clientMetadataUrl);
+			expect(await opens(tokens.access_token)).toBe(200);
+
+			expect((await revoke(app.clientMetadataUrl)).status).toBe(200);
+			expect(await opens(tokens.access_token)).toBe(401);
+			expect((await refresh(tokens.refresh_token!)).status).toBe(400);
+			expect(db.select().from(connections).all()).toEqual([]);
+		}
+	);
+
+	test("deleting a user deletes their connections, codes and tokens, and nobody else's", async () => {
+		const ann = await signedIn('Ann');
+		const ben = await signedIn('Ben');
+		await connect(ann.device);
+		await visit(ann.device, await ask(new TestApp(app.clientMetadataUrl)), 'allow');
+		const bens = await connect(ben.device, new TestApp(app.clientMetadataUrl));
+
+		db.delete(users).where(eq(users.id, ann.user.id)).run();
+
+		const left = db.select().from(connections).all();
+		expect(left).toMatchObject([{ userId: ben.user.id }]);
+		const tokens = db.select().from(connectionTokens).all();
+		expect(tokens.every(({ connectionId }) => connectionId === left[0].id)).toBe(true);
+		expect(await opens(bens.access_token)).toBe(200);
+	});
+});
+
+test("one person's connection reads only their own day", async () => {
+	const ann = await signedIn('Ann');
+	const ben = await signedIn('Ben');
+	eat(ann.user.id, 'Porridge');
+	eat(ben.user.id, 'Secret cake');
+	const { access_token } = await connect(ann.device);
+
+	// Saying whose day to read makes no difference.
+	const reply = await appFetch(`${ORIGIN}/mcp`, {
+		method: 'POST',
+		headers: {
+			'content-type': 'application/json',
+			accept: 'application/json, text/event-stream',
+			authorization: `Bearer ${access_token}`
+		},
+		body: JSON.stringify({
+			jsonrpc: '2.0',
+			id: 1,
+			method: 'tools/call',
+			params: { name: 'read_day', arguments: { userId: ben.user.id, user: 'Ben' } }
+		})
+	});
+
+	const text = await reply.text();
+	expect(text).toContain('Porridge');
+	expect(text).not.toContain('Secret cake');
+});

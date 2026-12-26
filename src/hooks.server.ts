@@ -1,14 +1,29 @@
 import { building, dev } from '$app/env';
-import { json, redirect, type RequestEvent } from '@sveltejs/kit';
+import { json, redirect, text, type RequestEvent } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
+import { isCrossSiteForm } from './lib/server/auth/cross-site.ts';
+import { signInAddress } from './lib/server/auth/return-to.ts';
 import { signedInUser } from './lib/server/auth/sessions.ts';
 import { printSetupCode } from './lib/server/auth/setup.ts';
 import { startNightlyBackups } from './lib/server/backup/nightly.ts';
 import { getDb } from './lib/server/db';
 import { loadCofidFoods } from './lib/server/foods/cofid';
+import { reportIfAppsAreOff } from './lib/server/oauth/address.ts';
 
 /** The only paths that work without signing in. Everything else is closed. */
-const publicPaths = ['/setup', '/sign-in', '/invite', '/health'];
+const publicPaths = [
+	'/setup',
+	'/sign-in',
+	'/invite',
+	'/health',
+	// Apps call these, without a session. `/mcp` asks for an access token instead.
+	'/mcp',
+	'/.well-known/oauth-protected-resource',
+	'/.well-known/oauth-protected-resource/mcp',
+	'/.well-known/oauth-authorization-server',
+	'/oauth/token',
+	'/oauth/revoke'
+];
 
 // The server waits for this before it listens. If it throws, the app exits.
 export const init: ServerInit = () => {
@@ -16,11 +31,17 @@ export const init: ServerInit = () => {
 	const db = getDb();
 	loadCofidFoods(db);
 	printSetupCode(db);
+	reportIfAppsAreOff();
 	// The dev server runs this again on each reload, which would start another nightly backup.
 	if (!dev) startNightlyBackups(db.$client);
 };
 
 export const handle: Handle = async ({ event, resolve }) => {
+	if (isCrossSiteForm(event)) {
+		const message = `Cross-site ${event.request.method} form submissions are forbidden`;
+		return text(message, { status: 403 });
+	}
+
 	const open = isPublic(event);
 	// Prerendered pages are served as files, without coming through here.
 	if (building && !open) {
@@ -35,7 +56,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 		return json({ message: 'Sign in first' }, { status: 401 });
 	}
 	// SvelteKit turns this into the right kind of reply for a page, a form or a data request.
-	redirect(303, '/sign-in');
+	redirect(303, signInAddress(event));
 };
 
 function isPublic({ url, isRemoteRequest }: RequestEvent) {

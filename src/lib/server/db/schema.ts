@@ -174,6 +174,46 @@ export const invites = sqliteTable(
 	(t) => [check('invites_one_ending', sql`${t.usedAt} is null or ${t.cancelledAt} is null`)]
 );
 
+/** Apps a person has allowed to use their account, such as Claude. One for each approval. */
+export const connections = sqliteTable(
+	'connections',
+	{
+		/** Random, but not a secret: it opens nothing. */
+		id: text('id').primaryKey().$defaultFn(randomUUID),
+		userId: userId(),
+		/** The web address the app publishes its details at. */
+		appId: text('app_id').notNull(),
+		appName: text('app_name').notNull(),
+		/** What it's allowed to do: OAuth scopes with spaces between them. */
+		scope: text('scope').notNull(),
+		createdAt: createdAt(),
+		lastUsedAt: integer('last_used_at', { mode: 'timestamp_ms' }).notNull()
+	},
+	(t) => [index('connections_user').on(t.userId)]
+);
+
+/** The codes and tokens each connection has been given. They go when it does. */
+export const connectionTokens = sqliteTable(
+	'connection_tokens',
+	{
+		/** The database never holds the code or token itself, so a copy of it opens nothing. */
+		tokenHash: text('token_hash').primaryKey(),
+		connectionId: text('connection_id')
+			.notNull()
+			.references(() => connections.id, { onDelete: 'cascade' }),
+		kind: text('kind', { enum: ['code', 'access', 'refresh'] }).notNull(),
+		expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+		/** When a code or refresh token was used. It works once, and is kept to spot a second use. */
+		usedAt: integer('used_at', { mode: 'timestamp_ms' }),
+		/** What the OAuth library needs back, without the code or token. */
+		details: text('details', { mode: 'json' }).$type<Record<string, unknown>>().notNull()
+	},
+	(t) => [
+		index('connection_tokens_connection').on(t.connectionId),
+		check('connection_tokens_kind', sql`${t.kind} in ('code', 'access', 'refresh')`)
+	]
+);
+
 export const cofidFoods = sqliteTable(
 	'cofid_foods',
 	{ ...food(), code: text('code').notNull().unique() },
