@@ -1,20 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
 import { openDatabase, type Db } from '../db';
-import {
-	createdFoods,
-	createdServings,
-	offFixes,
-	offFoods,
-	offServings,
-	users
-} from '../db/schema';
+import { createdFoods, createdServings, offFixes, offFoods, offServings } from '../db/schema';
+import { addUser as addUserTo } from '../db/testing';
 import { loadCofidFoods } from './cofid';
 import { searchFoods } from './search';
 import type { FoodSource } from './sources';
 
 let db: Db;
 
-const addUser = () => db.insert(users).values({}).returning().get().id;
+const addUser = () => addUserTo(db);
 
 const names = (query: string, userId = 1) => searchFoods(db, userId, query).map((f) => f.name);
 

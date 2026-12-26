@@ -14,15 +14,19 @@
 	let { children } = $props();
 
 	let current = $derived(page.route.id);
+	// Nothing in the navigation works until someone has signed in.
+	let signedOut = $derived(current?.startsWith('/(auth)/') ?? false);
 </script>
 
 <div class="frame">
-	<Sidebar {links} {current} />
+	{#if !signedOut}
+		<Sidebar {links} {current} />
+	{/if}
 	<div class="column">
 		<main>
 			{@render children()}
 		</main>
-		{#if !pagesWithoutBottomBar.some((id) => id === current)}
+		{#if !signedOut && !pagesWithoutBottomBar.some((id) => id === current)}
 			<BottomBar {links} {current} />
 		{/if}
 	</div>

@@ -2,21 +2,46 @@
 	import type { HTMLInputAttributes } from 'svelte/elements';
 
 	type Props = Omit<HTMLInputAttributes, 'value'> & {
-		/** `search` is the outlined box. `row` is a Settings row, with the value on the right. */
-		variant: 'search' | 'row';
-		/** Shown in a row. A search box only reads it to screen readers. */
+		/**
+		 * `search` is the outlined box. `row` is a Settings row, with the value on the right.
+		 * `form` has its label above, for forms that are filled in and sent.
+		 */
+		variant: 'search' | 'row' | 'form';
+		/** Shown in a row or form. A search box only reads it to screen readers. */
 		label: string;
 		value?: string;
+		/** Help shown under the label of a `form` field. */
+		hint?: string;
+		/** What's wrong with the value, shown under a `form` field and read out when it appears. */
+		error?: string;
 	};
 
 	const uid = $props.id();
 
-	let { variant, label, value = $bindable(''), id = uid, ...rest }: Props = $props();
+	let { variant, label, value = $bindable(''), hint, error, id = uid, ...rest }: Props = $props();
+
+	let describedBy = $derived(
+		[hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined
+	);
 </script>
 
 <div class={['field', variant]}>
 	<label for={id} class={{ 'visually-hidden': variant === 'search' }}>{label}</label>
-	<input type="text" {...rest} {id} bind:value />
+	{#if hint}
+		<p id="{id}-hint" class="hint">{hint}</p>
+	{/if}
+	<input
+		type="text"
+		aria-describedby={describedBy}
+		aria-invalid={error ? 'true' : undefined}
+		{...rest}
+		{id}
+		bind:value
+	/>
+	{#if variant === 'form'}
+		<!-- Always here, because screen readers only announce changes to an alert they know about. -->
+		<div id="{id}-error" class="error" role="alert">{error}</div>
+	{/if}
 </div>
 
 <style>
@@ -65,6 +90,46 @@
 		border: 0;
 		text-align: right;
 		font-weight: 600;
+	}
+
+	.form {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+	}
+
+	.form label {
+		font-size: var(--text-base);
+		font-weight: 600;
+	}
+
+	.form input {
+		height: 3.25rem;
+		padding: 0 var(--space-4);
+		border: 1px solid var(--color-quiet);
+		border-radius: var(--radius-medium);
+		font-size: var(--text-medium);
+	}
+
+	.form input[aria-invalid] {
+		border: 2px solid var(--color-text);
+	}
+
+	.hint {
+		margin: 0;
+		color: var(--color-quiet);
+		font-size: var(--text-small);
+		line-height: 1.4;
+	}
+
+	.error {
+		font-size: var(--text-small);
+		font-weight: 600;
+		line-height: 1.4;
+	}
+
+	.error:empty {
+		display: none;
 	}
 
 	@media (min-width: 768px) {

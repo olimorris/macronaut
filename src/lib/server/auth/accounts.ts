@@ -1,0 +1,98 @@
+import { eq } from 'drizzle-orm';
+import type { Db } from '../db/index.ts';
+import { users } from '../db/schema.ts';
+import { hashPassword, passwordProblem } from './passwords.ts';
+
+export type User = typeof users.$inferSelect;
+
+export interface NewAccount {
+	username: string;
+	/** Blank for none. */
+	email: string;
+	password: string;
+	role: User['role'];
+}
+
+export type AccountProblems = Partial<Record<'username' | 'email' | 'password', string>>;
+
+/** The form of a username or email that's stored and looked up, so that case doesn't matter. */
+export const loginKey = (login: string) => login.trim().normalize('NFKC').toLowerCase();
+
+/** Finds an account by email or username. Only emails have an `@`. */
+export function findUser(db: Db, login: string): User | undefined {
+	const key = loginKey(login);
+	return db
+		.select()
+		.from(users)
+		.where(eq(key.includes('@') ? users.email : users.usernameKey, key))
+		.get();
+}
+
+export const hasAccounts = (db: Db) =>
+	db.select({ id: users.id }).from(users).limit(1).get() !== undefined;
+
+/**
+ * Creates an account. This is the only place that does.
+ *
+ * `claim` is the caller's right to create it, such as an unused invite. It runs in the same
+ * transaction, just before the account is added, so two requests can't both use one claim. If it
+ * returns false there's no account, and `problems` is empty.
+ */
+export async function createAccount(
+	db: Db,
+	{ username, email, password, role }: NewAccount,
+	claim: () => boolean
+): Promise<{ user: User } | { problems: AccountProblems }> {
+	const values = {
+		username: username.trim(),
+		usernameKey: loginKey(username),
+		email: loginKey(email) || null,
+		role
+	};
+
+	const problems = findProblems(values, password);
+	if (Object.keys(problems).length > 0) return { problems };
+
+	const passwordHash = await hashPassword(password);
+
+	return db.transaction(
+		() => {
+			const taken: AccountProblems = {};
+			if (findUser(db, values.usernameKey)) taken.username = 'That username is taken.';
+			if (values.email && findUser(db, values.email)) taken.email = 'That email is taken.';
+			if (Object.keys(taken).length > 0) return { problems: taken };
+
+			if (!claim()) return { problems: {} };
+			return {
+				user: db
+					.insert(users)
+					.values({ ...values, passwordHash })
+					.returning()
+					.get()
+			};
+		},
+		{ behavior: 'immediate' }
+	);
+}
+
+function findProblems(
+	{ usernameKey, email }: { usernameKey: string; email: string | null },
+	password: string
+): AccountProblems {
+	const problems: AccountProblems = {};
+
+	if (!usernameKey) problems.username = 'Enter a username.';
+	else if (usernameKey.includes('@')) problems.username = "A username can't contain @.";
+	else if (usernameKey.length > 50) problems.username = 'Use at most 50 characters.';
+	else if (/\p{Cc}/u.test(usernameKey))
+		problems.username = 'Use only letters, numbers and symbols.';
+
+	if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(email))) {
+		problems.email = 'Enter an email like ann@example.com, or leave it empty.';
+	}
+
+	const problem = passwordProblem(password);
+	if (problem) problems.password = problem;
+
+	return problems;
+}

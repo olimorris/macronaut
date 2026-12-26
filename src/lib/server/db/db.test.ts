@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { openDatabase, type Db } from '.';
 import { goalForDay } from './goals';
 import { addLogEntry } from './log';
-import { createdFoods, goals, logEntries, offFixes, offFoods, users } from './schema';
+import { createdFoods, goals, logEntries, offFixes, offFoods } from './schema';
+import { addUser as addUserTo } from './testing';
 
 let db: Db;
 
@@ -18,7 +19,7 @@ afterEach(() => {
 	db.$client.close();
 });
 
-const addUser = () => db.insert(users).values({}).returning().get().id;
+const addUser = () => addUserTo(db);
 
 const addOffFood = () =>
 	db
