@@ -5,7 +5,13 @@ import { actions as signInActions } from '../../../routes/(auth)/sign-in/+page.s
 import { resetPassword } from '../auth/reset.ts';
 import { finishSignIn } from '../auth/sign-in.ts';
 import { addAccount, Device, openTestDatabase, PASSWORD, redirectOf } from '../auth/testing.ts';
-import { authenticators, connections, connectionTokens, users } from '../db/schema.ts';
+import {
+	authenticators,
+	connections,
+	connectionTokens,
+	createdFoods,
+	users
+} from '../db/schema.ts';
 import { addLogEntry, entriesForDay } from '../log/entries.ts';
 import { eq, sql } from 'drizzle-orm';
 import Provider from 'oidc-provider';
@@ -433,6 +439,41 @@ describe('the permissions an app asks for', () => {
 		expect(await visit(device, asked, 'allow', picked)).toMatchObject({ status: 400 });
 
 		expect(db.select().from(connections).all()).toEqual([]);
+	});
+
+	test('a read-only connection is refused by every tool that adds, and nothing changes', async () => {
+		const { device, user } = await signedIn();
+		eat(user.id, 'Porridge');
+		const food = { name: 'Rice', per: 'g', calories: 130 } as const;
+		const { id } = db.insert(createdFoods).values(food).returning().get();
+		const saved = () => ({
+			entries: entriesForDay(db, user.id, '2026-12-26'),
+			foods: db.select().from(createdFoods).all()
+		});
+		const before = saved();
+		const [{ id: entryId }] = before.entries;
+		const calls: [string, object][] = [
+			['log_food', { callId: 'call-0001', id: `created-${id}`, amount: 100, meal: 'lunch' }],
+			['log_estimate', { callId: 'call-0002', name: 'Stew', calories: 300, meal: 'lunch' }],
+			['create_food', { name: 'Oat bar', unit: 'g' }],
+			['edit_entry', { entryId, meal: 'dinner' }],
+			['remove_entry', { entryId }]
+		];
+
+		const readOnly = await connect(device);
+		for (const [name, args] of calls) {
+			expect((await callTool(readOnly.access_token, {}, name, args)).status, name).toBe(403);
+			expect(saved(), name).toEqual(before);
+		}
+
+		// The same calls work with the other permission, so that was why they were refused.
+		const other = new TestApp(app.clientMetadataUrl);
+		const canAdd = await connect(device, other, 'log:read log:add');
+		for (const [name, args] of calls) {
+			const last = saved();
+			expect((await callTool(canAdd.access_token, {}, name, args)).status, name).toBe(200);
+			expect(saved(), name).not.toEqual(last);
+		}
 	});
 
 	test('approving again lets a read-only app add', async () => {
