@@ -1,0 +1,21 @@
+# For your own proxy in a Docker container. Turn it on in .env:
+#   COMPOSE_FILE=compose.yaml:compose.proxy-network.yaml
+#   PROXY_NETWORK=<the network your proxy is on>
+services:
+  app:
+    # The proxy's network only. No port is published on the box.
+    networks:
+      proxy:
+        aliases:
+          - macronaut
+
+  caddy:
+    # Nothing turns this profile on, so Caddy doesn't start.
+    profiles:
+      - caddy
+
+networks:
+  proxy:
+    name: ${PROXY_NETWORK:?Set PROXY_NETWORK in .env to the Docker network your proxy is on}
+    # Compose joins it but never creates or removes it.
+    external: true
