@@ -9,6 +9,7 @@ const meanings: Record<string, string> = {
 export const SCOPES = Object.keys(meanings);
 
 /** The scopes in a list like `log:read other` that Macronaut has. */
-export const knownScopes = (scope: string) => scope.split(' ').filter((name) => name in meanings);
+export const knownScopes = (scope: string) =>
+	scope.split(' ').filter((name) => SCOPES.includes(name));
 
 export const scopeMeanings = (scope: string) => knownScopes(scope).map((name) => meanings[name]);
