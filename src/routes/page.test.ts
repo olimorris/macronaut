@@ -324,3 +324,47 @@ describe('marking a day complete', () => {
 		expect(text(render(Day, { props }).body)).not.toMatch(/mark(ed|ing)/i);
 	});
 });
+
+describe('moving a food to another meal', () => {
+	async function move(fields: Record<string, string>, userId = ann) {
+		const event = new Device().event('/?/move', fields);
+		event.locals.user = { id: userId, username: 'Ann', role: 'member' };
+		return actions.move(event as unknown as Parameters<typeof actions.move>[0]);
+	}
+	const entry = () => entriesForDay(db, ann, '2026-12-20')[0];
+
+	beforeEach(() => {
+		add('2026-12-20', { amount: 80, amountUnit: 'g', addedBy: 'ai', isEstimate: true });
+	});
+
+	test('changes only its meal', async () => {
+		const before = entry();
+
+		expect(await move({ id: before.id, meal: 'lunch', account: String(ann) })).toBeUndefined();
+
+		expect(entry()).toEqual({ ...before, meal: 'lunch' });
+	});
+
+	test("can't move another person's entry", async () => {
+		const before = entry();
+		const bob = addUser(db);
+
+		const reply = await move({ id: before.id, meal: 'lunch' }, bob);
+
+		expect(reply).toMatchObject({
+			status: 400,
+			data: { message: "That food isn't in your log any more." }
+		});
+		expect(entry()).toEqual(before);
+	});
+
+	test('is refused from a page of someone else, or without a meal', async () => {
+		const before = entry();
+		const { id } = before;
+
+		expect(await move({ id, meal: 'lunch', account: '999' })).toMatchObject({ status: 400 });
+		expect(await move({ id, meal: 'brunch' })).toMatchObject({ status: 400 });
+
+		expect(entry()).toEqual(before);
+	});
+});

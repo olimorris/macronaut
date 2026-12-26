@@ -1,4 +1,4 @@
-/** Changing the log from a page, and undoing adds. Only the browser calls these. */
+/** Changing the log from a page, and undoing adds and moves. Only the browser calls these. */
 import { deserialize } from '$app/forms';
 import { goto, invalidateAll } from '$app/navigation';
 import { resolve } from '$app/paths';
@@ -8,6 +8,7 @@ import type { ToLog } from '#lib/offline/waiting.ts';
 import { MEAL_LABELS, type Meal } from './meals.ts';
 import { makeSender, type Fields, type Post } from './sender.ts';
 
+/** Calls a page's actions. */
 const postTo =
 	(page: '/' | '/add'): Post =>
 	async (action, body, signal = AbortSignal.timeout(10_000)) => {
@@ -26,6 +27,24 @@ const postToToday = postTo('/');
 
 const send = makeSender(post);
 
+/** An entry going to another meal. */
+export interface Move {
+	/** Who's moving it, from the page's own data. */
+	account: string;
+	day: string;
+	id: string;
+	/** What it is, such as "Toast". */
+	what: string;
+	from: Meal;
+	to: Meal;
+}
+
+/**
+ * The moves made on this page, which show ahead of the server. One applies to a day until that day
+ * is loaded again after `settledAt`, when the server answered.
+ */
+export const moves = $state<(Move & { settledAt?: number })[]>([]);
+
 /** What just happened, for `Notice.svelte`. */
 export const notice = $state<{
 	added: {
@@ -36,6 +55,8 @@ export const notice = $state<{
 		text: string;
 		/** It was saved on this device first, so it can be undone without a connection. */
 		kept?: boolean;
+		/** Set if it was a move, which is undone by moving it back. */
+		move?: Move;
 	} | null;
 	problem: string | null;
 }>({ added: null, problem: null });
@@ -89,6 +110,66 @@ export async function addToLog(add: Add) {
 	};
 	await invalidateAll();
 	return sent.ids;
+}
+
+/** Moves are sent one at a time, so that the server ends up with the last one. */
+let sending: Promise<unknown> = Promise.resolve();
+
+/**
+ * Shows a move at once, then saves it. Returns false, and puts the entry back, if it can't be
+ * saved. `failed` starts what the notice says then.
+ */
+async function move(wanted: Move, failed: string) {
+	moves.push({ ...wanted });
+	// The one in the array, so that changing it is noticed.
+	const shown = moves[moves.length - 1];
+
+	const body = new FormData();
+	body.append('account', wanted.account);
+	body.append('id', wanted.id);
+	body.append('meal', wanted.to);
+	const sent = sending.then(() => postToToday('move', body).catch(() => null));
+	sending = sent;
+	const result = await sent;
+
+	if (result?.type === 'success') {
+		shown.settledAt = Date.now();
+		await invalidateAll();
+		return true;
+	}
+
+	moves.splice(moves.indexOf(shown), 1);
+	const why =
+		result?.type === 'failure' && result.data?.message
+			? String(result.data.message)
+			: 'Check your connection, then try again.';
+	notice.problem = `${failed} ${why}`;
+	if (!result) await lostConnection();
+	else if (result.type === 'redirect') {
+		// Signed out. The location comes from the server, so it's already resolved.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		await goto(result.location);
+	} else await invalidateAll();
+	return false;
+}
+
+/** Moves an entry to another meal, and offers to move it back. */
+export async function moveEntry(wanted: Move) {
+	const { account, day, id, what, to } = wanted;
+	const done = {
+		account,
+		day,
+		ids: [id],
+		text: `Moved ${what} to ${MEAL_LABELS[to].toLowerCase()}`,
+		move: wanted
+	};
+	notice.problem = null;
+	notice.added = done;
+	// Read back, because the state holds its own copy.
+	const mine = notice.added;
+	if (!(await move(wanted, `Couldn't move ${what}.`)) && notice.added === mine) {
+		notice.added = null;
+	}
 }
 
 const addedText = (what: string, meal: Meal) =>
@@ -151,6 +232,17 @@ export async function undoLastAdd() {
 	const added = notice.added;
 	if (!added) return;
 	notice.problem = null;
+
+	if (added.move) {
+		const { from, to, what } = added.move;
+		notice.added = null;
+		const back = { ...added.move, from: to, to: from };
+		// Undo can be tried again, unless something else has happened since.
+		if (!(await move(back, `Couldn't undo moving ${what}.`)) && notice.added === null) {
+			notice.added = added;
+		}
+		return;
+	}
 
 	const ids = added.kept ? await removeEntries(added.ids).catch(() => added.ids) : added.ids;
 	if (ids.length === 0) {
