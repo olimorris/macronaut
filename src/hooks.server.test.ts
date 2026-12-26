@@ -74,12 +74,35 @@ describe('signed out', () => {
 		expect((await send(new Device(), '/sign-in', { remote: true })).reached).toBe(false);
 	});
 
-	test.each(['/setup', '/sign-in', '/invite', '/invite?token=made-up', '/health'])(
-		'%s is open',
+	test.each([
+		'/setup',
+		'/sign-in',
+		'/invite',
+		'/invite?token=made-up',
+		'/health',
+		'/mcp',
+		'/.well-known/oauth-protected-resource',
+		'/.well-known/oauth-protected-resource/mcp',
+		'/.well-known/oauth-authorization-server',
+		'/oauth/token',
+		'/oauth/revoke'
+	])('%s is open', async (path) => {
+		expect((await send(new Device(), path)).reached).toBe(true);
+	});
+
+	test.each(['/mcp/more', '/oauth', '/oauth/token/more', '/.well-known/made-up'])(
+		'%s is closed',
 		async (path) => {
-			expect((await send(new Device(), path)).reached).toBe(true);
+			expect((await send(new Device(), path)).reached).toBe(false);
 		}
 	);
+
+	test("an app's request to connect is remembered while they sign in", async () => {
+		expect(await send(new Device(), '/oauth/authorize?client_id=app&state=x')).toEqual({
+			reached: false,
+			redirectedTo: '/sign-in?return=%2Foauth%2Fauthorize%3Fclient_id%3Dapp%26state%3Dx'
+		});
+	});
 
 	test('a made-up session cookie is no use', async () => {
 		const device = new Device();
@@ -95,4 +118,57 @@ test('signed in, a page and an API route can be reached', async () => {
 
 	expect((await send(device, '/settings')).reached).toBe(true);
 	expect((await send(device, '/api/made-up')).reached).toBe(true);
+});
+
+describe('a form from another site', () => {
+	const form = 'application/x-www-form-urlencoded';
+
+	/** Whether a request gets past the hook, for someone who's signed in. */
+	async function reaches(path: string, headers: Record<string, string>, remote = false) {
+		const device = new Device();
+		finishSignIn(db, device.cookies, await addAccount(db));
+		const event = device.event(path);
+		let reached = false;
+		const response = await handle({
+			event: {
+				...event,
+				isRemoteRequest: remote,
+				request: new Request(event.url, { method: 'POST', headers })
+			} as typeof event,
+			resolve: async () => {
+				reached = true;
+				return new Response();
+			}
+		});
+		expect(response.status).toBe(reached ? 200 : 403);
+		return reached;
+	}
+
+	test.each([
+		['an address elsewhere', { 'content-type': form, origin: 'https://evil.example' }],
+		['no address', { 'content-type': form }],
+		['a hidden address', { 'content-type': form, origin: 'null' }],
+		['a file upload', { 'content-type': 'multipart/form-data; boundary=x' }],
+		['plain text', { 'content-type': 'Text/Plain; charset=utf-8' }],
+		['no type', {}]
+	])('is refused with %s', async (_, headers) => {
+		expect(await reaches('/settings', headers as Record<string, string>)).toBe(false);
+	});
+
+	test.each(['/oauth/token', '/oauth/revoke'])('is let through to %s', async (path) => {
+		expect(await reaches(path, { 'content-type': form })).toBe(true);
+	});
+
+	test.each(['/oauth/authorize', '/oauth/token/more', '/mcp'])('is refused at %s', async (path) => {
+		expect(await reaches(path, { 'content-type': form })).toBe(false);
+	});
+
+	test('is refused for a remote function that says it was called from the token endpoint', async () => {
+		expect(await reaches('/oauth/token', { 'content-type': form }, true)).toBe(false);
+	});
+
+	test('a form from here is let through', async () => {
+		const origin = 'http://localhost';
+		expect(await reaches('/settings', { 'content-type': form, origin })).toBe(true);
+	});
 });

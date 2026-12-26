@@ -6,6 +6,10 @@
 	import CodeField from '../CodeField.svelte';
 
 	let { data, form } = $props();
+
+	/** An action's address. A form's action replaces the query, so the way back is added again. */
+	const action = (name: string) =>
+		data.returnTo ? `?/${name}&${new URLSearchParams({ return: data.returnTo })}` : `?/${name}`;
 </script>
 
 <svelte:head>
@@ -15,17 +19,17 @@
 {#if data.needsCode}
 	<PageHeader title="Enter your code" />
 
-	<form method="POST" action="?/code" {@attach sendForm()}>
+	<form method="POST" action={action('code')} {@attach sendForm()}>
 		<CodeField error={form?.error} autofocus />
 		<Button type="submit" size="large">Sign in</Button>
 	</form>
-	<form method="POST" action="?/startAgain" {@attach sendForm()}>
+	<form method="POST" action={action('startAgain')} {@attach sendForm()}>
 		<Button type="submit" variant="outlined">Use a different account</Button>
 	</form>
 {:else}
 	<PageHeader title="Sign in" />
 
-	<form method="POST" action="?/password" {@attach sendForm()}>
+	<form method="POST" action={action('password')} {@attach sendForm()}>
 		<TextField
 			variant="form"
 			label="Email or username"

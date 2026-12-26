@@ -1,0 +1,97 @@
+/**
+ * An app's request to connect, and the person's answer. The request is checked from scratch each
+ * time, so nothing is stored until someone presses Allow.
+ */
+import { getDb } from '../db/index.ts';
+import type { Addresses } from './address.ts';
+import { endConnection, startConnection } from './connections.ts';
+import { askProvider, AUTHORIZE_PATH, decide, Exchange, type AppRequest } from './provider.ts';
+import { READ_LOG } from './scopes.ts';
+
+export type Approval =
+	/** Someone has to decide. */
+	| { request: AppRequest }
+	/** Send the browser back to the app, with a code or an error. The library checked the address. */
+	| { redirect: string }
+	/** Show this here. The app or its address can't be trusted, so nobody is sent to it. */
+	| { problem: string };
+
+/** Checks a request to connect. `query` is what the app put in the address. */
+export async function openApproval(addresses: Addresses, query: URLSearchParams) {
+	return (await start(addresses, query)).approval;
+}
+
+/** Carries out what the person pressed. */
+export async function answerApproval(
+	addresses: Addresses,
+	query: URLSearchParams,
+	userId: number,
+	answer: 'allow' | 'refuse'
+): Promise<Exclude<Approval, { request: AppRequest }>> {
+	const { approval, exchange } = await start(addresses, query);
+	if (!('request' in approval)) return approval;
+
+	if (answer === 'refuse') {
+		return finish(addresses, exchange, {
+			error: 'access_denied',
+			error_description: 'The person refused'
+		});
+	}
+
+	const { appId, appName, scope } = approval.request;
+	const { id } = startConnection(getDb(), { userId, appId, appName, scope });
+	const result = await finish(addresses, exchange, {
+		login: { accountId: String(userId) },
+		consent: { grantId: id }
+	});
+	if ('problem' in result) endConnection(getDb(), id);
+	return result;
+}
+
+async function start(
+	addresses: Addresses,
+	query: URLSearchParams
+): Promise<{ exchange: Exchange; approval: Approval }> {
+	const asked = new URLSearchParams(query);
+	// An app may leave out what it wants to do. There's only one thing it could be.
+	if (!asked.has('scope')) asked.set('scope', READ_LOG);
+
+	const exchange = new Exchange();
+	// This reply would have to be a page of the library's own.
+	if ((asked.get('response_mode') ?? 'query') !== 'query') {
+		return { exchange, approval: { problem: explain('unsupported_response_mode') } };
+	}
+	const response = await askProvider(
+		addresses,
+		{ method: 'GET', path: `${AUTHORIZE_PATH}?${asked}` },
+		exchange
+	);
+	const { request } = exchange;
+	return { exchange, approval: request ? { request } : outcome(exchange, response) };
+}
+
+async function finish(
+	addresses: Addresses,
+	exchange: Exchange,
+	result: Parameters<typeof decide>[2]
+) {
+	const path = await decide(addresses, exchange, result);
+	return outcome(exchange, await askProvider(addresses, { method: 'GET', path }, exchange));
+}
+
+function outcome({ problem }: Exchange, response: Response) {
+	const redirect = response.headers.get('location');
+	if (redirect && !problem) return { redirect };
+	return { problem: explain(problem?.error) };
+}
+
+function explain(error: string | undefined) {
+	switch (error) {
+		case 'invalid_client':
+			return "Macronaut doesn't know this app, or couldn't read its details. Only Claude's web, desktop and phone apps can connect.";
+		case 'invalid_redirect_uri':
+			return "It asked to send you to an address that isn't one of its own.";
+		default:
+			return 'Its request was incomplete or wrong. Go back to the app and try again.';
+	}
+}

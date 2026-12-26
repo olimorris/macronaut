@@ -201,7 +201,7 @@ All of these go in `.env`. After changing it, run `docker compose up -d` again.
 | `PROXY_NETWORK`  | The Docker network your proxy's container is on                                                                                             |
 | `ADDRESS_HEADER` | The header your proxy puts the visitor's address in. Unset, the app ignores these headers                                                   |
 | `XFF_DEPTH`      | With `x-forwarded-for`, how many proxies you trust. Unset means 1                                                                           |
-| `ORIGIN`         | The address people open, with `https://`. Only needed if your proxy can't pass the `Host` header on                                         |
+| `ORIGIN`         | The address people open, with `https://`. Needed to [connect Claude](connect-claude.md), or if your proxy can't pass the `Host` header on   |
 | `BACKUPS_PATH`   | The folder to keep backups in. Unset means a Docker volume. See [Keep backups in another folder](backups.md#keep-backups-in-another-folder) |
 | `TZ`             | The time zone for the nightly backup, such as `Europe/London`. Unset means UTC                                                              |
 | `DATABASE_PATH`  | For running from source. Docker ignores it and keeps the database on a volume                                                               |
