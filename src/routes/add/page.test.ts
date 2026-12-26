@@ -147,7 +147,9 @@ describe('the often-logged list', () => {
 		expect(text).toContain('180 g, 234 kcal');
 		expect(body).toContain('aria-label="Add Rice, boiled"');
 		expect(text).toContain('Create a food');
-		expect(text).not.toMatch(/scan|barcode|recipe/i);
+		expect(text).not.toMatch(/scan|barcode/i);
+		expect(text).toContain('Recipes');
+		expect(body).toContain('href="/recipes"');
 		expect(text).toContain('Saved meals');
 		expect(body).toContain('href="/meals?day=2026-12-26&amp;meal=dinner"');
 	});

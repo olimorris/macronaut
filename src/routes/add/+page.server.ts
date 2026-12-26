@@ -3,6 +3,7 @@ import { getDb } from '#lib/server/db/index.ts';
 import { readFood } from '#lib/server/foods/form.ts';
 import { createFood } from '#lib/server/foods/manage.ts';
 import { foodFinder, searchFoods } from '#lib/server/foods/search.ts';
+import { ingredientSources } from '#lib/server/foods/sources.ts';
 import { isDay } from '#lib/server/goals/days.ts';
 import { todayFor } from '#lib/server/goals/today.ts';
 import { addLogEntry, copyEntries, removeEntry } from '#lib/server/log/entries.ts';
@@ -68,8 +69,10 @@ function target(form: FormData) {
 
 export const actions: Actions = {
 	async search({ locals, request }) {
-		const query = reader(await request.formData())('q');
-		return { foods: searchFoods(getDb(), locals.user!.id, query) };
+		const field = reader(await request.formData());
+		// The recipe editor searches for ingredients, which can't be recipes.
+		const sources = field('ingredients') ? ingredientSources : undefined;
+		return { foods: searchFoods(getDb(), locals.user!.id, field('q'), { sources }) };
 	},
 
 	/** Creates a food, and returns it so that an amount of it can be chosen. */

@@ -64,6 +64,13 @@
       "when": 1798308162664,
       "tag": "0008_add_food_editing",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798308632544,
+      "tag": "0009_add_recipes",
+      "breakpoints": true
     }
   ]
 }

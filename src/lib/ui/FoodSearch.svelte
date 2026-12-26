@@ -14,6 +14,8 @@
 	interface Props {
 		onpick: (food: FoodResult) => void;
 		query?: string;
+		/** Leaves out what can't go into a recipe. */
+		ingredientsOnly?: boolean;
 		/** Shown beside the box. */
 		beside?: Snippet;
 		/** Shown in place of the matches, such as the panel for a picked one. */
@@ -21,7 +23,14 @@
 		children?: Snippet;
 	}
 
-	let { onpick, query = $bindable(''), beside, instead, children }: Props = $props();
+	let {
+		onpick,
+		query = $bindable(''),
+		ingredientsOnly = false,
+		beside,
+		instead,
+		children
+	}: Props = $props();
 
 	let answer = $state<{ query: string; result: FoodResult[] | 'failed' } | null>(null);
 
@@ -29,6 +38,7 @@
 		async (query, signal) => {
 			const body = new FormData();
 			body.append('q', query);
+			if (ingredientsOnly) body.append('ingredients', 'yes');
 			const reply = await post('search', body, signal);
 			if (reply.type !== 'success') throw new Error('The search failed');
 			return reply.data!.foods as FoodResult[];

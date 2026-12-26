@@ -16,6 +16,7 @@ export const settingsLink: NavLink = { href: '/settings', label: 'Settings', pla
 export const links: NavLink[] = [
 	{ href: '/', label: 'Today', places: ['sidebar', 'bottom-bar'] },
 	{ href: '/foods', label: 'Foods', places: ['sidebar'] },
+	{ href: '/recipes', label: 'Recipes', places: ['sidebar'] },
 	{ href: '/add', label: 'Add food', places: ['bottom-bar'], prominent: true },
 	settingsLink
 ];
@@ -28,6 +29,9 @@ export const pagesWithoutBottomBar: PageRouteId[] = [
 	'/meals',
 	'/meals/new',
 	'/meals/[id]',
+	'/recipes/new',
+	'/recipes/[id]',
+	'/recipes/[id]/edit',
 	'/settings',
 	'/today/entry/[id]'
 ];

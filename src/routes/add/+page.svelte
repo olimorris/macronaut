@@ -154,6 +154,7 @@
 			>
 				Create a food
 			</Button>
+			<Button variant="outlined" size="large" href="/recipes">Recipes</Button>
 			<Button
 				variant="outlined"
 				size="large"

@@ -200,6 +200,50 @@ describe('opening the database', () => {
 		]);
 	});
 
+	test('adding recipes keeps log entries, saved meals and their food links', () => {
+		// A migrations folder that stops before the one that adds them.
+		cpSync('drizzle', dir, { recursive: true });
+		const journal = join(dir, 'meta/_journal.json');
+		const { entries, ...rest } = JSON.parse(readFileSync(journal, 'utf8'));
+		const earlier = entries.slice(
+			0,
+			entries.findIndex((entry: { tag: string }) => entry.tag === '0009_add_recipes')
+		);
+		writeFileSync(journal, JSON.stringify({ ...rest, entries: earlier }));
+		const path = join(dir, 'test.db');
+		const before = openDatabase(path, dir).$client;
+		before.exec(`
+			INSERT INTO users (id, username, username_key, role, password_hash, created_at)
+				VALUES (1, 'Ann', 'ann', 'member', '', 0);
+			INSERT INTO cofid_foods (id, code, name, per) VALUES (1, '1', 'Rice', 'g');
+			INSERT INTO off_foods (id, barcode, name, per) VALUES (1, '1', 'Oat bar', 'g');
+			INSERT INTO created_foods (id, name, per, created_by) VALUES (1, 'Sourdough', 'g', 1);
+			INSERT INTO log_entries (id, user_id, day, meal, calories, added_by, is_estimate,
+					created_at, cofid_food_id, off_food_id, created_food_id)
+				VALUES ('a', 1, '2026-12-26', 'lunch', 1, 'person', 0, 1, 1, NULL, NULL),
+					('b', 1, '2026-12-26', 'lunch', 2, 'ai', 1, 2, NULL, 1, NULL),
+					('c', 1, '2026-12-26', 'dinner', 3, 'person', 0, 3, NULL, NULL, 1);
+			INSERT INTO saved_meals (id, user_id, name, created_at) VALUES (1, 1, 'Usual', 0);
+			INSERT INTO saved_meal_items (meal_id, position, kind, amount, cofid_food_id,
+					off_food_id, created_food_id)
+				VALUES (1, 0, 'food', 10, 1, NULL, NULL), (1, 1, 'food', 20, NULL, 1, NULL),
+					(1, 2, 'food', 30, NULL, NULL, 1);
+		`);
+		const tables = ['log_entries', 'saved_meals', 'saved_meal_items'];
+		const rows = (client: typeof before) =>
+			tables.map((table) => client.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all());
+		const had = rows(before);
+		before.close();
+
+		const after = openDatabase(path).$client;
+		const has = rows(after);
+		after.close();
+
+		const linked = (list: unknown[]) =>
+			list.map((row) => ({ ...(row as object), recipe_id: null }));
+		expect(has).toEqual([linked(had[0]), had[1], linked(had[2])]);
+	});
+
 	test('a migration that rebuilds a table keeps the rows pointing at it', () => {
 		const path = join(dir, 'test.db');
 		const create = statements(

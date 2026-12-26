@@ -11,7 +11,7 @@ import { createdFoods, createdServings, offFixes, offFoods } from '../db/schema.
 import { NUTRIENTS, type Nutrient, type Nutrition } from '../log/nutrition.ts';
 import { editable } from '../../ui/format.ts';
 import { foodFinder } from './search.ts';
-import { foodSources, type Portion } from './sources.ts';
+import { ingredientSources, type Portion } from './sources.ts';
 
 /** What a person says about a food. Nutrition is per 100 of `per`, and null means unknown. */
 export type FoodValues = Nutrition & { name: string; per: 'g' | 'ml' };
@@ -146,7 +146,8 @@ export function resetFix(db: Db, userId: number, foodId: number) {
 
 /** The foods a person created, and the ones they've fixed, each by name. */
 export function myFoods(db: Db, userId: number) {
-	const all = foodSources.flatMap((source) =>
+	// Recipes are listed on their own page.
+	const all = ingredientSources.flatMap((source) =>
 		source.foods(db, userId).map((food) => ({ ...food, source: source.name }))
 	);
 	const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'en');

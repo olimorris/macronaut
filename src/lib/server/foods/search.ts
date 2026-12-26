@@ -1,8 +1,9 @@
 import type { Db } from '../db';
+import { finder, type FoodResult } from './finder';
 import { compareRanks, matcher } from './match';
-import { foodSources, type FoodSource, type Portion, type SourceFood } from './sources';
+import { foodSources, type FoodSource } from './sources';
 
-export type FoodResult = SourceFood & { source: string; portions: Portion[] };
+export type { FoodResult };
 
 /**
  * Finds foods by name in every source, best first, as the given person should see them. Words can
@@ -47,20 +48,9 @@ export function searchFoods(
 }
 
 /** The food with this ID in a source, as the person should see it. */
-export function foodFinder(db: Db, userId: number, sources = foodSources) {
-	// Each source is only read once, however many of its foods are asked for.
-	const read = new Map<string, SourceFood[]>();
+export const foodFinder = (db: Db, userId: number, sources = foodSources) =>
+	finder(db, userId, sources);
 
-	return (sourceName: string, id: number): FoodResult | undefined => {
-		const source = sources.find((source) => source.name === sourceName);
-		if (!source) return;
-		let foods = read.get(sourceName);
-		if (!foods) read.set(sourceName, (foods = source.foods(db, userId)));
-		const food = foods.find((food) => food.id === id);
-		if (!food) return;
-		const portions = source
-			.portions(db, [id])
-			.map(({ name, multiplier }) => ({ name, multiplier }));
-		return { source: sourceName, ...food, portions };
-	};
-}
+/** As `foodFinder`, and deleted foods too, for what was saved with them. */
+export const keptFinder = (db: Db, userId: number) =>
+	finder(db, userId, foodSources, { kept: true });
