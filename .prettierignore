@@ -2,6 +2,7 @@
 .svelte-kit/
 build/
 bun.lock
+drizzle/
 assets/
 docs/mockups/
 docs/duo-test/
