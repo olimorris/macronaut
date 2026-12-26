@@ -29,7 +29,7 @@
 		data-sveltekit-noscroll={href ? true : undefined}
 		aria-label="Previous day"
 	>
-		<ChevronIcon direction="left" />
+		<ChevronIcon direction="left" size={22} />
 	</a>
 	<h1>
 		<span class="phone-only">{dayTitle(day, 'short')}</span>
@@ -42,13 +42,9 @@
 		data-sveltekit-noscroll={href ? true : undefined}
 		aria-label="Next day"
 	>
-		<ChevronIcon direction="right" />
+		<ChevronIcon direction="right" size={22} />
 	</a>
-	<a
-		class="step phone-only"
-		href={resolve(settingsLink.href as '/')}
-		aria-label={settingsLink.label}
-	>
+	<a class="step settings" href={resolve(settingsLink.href as '/')} aria-label={settingsLink.label}>
 		<SettingsIcon />
 	</a>
 </header>
@@ -62,10 +58,9 @@
 	}
 
 	h1 {
-		font-family: var(--font-display);
-		font-weight: 600;
-		font-size: 1.375rem;
-		letter-spacing: -0.01em;
+		font-weight: 700;
+		font-size: var(--text-heading);
+		line-height: 1.2;
 		text-align: center;
 	}
 
@@ -75,17 +70,17 @@
 		place-items: center;
 		width: var(--tap);
 		height: var(--tap);
-		border-radius: var(--radius-pill);
-		background: var(--color-step, var(--color-soft));
+		border-radius: var(--radius-round);
 		color: var(--color-text);
 	}
 
-	:global(:root[data-layout='column']) h1 {
-		font-size: var(--text-logo);
+	/* The other navigations have Settings. The side strip has no room for it. */
+	.settings {
+		display: none;
 	}
 
-	:global(:root[data-layout='upright']) h1 {
-		font-size: 1.5rem;
+	:global(:root:is([data-layout='column'], [data-layout='split'])) .settings {
+		display: grid;
 	}
 
 	@media (min-width: 768px) {
@@ -96,15 +91,13 @@
 		:global(:where(:root:not([data-layout='split']))) h1 {
 			order: -1;
 			margin-right: auto;
-			font-size: var(--text-title-wide);
-			letter-spacing: -0.02em;
+			font-size: var(--text-title);
+			letter-spacing: -0.01em;
 			text-align: left;
 		}
 
 		:global(:where(:root:not([data-layout='split']))) .step {
-			border: 1px solid var(--color-line);
-			border-radius: var(--radius-small);
-			background: var(--color-bg);
+			color: var(--color-main);
 		}
 	}
 </style>

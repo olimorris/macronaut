@@ -127,7 +127,7 @@
 	}
 
 	.track {
-		stroke: var(--color-line);
+		stroke: var(--color-track);
 		stroke-width: 3;
 	}
 
@@ -142,7 +142,7 @@
 	}
 
 	.dot {
-		fill: var(--color-carbs);
+		fill: var(--color-add);
 		/* The gap around the dot, in the colour behind the ring. */
 		stroke: var(--color-behind-ring, var(--color-bg));
 		stroke-width: 4;
@@ -159,11 +159,10 @@
 	}
 
 	.number {
-		font-family: var(--font-display);
-		font-weight: 600;
+		font-weight: 700;
 		font-size: var(--ring-number, var(--text-ring));
 		line-height: 1;
-		letter-spacing: -0.03em;
+		letter-spacing: -0.01em;
 	}
 
 	.desktop .number {

@@ -3,20 +3,30 @@
 	import type { PageRouteId } from '$app/types';
 	import type { Snippet } from 'svelte';
 	import type { HTMLAttributes, HTMLButtonAttributes } from 'svelte/elements';
+	import CheckIcon from './CheckIcon.svelte';
+	import Icon from './Icon.svelte';
 
 	type Look =
 		| {
-				variant?: 'filled' | 'outlined';
+				/**
+				 * `filled` is the coral main button, and a screen has one. `delete` is outlined, and comes
+				 * with its bin. When a button isn't available, say why near it.
+				 */
+				variant?: 'filled' | 'soft' | 'outlined' | 'delete';
+				/** `large` is as tall as an input, for the button that finishes a screen. */
 				size?: 'regular' | 'large';
 				label?: never;
 				tinted?: never;
+				added?: never;
 		  }
 		| {
 				/** An icon on its own, so `label` names it for screen readers. */
 				variant: 'round';
 				label: string;
-				/** The accent tint of the mockups' add button. */
+				/** The disc behind the + that adds something. */
 				tinted?: boolean;
+				/** Shows a tick in place of the icon, until the message about the add goes. */
+				added?: boolean;
 				size?: never;
 		  };
 
@@ -37,6 +47,7 @@
 		variant = 'filled',
 		size = 'regular',
 		tinted = false,
+		added = false,
 		label,
 		href,
 		query = '',
@@ -50,14 +61,19 @@
 	let classes = $derived(['button', variant, size, { tinted }, extra]);
 </script>
 
+{#snippet content()}
+	{#if variant === 'delete'}<Icon name="bin" size={20} />{/if}
+	{#if added}<CheckIcon />{:else}{@render children()}{/if}
+{/snippet}
+
 {#if href !== undefined}
 	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 	<a aria-label={label} {...rest} href={resolve(href as '/') + query} class={classes}>
-		{@render children()}
+		{@render content()}
 	</a>
 {:else}
 	<button aria-label={label} {...rest} {type} {disabled} class={classes}>
-		{@render children()}
+		{@render content()}
 	</button>
 {/if}
 
@@ -66,42 +82,44 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		gap: 10px;
+		gap: var(--space-2);
 		min-height: var(--tap);
-		padding: 0 var(--space-4);
-		border: 0;
-		border-radius: var(--radius-small);
-		font-size: var(--text-base);
-		font-weight: 600;
+		padding: var(--space-1) var(--space-4);
+		border: 1.5px solid transparent;
+		border-radius: var(--radius-button-short);
+		font-size: var(--text-body);
+		font-weight: 700;
+		text-align: center;
 		text-decoration: none;
 		cursor: pointer;
 	}
 
-	.button:disabled {
-		cursor: default;
-		opacity: 0.5;
+	.large {
+		min-height: var(--height-button);
+		border-radius: var(--radius-button);
+		font-size: var(--text-button);
 	}
 
 	.filled {
-		background: var(--color-accent);
-		color: var(--color-on-accent);
+		background: var(--color-add);
+		color: var(--color-onadd);
+	}
+
+	.soft {
+		background: var(--color-tint);
+		color: var(--color-main);
 	}
 
 	.outlined {
-		border: 1px solid var(--color-line);
-		background: var(--color-bg);
+		border-color: var(--color-field);
+		background: transparent;
 		color: var(--color-text);
 	}
 
-	.large {
-		min-height: 3.25rem;
-		border-radius: var(--radius-large);
-		font-size: var(--text-medium);
-	}
-
-	.filled.large {
-		min-height: 3.5rem;
-		font-size: var(--text-large);
+	.delete {
+		border-color: var(--color-danger);
+		background: transparent;
+		color: var(--color-danger);
 	}
 
 	.round {
@@ -109,23 +127,29 @@
 		width: var(--tap);
 		height: var(--tap);
 		padding: 0;
-		border-radius: var(--radius-pill);
-		background: var(--color-soft);
-		color: var(--color-text);
+		border: 0;
+		border-radius: var(--radius-round);
+		background: transparent;
+		color: var(--color-main);
 	}
 
-	.round.tinted {
-		background: var(--color-tint);
-		color: var(--color-accent);
+	/* The disc is smaller than what can be tapped. */
+	.tinted {
+		background: radial-gradient(circle closest-side, var(--color-tint) 16.5px, transparent 17px);
 	}
 
-	@media (min-width: 768px) {
-		:global(:where(:root:not([data-layout='split']))) .large,
-		:global(:where(:root:not([data-layout='split']))) .filled.large {
-			min-height: 3.25rem;
-			padding: 0 var(--space-6);
-			border-radius: var(--radius-medium);
-			font-size: var(--text-medium);
-		}
+	.button:disabled {
+		border-color: transparent;
+		background: var(--color-track);
+		color: var(--color-quiet);
+		cursor: default;
+	}
+
+	.round:disabled {
+		background: transparent;
+	}
+
+	.tinted:disabled {
+		background: radial-gradient(circle closest-side, var(--color-track) 16.5px, transparent 17px);
 	}
 </style>

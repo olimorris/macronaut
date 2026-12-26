@@ -1,20 +1,14 @@
+<!-- The navigation on a desktop. -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import Logo from './Logo.svelte';
-	import type { NavLink } from './navigation';
+	import NavLinks from './NavLinks.svelte';
 
-	let { links, current }: { links: NavLink[]; current: string | null } = $props();
+	let { current }: { current: string | null } = $props();
 </script>
 
 <nav class="sidebar wide-only" aria-label="Main">
 	<div class="brand"><Logo /></div>
-	<div class="links">
-		{#each links.filter((link) => link.places.includes('sidebar')) as link (link.href)}
-			<a href={resolve(link.href as '/')} aria-current={link.href === current ? 'page' : undefined}>
-				{link.label}
-			</a>
-		{/each}
-	</div>
+	<NavLinks place="sidebar" {current} />
 </nav>
 
 <style>
@@ -22,45 +16,57 @@
 		position: sticky;
 		top: 0;
 		flex: none;
-		width: calc(13rem + var(--safe-left));
+		width: calc(13.25rem + var(--safe-left));
 		height: 100dvh;
 		overflow-y: auto;
-		padding: calc(var(--space-7) + var(--safe-top)) var(--space-5)
-			calc(var(--space-7) + var(--safe-bottom)) calc(var(--space-5) + var(--safe-left));
-		background: var(--color-soft);
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-8);
-	}
-
-	.brand {
-		padding: 0 var(--space-3);
-	}
-
-	.links {
+		padding: calc(1.5rem + var(--safe-top)) var(--space-3-5) calc(1.5rem + var(--safe-bottom))
+			calc(var(--space-3-5) + var(--safe-left));
+		border-right: 1px solid var(--color-line);
+		background: var(--color-card);
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-1);
-		font-size: var(--text-base);
 	}
 
-	a {
-		display: flex;
-		align-items: center;
-		min-height: var(--tap);
-		padding: 0 var(--space-3);
-		border-radius: var(--radius-small);
-		color: var(--color-quiet);
-		text-decoration: none;
+	.brand {
+		padding: 0 10px var(--space-5);
 	}
 
-	a:hover {
-		color: var(--color-text);
-	}
+	.sidebar :global {
+		a {
+			display: flex;
+			flex: none;
+			align-items: center;
+			gap: var(--space-3);
+			min-height: var(--tap);
+			padding: 0 var(--space-3);
+			border-radius: var(--radius-input);
+			color: var(--color-quiet);
+			font-weight: 500;
+			text-decoration: none;
+		}
 
-	a[aria-current='page'] {
-		background: var(--color-tint);
-		color: var(--color-accent);
-		font-weight: 600;
+		a:hover {
+			color: var(--color-text);
+		}
+
+		.icon {
+			display: grid;
+		}
+
+		a[aria-current='page'] {
+			background: var(--color-tint);
+			color: var(--color-main);
+			font-weight: 700;
+		}
+
+		a.prominent {
+			justify-content: center;
+			margin-bottom: var(--space-3-5);
+			background: var(--color-add);
+			color: var(--color-onadd);
+			font-size: var(--text-button);
+			font-weight: 700;
+		}
 	}
 </style>

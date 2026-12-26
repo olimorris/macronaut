@@ -63,10 +63,8 @@
 	}
 
 	span {
-		font-family: var(--font-display);
 		font-weight: 700;
 		font-size: var(--text-logo);
-		letter-spacing: -0.02em;
 	}
 
 	.bg-top {

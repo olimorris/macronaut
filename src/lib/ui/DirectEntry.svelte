@@ -109,9 +109,8 @@
 	}
 
 	h2 {
-		font-family: var(--font-display);
-		font-weight: 600;
+		font-weight: 700;
 		font-size: 1.625rem;
-		letter-spacing: -0.02em;
+		letter-spacing: -0.01em;
 	}
 </style>

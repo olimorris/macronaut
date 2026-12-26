@@ -135,7 +135,7 @@
 		border-radius: var(--radius-small);
 		background: var(--color-bg);
 		color: var(--color-text);
-		font: inherit;
+		font-size: var(--text-medium);
 	}
 
 	.buttons {

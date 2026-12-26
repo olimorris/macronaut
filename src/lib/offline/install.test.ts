@@ -71,8 +71,8 @@ test("the browser's colour matches the page, whatever the device or Appearance s
 				.map((meta) => meta.content);
 			return { page: canvas.fillStyle, bars };
 		});
-	const light = { page: '#ffffff', bars: ['#ffffff'] };
-	const dark = { page: '#0c1018', bars: ['#0c1018'] };
+	const light = { page: '#f1f6f3', bars: ['#f1f6f3'] };
+	const dark = { page: '#120e26', bars: ['#120e26'] };
 
 	for (const [device, expected] of [
 		['light', light],
@@ -90,6 +90,29 @@ test("the browser's colour matches the page, whatever the device or Appearance s
 		await press('input[value="device"]');
 		expect(await colours()).toEqual(expected);
 	}
+});
+
+test('all text is in DM Sans, and nothing comes from another host', async () => {
+	await use();
+	const hosts = new Set<string>();
+	page.on('request', (request) => {
+		const { protocol, host } = new URL(request.url());
+		if (protocol.startsWith('http')) hosts.add(host);
+	});
+	for (const path of ['/', '/add', '/settings']) {
+		await open(path);
+		const fonts = await page.evaluate(async () => {
+			await document.fonts.ready;
+			const used = [...document.body.querySelectorAll('*')].map(
+				(element) => getComputedStyle(element).fontFamily.split(',')[0]
+			);
+			const loaded = [...document.fonts].filter(({ status }) => status === 'loaded');
+			return { used: [...new Set(used)], loaded: loaded.length };
+		});
+		expect(fonts.used, path).toEqual(['"DM Sans Variable"']);
+		expect(fonts.loaded, path).toBeGreaterThan(0);
+	}
+	expect([...hosts]).toEqual([new URL(site.origin).host]);
 });
 
 test("nothing sits under a phone's status bar or home indicator", async () => {

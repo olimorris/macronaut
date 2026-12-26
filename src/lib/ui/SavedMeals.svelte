@@ -164,8 +164,7 @@
 		width: var(--tap);
 		height: var(--tap);
 		border-radius: var(--radius-pill);
-		background: var(--color-soft);
-		color: var(--color-text);
+		color: var(--color-main);
 	}
 
 	.new {

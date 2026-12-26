@@ -1,5 +1,8 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import type { PageRouteId } from '$app/types';
 	import type { Snippet } from 'svelte';
+	import ChevronIcon from './ChevronIcon.svelte';
 
 	interface Props {
 		title: string;
@@ -9,20 +12,32 @@
 		end?: Snippet;
 		/** Makes the words a button. */
 		onclick?: () => void;
+		/** Makes the row a link, with a chevron at its end. */
+		href?: PageRouteId;
+		/** Put after the link's address, such as `?day=2026-12-26`. */
+		query?: string;
 	}
 
-	let { title, detail, end, onclick }: Props = $props();
+	let { title, detail, end, onclick, href, query = '' }: Props = $props();
 </script>
 
 {#snippet words()}
-	<span class="title">{title}</span>
-	{#if detail}
-		<span class="detail">{detail}</span>
-	{/if}
+	<span class="lines">
+		<span class="title">{title}</span>
+		{#if detail}
+			<span class="detail">{detail}</span>
+		{/if}
+	</span>
 {/snippet}
 
 <div class="row">
-	{#if onclick}
+	{#if href !== undefined}
+		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+		<a class="words" href={resolve(href as '/') + query}>
+			{@render words()}
+			<ChevronIcon direction="right" />
+		</a>
+	{:else if onclick}
 		<button type="button" class="words" {onclick}>{@render words()}</button>
 	{:else}
 		<div class="words">{@render words()}</div>
@@ -35,7 +50,8 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-		padding: 14px 0;
+		min-height: var(--height-row);
+		padding: var(--space-2) 0;
 		border-bottom: 1px solid var(--color-line);
 	}
 
@@ -45,28 +61,44 @@
 
 	.words {
 		flex: 1;
+		align-self: stretch;
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-width: 0;
+		min-height: var(--tap);
+	}
+
+	.lines {
+		flex: 1;
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-1);
+		overflow-wrap: anywhere;
 	}
 
+	a,
 	button {
 		padding: 0;
 		border: 0;
+		border-radius: var(--radius-input-small);
 		background: transparent;
 		color: var(--color-text);
 		text-align: left;
+		text-decoration: none;
+	}
+
+	a > :global(svg) {
+		color: var(--color-quiet);
 	}
 
 	.title {
-		font-size: var(--text-large);
+		font-size: var(--text-body);
 		font-weight: 600;
 	}
 
 	.detail {
 		color: var(--color-quiet);
-		font-size: var(--text-base);
-		line-height: 1.4;
+		font-size: var(--text-second);
 	}
 </style>

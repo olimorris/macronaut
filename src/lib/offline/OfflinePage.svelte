@@ -1,12 +1,12 @@
 <!-- Shown in place of a page that can't be loaded: what's saved here, or what needs a connection. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import AddFood from '#lib/ui/AddFood.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Day from '#lib/ui/Day.svelte';
 	import DayHeader from '#lib/ui/DayHeader.svelte';
+	import EmptyPage from '#lib/ui/EmptyPage.svelte';
 	import { dayTitle } from '#lib/ui/format.ts';
 	import { isMeal } from '#lib/ui/meals.ts';
 	import Notice from '#lib/ui/Notice.svelte';
@@ -63,6 +63,15 @@
 		)
 	);
 
+	/**
+	 * Loads the page again. Opened again, not reloaded: a reload could send a form a second time. A
+	 * query that starts with a slash is the form's.
+	 */
+	function tryAgain() {
+		const { pathname, search } = page.url;
+		location.replace(pathname + (search.startsWith('?/') ? '' : search));
+	}
+
 	/** These work offline, once it's known whose log it is. */
 	let adds = $derived(path === '/add' || path === '/meals');
 </script>
@@ -70,6 +79,10 @@
 <svelte:head>
 	<title>{path === '/' ? 'Macronaut' : `${title} - Macronaut`}</title>
 </svelte:head>
+
+{#snippet tryAgainButton()}
+	<Button size="large" onclick={tryAgain}>Try again</Button>
+{/snippet}
 
 {#if adds && saved === undefined}
 	<PageHeader {title} />
@@ -81,9 +94,13 @@
 	{/if}
 	<Notice />
 {:else if path !== '/'}
-	<PageHeader {title} />
-	<p>{message}</p>
-	<div><Button variant="outlined" href="/">Go to Today</Button></div>
+	<EmptyPage icon="offline" {title}>
+		{message}
+		{#snippet buttons()}
+			{@render tryAgainButton()}
+			<Button variant="soft" size="large" href="/">Go to Today</Button>
+		{/snippet}
+	</EmptyPage>
 {:else if data && account}
 	<Day {data} {account} saved savedAt={saved!.updatedAt} endsToday={newest?.day === today} />
 	<Notice {day} {account} />
@@ -102,37 +119,23 @@
 	{#if account}
 		<RefusedElsewhere {account} {day} />
 	{/if}
-	<p>
+	<EmptyPage icon="offline" title="Can't reach Macronaut" level={2}>
 		{saved
 			? "This day isn't saved on this device. You need a connection to see it."
 			: 'No days are saved on this device. You need a connection to see them.'}
 		{#if account}
 			You can still add food to it.
 		{/if}
-	</p>
-	{#if account}
-		<div><Button href="/add" query="?day={day}">Add food</Button></div>
-	{/if}
-	{#if newest}
-		<p>
-			<!-- Built with `resolve`, then given its query. -->
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-			<a href="{resolve('/')}?day={newest.day}">
-				Go to {dayTitle(newest.day, 'long')}, the last one saved
-			</a>
-		</p>
-	{/if}
+		{#snippet buttons()}
+			{@render tryAgainButton()}
+			{#if account}
+				<Button variant="soft" size="large" href="/add" query="?day={day}">Add food</Button>
+			{/if}
+			{#if newest}
+				<Button variant="soft" size="large" href="/" query="?day={newest.day}">
+					Go to {dayTitle(newest.day, 'long')}, the last one saved
+				</Button>
+			{/if}
+		{/snippet}
+	</EmptyPage>
 {/if}
-
-<style>
-	p {
-		margin: 0;
-		color: var(--color-quiet);
-		line-height: 1.4;
-	}
-
-	a {
-		display: inline-block;
-		padding: var(--space-3) 0;
-	}
-</style>

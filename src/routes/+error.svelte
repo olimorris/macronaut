@@ -2,19 +2,16 @@
 	import { page } from '$app/state';
 	import OfflinePage from '#lib/offline/OfflinePage.svelte';
 	import Button from '#lib/ui/Button.svelte';
-	import PageHeader from '#lib/ui/PageHeader.svelte';
+	import EmptyPage from '#lib/ui/EmptyPage.svelte';
 </script>
 
 {#if page.error?.offline}
 	<OfflinePage />
 {:else}
-	<PageHeader title={String(page.status)} />
-	<p>{page.error?.message}</p>
-	<div><Button variant="outlined" href="/">Go to Today</Button></div>
+	<EmptyPage icon="warning" title={String(page.status)}>
+		{page.error?.message}
+		{#snippet buttons()}
+			<Button size="large" href="/">Go to Today</Button>
+		{/snippet}
+	</EmptyPage>
 {/if}
-
-<style>
-	p {
-		margin: 0;
-	}
-</style>

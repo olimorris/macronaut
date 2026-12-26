@@ -189,6 +189,21 @@ test('pages that need the server say so', async () => {
 	await see('Changing or removing an entry needs a connection.');
 });
 
+test('Try again loads the page again', async () => {
+	await use();
+	await site.set(502);
+	for (const [path, title] of [
+		['/weight', 'Seeing, adding and correcting weights needs a connection.'],
+		['/?day=2020-01-01', "This day isn't saved on this device"]
+	]) {
+		await reopen(path);
+		await see(title);
+		site.requests = [];
+		await press('main button ::-p-text(Try again)');
+		await vi.waitFor(() => expect(site.requests).toContain(`GET ${path}`));
+	}
+});
+
 test('copying and searching on Today say so too', async () => {
 	emptyLogs();
 	eat(ann, ago(1), 'Porridge');

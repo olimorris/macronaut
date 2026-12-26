@@ -16,6 +16,7 @@
 	import { foodName } from './food-name.ts';
 	import FoodForm from './FoodForm.svelte';
 	import FoodSearch from './FoodSearch.svelte';
+	import Icon from './Icon.svelte';
 	import ListRow from './ListRow.svelte';
 	import { addToLog } from './log.svelte.ts';
 	import { isMeal, MEAL_LABELS, mealAt, MEALS, type Meal } from './meals.ts';
@@ -145,7 +146,7 @@
 		<header>
 			<h1>
 				{title}
-				<span class="chevron" aria-hidden="true"><ChevronIcon direction="right" /></span>
+				<span class="chevron" aria-hidden="true"><Icon name="down" size={20} /></span>
 				<!-- The title is the meal picker: the list lies over it, unseen. -->
 				<select
 					aria-label="Meal"
@@ -268,21 +269,19 @@
 		align-items: center;
 		gap: var(--space-1);
 		min-height: var(--tap);
-		font-family: var(--font-display);
-		font-weight: 600;
+		font-weight: 700;
 		font-size: var(--text-title);
-		letter-spacing: -0.02em;
+		letter-spacing: -0.01em;
 	}
 
 	h1:has(select:focus-visible) {
-		outline: 2px solid var(--color-accent);
+		outline: 3px solid var(--color-main);
 		outline-offset: 2px;
 	}
 
 	.chevron {
 		display: grid;
-		color: var(--color-quiet);
-		transform: rotate(90deg);
+		color: var(--color-main);
 	}
 
 	select {
@@ -303,8 +302,8 @@
 		padding: 0;
 		border: 0;
 		border-radius: var(--radius-pill);
-		background: var(--color-soft);
-		color: var(--color-text);
+		background: transparent;
+		color: var(--color-main);
 	}
 
 	section {
@@ -321,9 +320,8 @@
 
 	.form-title {
 		color: var(--color-text);
-		font-family: var(--font-display);
 		font-size: 1.625rem;
-		letter-spacing: -0.02em;
+		letter-spacing: -0.01em;
 	}
 
 	p {

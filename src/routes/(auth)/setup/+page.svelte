@@ -67,6 +67,5 @@
 	p {
 		margin: 0;
 		color: var(--color-quiet);
-		line-height: 1.45;
 	}
 </style>
