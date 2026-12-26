@@ -10,6 +10,10 @@ You need a Linux box with Docker. Caddy gets the certificate and serves the app 
 
 Follow the [install guide](docs/guide/install.md). There's no published image, so Docker builds it on your box. Then [create the first account](#create-the-first-account).
 
+## Backups
+
+The app saves a full copy of its database every night and keeps the last 14. It also saves one before an upgrade changes the database. The [backup guide](docs/guide/backups.md) covers restoring one and copying them off the box.
+
 ## Run it locally
 
 You need [Node](https://nodejs.org) 24.7 or later and [Bun](https://bun.sh) (the version in `packageManager` in `package.json`).
@@ -77,7 +81,7 @@ Edit `src/lib/server/db/schema.ts`, then generate a migration:
 bun run db:generate --name add_something
 ```
 
-Commit what it adds to `drizzle/`. The app applies new migrations when it starts, so restart `bun run dev` to get them.
+Commit what it adds to `drizzle/`. The app applies new migrations when it starts, so restart `bun run dev` to get them. If the database already exists, the app first saves a copy in `backups/` next to it. `bun run dev` doesn't take nightly backups.
 
 If main has gained a migration since you generated yours, [redo yours](docs/adr/0002-data-lives-in-one-sqlite-database-accessed-through-drizzle.md#redoing-a-branchs-migration).
 

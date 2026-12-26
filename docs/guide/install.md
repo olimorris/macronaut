@@ -2,7 +2,7 @@
 
 Macronaut runs on your own Linux box with Docker. There's no published image, so you clone the repo and Docker builds it there.
 
-It's early days: so far you get a home page showing its name, a Settings page where you choose Light, Dark or Match device, and an empty database. There are no backups yet either.
+It's early days: so far you get a home page showing its name, a Settings page where you choose Light, Dark or Match device, and an empty database.
 
 ## Before you start
 
@@ -183,15 +183,17 @@ This is only safe when nothing but Cloudflare can reach your proxy. Otherwise an
 
 All of these go in `.env`. After changing it, run `docker compose up -d` again.
 
-| Setting          | What it does                                                                                        |
-| ---------------- | --------------------------------------------------------------------------------------------------- |
-| `DOMAIN`         | The domain Caddy serves                                                                             |
-| `COMPOSE_FILE`   | Which compose files to use. Unset means Caddy with Let's Encrypt                                    |
-| `PROXY_NETWORK`  | The Docker network your proxy's container is on                                                     |
-| `ADDRESS_HEADER` | The header your proxy puts the visitor's address in. Unset, the app ignores these headers           |
-| `XFF_DEPTH`      | With `x-forwarded-for`, how many proxies you trust. Unset means 1                                   |
-| `ORIGIN`         | The address people open, with `https://`. Only needed if your proxy can't pass the `Host` header on |
-| `DATABASE_PATH`  | For running from source. Docker ignores it and keeps the database on a volume                       |
+| Setting          | What it does                                                                                                                                |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DOMAIN`         | The domain Caddy serves                                                                                                                     |
+| `COMPOSE_FILE`   | Which compose files to use. Unset means Caddy with Let's Encrypt                                                                            |
+| `PROXY_NETWORK`  | The Docker network your proxy's container is on                                                                                             |
+| `ADDRESS_HEADER` | The header your proxy puts the visitor's address in. Unset, the app ignores these headers                                                   |
+| `XFF_DEPTH`      | With `x-forwarded-for`, how many proxies you trust. Unset means 1                                                                           |
+| `ORIGIN`         | The address people open, with `https://`. Only needed if your proxy can't pass the `Host` header on                                         |
+| `BACKUPS_PATH`   | The folder to keep backups in. Unset means a Docker volume. See [Keep backups in another folder](backups.md#keep-backups-in-another-folder) |
+| `TZ`             | The time zone for the nightly backup, such as `Europe/London`. Unset means UTC                                                              |
+| `DATABASE_PATH`  | For running from source. Docker ignores it and keeps the database on a volume                                                               |
 
 ## Upgrade
 
@@ -200,8 +202,14 @@ git pull
 docker compose up -d --build
 ```
 
-The app updates the database itself when it starts. Your data is on a volume, so it survives the rebuild. `docker compose down -v` deletes it, so leave off the `-v`.
+The app updates the database itself when it starts. It [saves a backup](backups.md) first, and if that fails it stops without changing anything. `docker compose logs app` says why.
+
+Your data and backups are on volumes, so they survive the rebuild. `docker compose down -v` deletes both, so leave off the `-v`.
 
 ## Check it's running
 
 `docker compose ps` shows the app as `healthy` once it's answering. `docker compose logs app` shows what it's doing.
+
+## Back up
+
+The app backs itself up every night, to the same box. [Back up and restore Macronaut](backups.md) covers restoring one and copying them somewhere else.
