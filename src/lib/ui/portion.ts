@@ -15,12 +15,10 @@ export const kcal = (value: number | null) =>
 /** Such as "200 g". */
 export const quantity = (amount: number, unit: 'g' | 'ml') => `${fine(amount)} ${unit}`;
 
-const STEP = 10;
-
-/** The next amount down in tens. It never reaches zero. */
-export function less(amount: number) {
-	const down = Math.ceil(amount / STEP) * STEP - STEP;
+/** The next amount down in steps, tens unless told otherwise. It never reaches zero. */
+export function less(amount: number, step = 10) {
+	const down = Math.ceil(amount / step) * step - step;
 	return down > 0 ? down : amount;
 }
 
-export const more = (amount: number) => Math.floor(amount / STEP) * STEP + STEP;
+export const more = (amount: number, step = 10) => Math.floor(amount / step) * step + step;

@@ -11,6 +11,7 @@ import {
 	offServings
 } from '../db/schema';
 import type { Nutrient } from '../log/nutrition';
+import { recipeSource } from '../recipes/source';
 
 /** A food as one person sees it. Nutrition is per 100 of `per`, and null means unknown. */
 export type SourceFood = {
@@ -40,6 +41,11 @@ export interface FoodSource {
 	name: string;
 	/** Every food this person can find, as they should see it. */
 	foods(db: Db, userId: number): SourceFood[];
+	/**
+	 * For a source that can hide foods: every food it has a row for, hidden ones too. What already
+	 * has one, such as a saved meal, keeps working.
+	 */
+	kept?(db: Db, userId: number): SourceFood[];
 	/** The portions of the given foods. */
 	portions(db: Db, foodIds: number[]): (Portion & { foodId: number })[];
 }
@@ -127,8 +133,12 @@ const created: FoodSource = {
 			.from(createdFoods)
 			.where(isNull(createdFoods.deletedAt))
 			.all(),
+	kept: (db) => db.select(columns(createdFoods)).from(createdFoods).all(),
 	portions: portionsFrom(createdServings)
 };
 
+/** What a recipe can be made of. Recipes aren't among them. */
+export const ingredientSources: FoodSource[] = [cofid, openFoodFacts, created];
+
 /** What search looks through. A new kind of food joins by adding its source here. */
-export const foodSources: FoodSource[] = [cofid, openFoodFacts, created];
+export const foodSources: FoodSource[] = [...ingredientSources, recipeSource(ingredientSources)];

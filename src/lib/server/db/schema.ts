@@ -306,6 +306,60 @@ export const offFixes = sqliteTable(
 );
 
 /**
+ * A dish made from foods, which anyone on the install can log (ADR 0013). Its nutrition isn't
+ * stored: it's worked out from its ingredients each time it's read.
+ */
+export const recipes = sqliteTable(
+	'recipes',
+	{
+		id: id(),
+		name: text('name').notNull(),
+		/** How many portions it makes. */
+		portions: real('portions').notNull(),
+		/** In grams. Null when it wasn't weighed. */
+		cookedWeight: real('cooked_weight'),
+		/** Null once that person's account is removed. The recipe stays, and nobody can edit it. */
+		createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
+		/** Set when its creator deletes it, which hides it. The row and its ingredients stay. */
+		deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
+		createdAt: createdAt()
+	},
+	(t) => [
+		check('recipes_portions', sql`${t.portions} > 0`),
+		check('recipes_cooked_weight', sql`${t.cookedWeight} > 0`)
+	]
+);
+
+/** What went into a recipe. A recipe can't be an ingredient, so there's no link to one. */
+export const recipeIngredients = sqliteTable(
+	'recipe_ingredients',
+	{
+		id: id(),
+		recipeId: integer('recipe_id')
+			.notNull()
+			.references(() => recipes.id, { onDelete: 'cascade' }),
+		/** The order in the recipe, from 0. */
+		position: integer('position').notNull(),
+		/** In the food's unit. 1 ml counts as 1 g. */
+		amount: real('amount').notNull(),
+		// The food. All are null only if its row is gone, and then its values are unknown.
+		cofidFoodId: integer('cofid_food_id').references(() => cofidFoods.id, { onDelete: 'set null' }),
+		offFoodId: integer('off_food_id').references(() => offFoods.id, { onDelete: 'set null' }),
+		createdFoodId: integer('created_food_id').references(() => createdFoods.id, {
+			onDelete: 'set null'
+		})
+	},
+	(t) => [
+		index('recipe_ingredients_recipe').on(t.recipeId),
+		check('recipe_ingredients_amount', sql`${t.amount} > 0`),
+		check(
+			'recipe_ingredients_one_food',
+			sql`(${t.cofidFoodId} is not null) + (${t.offFoodId} is not null) + (${t.createdFoodId} is not null) <= 1`
+		)
+	]
+);
+
+/**
  * Something a person ate. The name, amount and nutrition are the entry's own copy, so changing or
  * deleting the food leaves them alone. The nutrition is the total eaten, not per 100.
  */
@@ -331,7 +385,8 @@ export const logEntries = sqliteTable(
 		offFoodId: integer('off_food_id').references(() => offFoods.id, { onDelete: 'set null' }),
 		createdFoodId: integer('created_food_id').references(() => createdFoods.id, {
 			onDelete: 'set null'
-		})
+		}),
+		recipeId: integer('recipe_id').references(() => recipes.id, { onDelete: 'set null' })
 	},
 	(t) => [
 		index('log_entries_user_day').on(t.userId, t.day),
@@ -342,7 +397,7 @@ export const logEntries = sqliteTable(
 		check('log_entries_amount_has_unit', sql`(${t.amount} is null) = (${t.amountUnit} is null)`),
 		check(
 			'log_entries_one_food',
-			sql`(${t.cofidFoodId} is not null) + (${t.offFoodId} is not null) + (${t.createdFoodId} is not null) <= 1`
+			sql`(${t.cofidFoodId} is not null) + (${t.offFoodId} is not null) + (${t.createdFoodId} is not null) + (${t.recipeId} is not null) <= 1`
 		)
 	]
 );
@@ -397,7 +452,8 @@ export const savedMealItems = sqliteTable(
 		offFoodId: integer('off_food_id').references(() => offFoods.id, { onDelete: 'set null' }),
 		createdFoodId: integer('created_food_id').references(() => createdFoods.id, {
 			onDelete: 'set null'
-		})
+		}),
+		recipeId: integer('recipe_id').references(() => recipes.id, { onDelete: 'set null' })
 	},
 	(t) => [
 		index('saved_meal_items_meal').on(t.mealId),
@@ -410,7 +466,7 @@ export const savedMealItems = sqliteTable(
 		),
 		check(
 			'saved_meal_items_one_food',
-			sql`(${t.cofidFoodId} is not null) + (${t.offFoodId} is not null) + (${t.createdFoodId} is not null) <= 1`
+			sql`(${t.cofidFoodId} is not null) + (${t.offFoodId} is not null) + (${t.createdFoodId} is not null) + (${t.recipeId} is not null) <= 1`
 		)
 	]
 );

@@ -7,6 +7,7 @@
 	import { editable, parseNumber, whole } from './format.ts';
 	import { MEAL_LABELS, type Meal } from './meals.ts';
 	import { forAmount, less, more, quantity } from './portion.ts';
+	import Switch from './Switch.svelte';
 
 	interface Props {
 		food: FoodResult;
@@ -27,22 +28,66 @@
 
 	const SOURCES: Record<string, string> = { cofid: 'CoFID', off: 'Open Food Facts' };
 
+	/** A recipe can be measured in its portions, and starts that way. This is one, in grams. */
+	let portionSize = $derived(
+		food.source === 'recipe' ? (food.portions[0]?.multiplier ?? 0) * 100 : 0
+	);
+
+	/** True when the field can show this many grams as portions without rounding them away. */
+	const inPortions = (grams: number) => {
+		const count = grams / portionSize;
+		return Math.abs(count * 100 - Math.round(count * 100)) < 1e-6;
+	};
+
 	// The panel is made again for each food, so these only need the first values.
-	let text = $state(untrack(() => editable(start ?? (food.portions[0]?.multiplier ?? 1) * 100)));
+	let measure = $state<'portions' | 'grams'>(
+		untrack(() =>
+			portionSize && (start === undefined || inPortions(start)) ? 'portions' : 'grams'
+		)
+	);
+	let text = $state(
+		untrack(() => {
+			if (measure === 'portions') return editable(start === undefined ? 1 : start / portionSize);
+			return editable(start ?? (food.portions[0]?.multiplier ?? 1) * 100);
+		})
+	);
 	let sending = $state(false);
 
+	/** What one of the number in the field weighs. */
+	let unit = $derived(measure === 'portions' ? portionSize : 1);
+	let step = $derived(measure === 'portions' ? 0.5 : 10);
 	let typed = $derived(parseNumber(text));
-	let amount = $derived(typed !== null && typed > 0 ? typed : null);
+	let amount = $derived(typed !== null && typed > 0 ? typed * unit : null);
+
+	/** Keeps the amount when changing what it's measured in. */
+	function measureIn(next: 'portions' | 'grams') {
+		if (next === measure) return;
+		if (amount !== null) text = editable(next === 'portions' ? amount / portionSize : amount);
+		measure = next;
+	}
 
 	let hundred = $derived({ name: quantity(100, food.per), amount: 100 });
-	let portions = $derived([
-		hundred,
-		...food.portions
-			// Some foods come with their own "100 g".
-			.filter(({ name }) => name !== hundred.name)
-			// Rounded as the field rounds it, so a chosen portion equals the amount: 1.1 * 100 isn't 110.
-			.map(({ name, multiplier }) => ({ name, amount: parseNumber(editable(multiplier * 100)) }))
-	]);
+	/** The buttons under the field, with the number each one puts in it. */
+	let portions = $derived(
+		measure === 'portions'
+			? [
+					{ name: '½ portion', amount: 0.5 },
+					{ name: '1 portion', amount: 1 },
+					{ name: '2 portions', amount: 2 }
+				]
+			: [
+					hundred,
+					...food.portions
+						// Some foods come with their own "100 g".
+						.filter(({ name }) => name !== hundred.name)
+						// Rounded as the field rounds it, so a chosen portion equals the amount: 1.1 * 100
+						// isn't 110.
+						.map(({ name, multiplier }) => ({
+							name,
+							amount: parseNumber(editable(multiplier * 100))
+						}))
+				]
+	);
 
 	let numbers = $derived(
 		(
@@ -64,7 +109,8 @@
 	 * the panel is part of a form, such as a saved meal's, and leaving would lose what's in it.
 	 */
 	let change = $derived.by(() => {
-		if (!meal) return null;
+		// A recipe is changed from its own page.
+		if (!meal || food.source === 'recipe') return null;
 		if (food.source === 'off') return 'Fix these values';
 		return food.mine ? 'Edit this food' : null;
 	});
@@ -86,7 +132,9 @@
 				food.source
 			]
 				? `, from ${SOURCES[food.source]}`
-				: ''}{food.fixed ? ', with your fix' : ''}
+				: ''}{food.fixed ? ', with your fix' : ''}{portionSize
+				? `. 1 portion is ${quantity(portionSize, 'g')}`
+				: ''}
 		</span>
 		{#if change}
 			<!-- Built with `resolve`, then given its query. -->
@@ -101,19 +149,32 @@
 		{/if}
 	</div>
 
+	{#if portionSize}
+		<Switch
+			label="Measure in"
+			options={[
+				{ value: 'portions', label: 'Portions' },
+				{ value: 'grams', label: 'Grams' }
+			]}
+			bind:value={() => measure, (next) => measureIn(next!)}
+		/>
+	{/if}
+
 	<div class="amount">
 		<button
 			type="button"
 			aria-label="Less"
 			disabled={amount === null}
-			onclick={() => (text = editable(less(amount!)))}
+			onclick={() => (text = editable(less(typed!, step)))}
 		>
 			<svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
 				<path d="M3 10h14" stroke="currentColor" stroke-width="2.2" />
 			</svg>
 		</button>
 		<div class="typed">
-			<label class="visually-hidden" for="{uid}-amount">Amount in {food.per}</label>
+			<label class="visually-hidden" for="{uid}-amount">
+				{measure === 'portions' ? 'Number of portions' : `Amount in ${food.per}`}
+			</label>
 			<input
 				id="{uid}-amount"
 				type="text"
@@ -123,9 +184,15 @@
 				aria-invalid={amount === null ? 'true' : undefined}
 				bind:value={text}
 			/>
-			<span aria-hidden="true">{food.per}</span>
+			<span aria-hidden="true">
+				{measure === 'grams' ? food.per : typed === 1 ? 'portion' : 'portions'}
+			</span>
 		</div>
-		<button type="button" aria-label="More" onclick={() => (text = editable(more(amount ?? 0)))}>
+		<button
+			type="button"
+			aria-label="More"
+			onclick={() => (text = editable(more(amount === null ? 0 : typed!, step)))}
+		>
 			<svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
 				<path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="2.2" />
 			</svg>
@@ -136,7 +203,7 @@
 		{#each portions as portion (portion.name)}
 			<button
 				type="button"
-				aria-pressed={amount === portion.amount}
+				aria-pressed={amount !== null && typed === portion.amount}
 				onclick={() => (text = editable(portion.amount))}
 			>
 				{portion.name}

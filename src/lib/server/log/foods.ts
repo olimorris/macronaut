@@ -8,11 +8,16 @@ import { NUTRIENTS, type Nutrition } from './nutrition.ts';
 
 /** A food's ID is only unique within its source. */
 export interface FoodRef {
-	source: 'cofid' | 'off' | 'created';
+	source: 'cofid' | 'off' | 'created' | 'recipe';
 	foodId: number;
 }
 
-const LINKS = { cofid: 'cofidFoodId', off: 'offFoodId', created: 'createdFoodId' } as const;
+const LINKS = {
+	cofid: 'cofidFoodId',
+	off: 'offFoodId',
+	created: 'createdFoodId',
+	recipe: 'recipeId'
+} as const;
 
 export const isFoodSource = (value: string): value is FoodRef['source'] =>
 	Object.hasOwn(LINKS, value);

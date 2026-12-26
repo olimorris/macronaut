@@ -7,8 +7,8 @@ import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Meal } from '../../ui/meals.ts';
 import type { Db } from '../db/index.ts';
-import { createdFoods, createdServings, savedMealItems, savedMeals } from '../db/schema.ts';
-import { foodFinder, type FoodResult } from '../foods/search.ts';
+import { savedMealItems, savedMeals } from '../db/schema.ts';
+import { keptFinder, type FoodResult } from '../foods/search.ts';
 import { addLogEntry, entriesForDay, findEntry, type LogEntry } from '../log/entries.ts';
 import { eaten, foodOf, linkTo } from '../log/foods.ts';
 import { NUTRIENTS, type Nutrition } from '../log/nutrition.ts';
@@ -35,7 +35,7 @@ const typedItem = z
 
 const foodItem = z.object({
 	kind: z.literal('food'),
-	source: z.enum(['cofid', 'off', 'created']),
+	source: z.enum(['cofid', 'off', 'created', 'recipe']),
 	foodId: z.number().int(),
 	amount: z.number().finite().positive()
 });
@@ -61,34 +61,9 @@ export interface SavedMeal {
 	items: SavedItem[];
 }
 
-/**
- * A food as the person should see it. A created food that search no longer returns, because it was
- * deleted, is still read from its row, so that saved meals with it keep working.
- */
-function savedFoods(db: Db, userId: number) {
-	const find = foodFinder(db, userId);
-
-	return (source: string, id: number): FoodResult | undefined => {
-		const found = find(source, id);
-		if (found || source !== 'created') return found;
-
-		const row = db.select().from(createdFoods).where(eq(createdFoods.id, id)).get();
-		if (!row) return;
-		const { name, per } = row;
-		const values = nutritionOf(row);
-		const portions = db
-			.select({ name: createdServings.name, multiplier: createdServings.multiplier })
-			.from(createdServings)
-			.where(eq(createdServings.foodId, id))
-			.orderBy(createdServings.id)
-			.all();
-		return { source, id, name, per, ...values, portions };
-	};
-}
-
 type Row = typeof savedMealItems.$inferSelect;
 
-function item(find: ReturnType<typeof savedFoods>, row: Row): SavedItem {
+function item(find: ReturnType<typeof keptFinder>, row: Row): SavedItem {
 	if (row.kind === 'food') {
 		const ref = foodOf(row);
 		const food = (ref && find(ref.source, ref.foodId)) ?? null;
@@ -112,7 +87,7 @@ const rowsOf = (db: Db, mealId: number) =>
 
 /** A person's saved meals, by name. */
 export function listMeals(db: Db, userId: number): SavedMeal[] {
-	const find = savedFoods(db, userId);
+	const find = keptFinder(db, userId);
 	return db
 		.select()
 		.from(savedMeals)
@@ -125,19 +100,19 @@ export function listMeals(db: Db, userId: number): SavedMeal[] {
 export function findMeal(db: Db, userId: number, id: number): SavedMeal | undefined {
 	const meal = db.select().from(savedMeals).where(owned(userId, id)).get();
 	if (!meal) return;
-	const find = savedFoods(db, userId);
+	const find = keptFinder(db, userId);
 	return { id, name: meal.name, items: rowsOf(db, id).map((row) => item(find, row)) };
 }
 
 /** The items that would save a logged meal. The entries aren't changed. */
 export function itemsFromEntries(db: Db, userId: number, day: string, meal: Meal): Item[] {
-	const find = savedFoods(db, userId);
+	const find = keptFinder(db, userId);
 	return entriesForDay(db, userId, day)
 		.filter((entry) => entry.meal === meal)
 		.map((entry) => fromEntry(find, entry));
 }
 
-function fromEntry(find: ReturnType<typeof savedFoods>, entry: LogEntry): Item {
+function fromEntry(find: ReturnType<typeof keptFinder>, entry: LogEntry): Item {
 	const ref = foodOf(entry);
 	const food = ref && find(ref.source, ref.foodId);
 	if (food && entry.amount !== null && entry.amount > 0) {
@@ -165,7 +140,7 @@ export function saveMeal(
 			if (id !== undefined && !db.select().from(savedMeals).where(owned(userId, id)).get()) {
 				return;
 			}
-			const find = savedFoods(db, userId);
+			const find = keptFinder(db, userId);
 			if (items.some((item) => item.kind === 'food' && !find(item.source, item.foodId))) {
 				return { problem: "A food in this meal doesn't exist any more. Remove it." };
 			}
