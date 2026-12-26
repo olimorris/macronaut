@@ -626,6 +626,8 @@
 		.save :global(.button) {
 			margin-block: -0.5rem -0.625rem;
 			border-color: transparent;
+			/* It overlaps the line above, so it mustn't cover it. */
+			background: transparent;
 			color: var(--color-accent);
 		}
 

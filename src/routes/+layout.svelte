@@ -69,8 +69,9 @@
 		padding: var(--page-pad-top) var(--page-pad-right) var(--space-7) var(--page-pad-left);
 	}
 
-	/* The bottom bar leaves this room itself. */
-	main:last-child {
+	/* The bottom bar leaves this room itself, but not when the navigation column replaces it. */
+	main:last-child,
+	:global(:root[data-layout='split']) main {
 		padding-bottom: var(--page-pad-bottom);
 	}
 

@@ -143,7 +143,8 @@
 
 	.dot {
 		fill: var(--color-carbs);
-		stroke: var(--color-bg);
+		/* The gap around the dot, in the colour behind the ring. */
+		stroke: var(--color-behind-ring, var(--color-bg));
 		stroke-width: 4;
 	}
 

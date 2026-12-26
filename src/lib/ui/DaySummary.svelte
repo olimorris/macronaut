@@ -189,6 +189,7 @@
 	:global(:root[data-layout='split']) aside {
 		--ring-size: 11.5rem;
 		--ring-number: 2.625rem;
+		--color-behind-ring: var(--color-soft);
 
 		flex: 1;
 		gap: var(--space-4);
