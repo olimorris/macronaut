@@ -53,6 +53,10 @@
 	const amount = (entry: Entry) =>
 		entry.amount === null ? '' : `${fine(entry.amount)} ${entry.amountUnit}`;
 
+	/** How many of a meal's entries AI added, for a phone, where the entries are folded away. */
+	const byAi = ({ entries }: DayData['meals'][number]) =>
+		entries.filter((entry) => entry.addedByAi).length;
+
 	// The wide screen's search bar. The meal is the device's to pick, so it waits for the browser.
 	let meal = $state<Meal | null>(null);
 	let query = $state('');
@@ -230,12 +234,18 @@
 							</span>
 						</span>
 						<span class="quiet">{meal.entries.map(name).join(', ')}</span>
+						{#if byAi(meal) > 0}
+							<span class="quiet">{byAi(meal)} added by AI</span>
+						{/if}
 					</summary>
 					<ul>
 						{#each meal.entries as entry (entry.id)}
 							<li>
 								<a href={resolve('/today/entry/[id]', { id: entry.id })}>
-									<span>{name(entry)} <span class="quiet">{amount(entry)}</span></span>
+									<span>
+										{name(entry)} <span class="quiet">{amount(entry)}</span>
+										{#if entry.label}<span class="quiet label">{entry.label}</span>{/if}
+									</span>
 									<span>
 										{entry.calories === null ? 'Unknown' : whole(entry.calories)} kcal
 									</span>
@@ -301,6 +311,7 @@
 								<tr>
 									<th scope="row">
 										<a href={resolve('/today/entry/[id]', { id: entry.id })}>{name(entry)}</a>
+										{#if entry.label}<span class="label">{entry.label}</span>{/if}
 									</th>
 									<td>{amount(entry)}</td>
 									{#each [entry.calories, entry.protein, entry.carbs, entry.fat] as value, column (column)}
@@ -365,6 +376,11 @@
 		font-size: var(--text-base);
 		font-weight: 400;
 		line-height: 1.4;
+	}
+
+	.label {
+		display: block;
+		font-size: var(--text-small);
 	}
 
 	.others {
@@ -445,6 +461,7 @@
 		justify-content: space-between;
 		gap: var(--space-3);
 		min-height: var(--tap);
+		padding: var(--space-1) 0;
 		border-top: 1px solid var(--color-line);
 		color: var(--color-text);
 		text-decoration: none;

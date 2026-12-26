@@ -4,6 +4,7 @@
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
 	import { dayTitle, editable } from '#lib/ui/format.ts';
 	import { sendForm } from '#lib/ui/forms.ts';
+	import { entryLabel } from '#lib/ui/labels.ts';
 	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
@@ -25,6 +26,7 @@
 
 	let entry = $derived(data.entry);
 	let back = $derived(`${resolve('/')}?day=${entry.day}`);
+	let label = $derived(entryLabel(entry));
 	let title = $derived(entry.name ?? 'Typed-in calories');
 </script>
 
@@ -44,7 +46,7 @@
 <!-- Keyed, so the fields start again if this page moves to another entry. -->
 {#key entry.id}
 	<form method="POST" action="?/save" {@attach sendForm()}>
-		<p>{dayTitle(entry.day, 'long')}</p>
+		<p>{dayTitle(entry.day, 'long')}{label ? `. ${label}.` : ''}</p>
 
 		<Switch
 			label="Meal"

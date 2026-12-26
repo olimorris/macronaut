@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type { Meal } from '../../ui/meals.ts';
 import type { Db } from '../db/index.ts';
 import { savedMealItems, savedMeals } from '../db/schema.ts';
+import { compareRanks, matcher } from '../foods/match.ts';
 import { keptFinder, type FoodResult } from '../foods/search.ts';
 import { addLogEntry, entriesForDay, findEntry, type LogEntry } from '../log/entries.ts';
 import { eaten, foodOf, linkTo } from '../log/foods.ts';
@@ -104,6 +105,18 @@ export function findMeal(db: Db, userId: number, id: number): SavedMeal | undefi
 	return { id, name: meal.name, items: rowsOf(db, id).map((row) => item(find, row)) };
 }
 
+/** A person's saved meals that match a search, best first. Names match as they do for foods. */
+export function searchMeals(db: Db, userId: number, query: string): SavedMeal[] {
+	const rank = matcher(query);
+	return listMeals(db, userId)
+		.flatMap((meal) => {
+			const found = rank(meal.name, false);
+			return found ? [{ meal, found }] : [];
+		})
+		.sort((a, b) => compareRanks(a.found, b.found))
+		.map(({ meal }) => meal);
+}
+
 /** The items that would save a logged meal. The entries aren't changed. */
 export function itemsFromEntries(db: Db, userId: number, day: string, meal: Meal): Item[] {
 	const find = keptFinder(db, userId);
@@ -183,6 +196,8 @@ export interface Log {
 	savedId: number;
 	day: string;
 	meal: Meal;
+	/** Who is logging it. The person, unless it says otherwise. */
+	addedBy?: LogEntry['addedBy'];
 	/** Each item's ID, with the ID for its entry, made by whoever asks. */
 	entries: { id: string; from: number }[];
 }
@@ -195,7 +210,7 @@ export interface Log {
 export function logMeal(
 	db: Db,
 	userId: number,
-	{ savedId, day, meal, entries }: Log
+	{ savedId, day, meal, addedBy = 'person', entries }: Log
 ): string | undefined {
 	return db.transaction(
 		() => {
@@ -219,7 +234,7 @@ export function logMeal(
 			for (const item of saved.items) {
 				const { id } = entries.find((entry) => entry.from === item.id)!;
 				if (!missing.some((entry) => entry.id === id)) continue;
-				const common = { id, userId, day, meal, addedBy: 'person' } as const;
+				const common = { id, userId, day, meal, addedBy };
 				if (item.kind === 'food') {
 					addLogEntry(db, { ...common, isEstimate: false, ...eaten(item.food!, item.amount) });
 				} else {

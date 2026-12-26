@@ -5,8 +5,14 @@ import { actions as signInActions } from '../../../routes/(auth)/sign-in/+page.s
 import { resetPassword } from '../auth/reset.ts';
 import { finishSignIn } from '../auth/sign-in.ts';
 import { addAccount, Device, openTestDatabase, PASSWORD, redirectOf } from '../auth/testing.ts';
-import { authenticators, connections, connectionTokens, users } from '../db/schema.ts';
-import { addLogEntry } from '../log/entries.ts';
+import {
+	authenticators,
+	connections,
+	connectionTokens,
+	createdFoods,
+	users
+} from '../db/schema.ts';
+import { addLogEntry, entriesForDay } from '../log/entries.ts';
 import { eq, sql } from 'drizzle-orm';
 import Provider from 'oidc-provider';
 import { endConnection } from './connections.ts';
@@ -77,8 +83,8 @@ async function ask(from = app) {
 const codeIn = (address: string) => new URL(address).searchParams.get('code')!;
 
 /** Goes from no token to a saved one, for a person who allows it. */
-async function connect(device: Device, from = app) {
-	const { to } = await visit(device, await ask(from), 'allow');
+async function connect(device: Device, from = app, scope?: string) {
+	const { to } = await visit(device, await ask(from), 'allow', scope);
 	await transport(from).finishAuth(new URL(to!).searchParams);
 	return from.saved!;
 }
@@ -99,7 +105,12 @@ const swapCode = (code: string, changes: Record<string, string> = {}) =>
 const refresh = (token: string, clientId = app.clientMetadataUrl) =>
 	post('/oauth/token', { grant_type: 'refresh_token', refresh_token: token, client_id: clientId });
 
-const callTool = (token: string | undefined, headers: Record<string, string> = {}) =>
+const callTool = (
+	token: string | undefined,
+	headers: Record<string, string> = {},
+	name = 'read_day',
+	args = {}
+) =>
 	appFetch(`${ORIGIN}/mcp`, {
 		method: 'POST',
 		headers: {
@@ -113,7 +124,7 @@ const callTool = (token: string | undefined, headers: Record<string, string> = {
 			jsonrpc: '2.0',
 			id: 1,
 			method: 'tools/call',
-			params: { name: 'read_day', arguments: {} }
+			params: { name, arguments: args }
 		})
 	});
 
@@ -144,7 +155,7 @@ describe('the whole flow', () => {
 		const { tools, day } = await read();
 
 		expect(day).toMatchObject({ date: '2026-12-26', meals: { lunch: [{ name: 'Porridge' }] } });
-		expect(tools.map(({ name }) => name)).toEqual(['read_day']);
+		expect(tools[0].name).toBe('read_day');
 		expect(tools[0].annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
 		expect(Object.keys(tools[0].inputSchema.properties!)).toEqual(['date']);
 
@@ -246,7 +257,10 @@ describe('the approval page', () => {
 			appName: 'Test App',
 			returnsTo: 'app.example.org',
 			username: 'Ann',
-			allows: ['Read your food log and your goals']
+			permissions: [
+				{ label: 'Read only', scope: 'log:read' },
+				{ label: 'Read and add', scope: 'log:read log:add' }
+			]
 		});
 		expect(headers).toMatchObject({
 			'Content-Security-Policy': "frame-ancestors 'none'",
@@ -358,7 +372,7 @@ describe('the permissions an app asks for', () => {
 		const asked = await askFor(changes);
 
 		const { page } = await visit(device, asked);
-		expect(page).toMatchObject({ allows: ['Read your food log and your goals'] });
+		expect(page!.permissions).toMatchObject([{ label: 'Read only', scope: 'log:read' }]);
 		const { to } = await visit(device, asked, 'allow');
 
 		const tokens = await (await swapCode(codeIn(to!))).json();
@@ -371,7 +385,7 @@ describe('the permissions an app asks for', () => {
 		expect(db.select().from(connections).all()).toMatchObject([{ scope: 'log:read' }]);
 	});
 
-	test.each(['openid', 'log:write', 'constructor'])(
+	test.each(['openid', 'log:write', 'constructor', 'log:add'])(
 		'asking only for %s is refused with invalid_scope',
 		async (scope) => {
 			const { device } = await signedIn();
@@ -388,14 +402,99 @@ describe('the permissions an app asks for', () => {
 		}
 	);
 
-	test('leaving the permission out asks for the only one there is', async () => {
+	test.each([
+		['asks for both', 'log:read log:add'],
+		['does not say what it wants', undefined]
+	])('an app that %s gets only what the person picks', async (_, scope) => {
 		const { device } = await signedIn();
 		const asked = await ask();
-		asked.searchParams.delete('scope');
+		if (scope) asked.searchParams.set('scope', scope);
+		else asked.searchParams.delete('scope');
 
-		const { to } = await visit(device, asked, 'allow');
+		for (const picked of ['log:read', 'log:read log:add']) {
+			const { to } = await visit(device, asked, 'allow', picked);
+			const tokens = await (await swapCode(codeIn(to!))).json();
+			const next = await (await refresh(tokens.refresh_token)).json();
 
-		expect(await (await swapCode(codeIn(to!))).json()).toMatchObject({ scope: 'log:read' });
+			expect(tokens.scope).toBe(picked);
+			expect(next.scope).toBe(picked);
+			const canAdd = picked.includes('add');
+			for (const token of [tokens.access_token, next.access_token]) {
+				expect((await callTool(token)).status).toBe(200);
+				const added = await callTool(token, {}, 'remove_entry', { entryId: 'x' });
+				expect(added.status).toBe(canAdd ? 200 : 403);
+			}
+		}
+		const scopes = db.select().from(connections).all();
+		expect(scopes.map(({ scope }) => scope)).toEqual(['log:read', 'log:read log:add']);
+	});
+
+	test.each([
+		['more than the app asked for', 'log:read', 'log:read log:add'],
+		['something that is not a choice', 'log:read log:add', 'log:add']
+	])('picking %s is refused', async (_, scope, picked) => {
+		const { device } = await signedIn();
+		const asked = await askFor({ scope });
+
+		expect(await visit(device, asked, 'allow', picked)).toMatchObject({ status: 400 });
+
+		expect(db.select().from(connections).all()).toEqual([]);
+	});
+
+	test('a read-only connection is refused by every tool that adds, and nothing changes', async () => {
+		const { device, user } = await signedIn();
+		eat(user.id, 'Porridge');
+		const food = { name: 'Rice', per: 'g', calories: 130 } as const;
+		const { id } = db.insert(createdFoods).values(food).returning().get();
+		const saved = () => ({
+			entries: entriesForDay(db, user.id, '2026-12-26'),
+			foods: db.select().from(createdFoods).all()
+		});
+		const before = saved();
+		const [{ id: entryId }] = before.entries;
+		const calls: [string, object][] = [
+			['log_food', { callId: 'call-0001', id: `created-${id}`, amount: 100, meal: 'lunch' }],
+			['log_estimate', { callId: 'call-0002', name: 'Stew', calories: 300, meal: 'lunch' }],
+			['create_food', { name: 'Oat bar', unit: 'g' }],
+			['edit_entry', { entryId, meal: 'dinner' }],
+			['remove_entry', { entryId }]
+		];
+
+		const readOnly = await connect(device);
+		for (const [name, args] of calls) {
+			expect((await callTool(readOnly.access_token, {}, name, args)).status, name).toBe(403);
+			expect(saved(), name).toEqual(before);
+		}
+
+		// The same calls work with the other permission, so that was why they were refused.
+		const other = new TestApp(app.clientMetadataUrl);
+		const canAdd = await connect(device, other, 'log:read log:add');
+		for (const [name, args] of calls) {
+			const last = saved();
+			expect((await callTool(canAdd.access_token, {}, name, args)).status, name).toBe(200);
+			expect(saved(), name).not.toEqual(last);
+		}
+	});
+
+	test('approving again lets a read-only app add', async () => {
+		const { device, user } = await signedIn();
+		const entry = {
+			callId: 'call-0001',
+			meal: 'lunch',
+			name: 'Stew',
+			calories: 300
+		};
+		// As every connection made before there was a choice.
+		const { access_token } = await connect(device);
+		const refused = await callTool(access_token, {}, 'log_estimate', entry);
+		expect(refused.status).toBe(403);
+		// This is what tells the app which permissions to ask for.
+		expect(refused.headers.get('www-authenticate')).toContain('scope="log:read log:add"');
+
+		const again = await connect(device, new TestApp(app.clientMetadataUrl), 'log:read log:add');
+
+		expect((await callTool(again.access_token, {}, 'log_estimate', entry)).status).toBe(200);
+		expect(entriesForDay(db, user.id, '2026-12-26')).toMatchObject([{ name: 'Stew' }]);
 	});
 });
 

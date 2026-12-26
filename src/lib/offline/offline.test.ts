@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { setGoal } from '#lib/server/goals/goals.ts';
+import { addLogEntry } from '#lib/server/log/entries.ts';
 import {
 	ago,
 	ann,
@@ -47,6 +48,29 @@ test('each of the last 7 days can be reached, with its entries, totals and targe
 
 	await press('a[aria-label="Next day"]');
 	await see('Food 6');
+});
+
+test('what AI added still says so, on a phone and on a wide screen', async () => {
+	const byAi = { userId: ann, day: today, meal: 'lunch', addedBy: 'ai' } as const;
+	addLogEntry(db, { ...byAi, id: crypto.randomUUID(), name: 'Eggs', isEstimate: false });
+	addLogEntry(db, { ...byAi, id: crypto.randomUUID(), name: 'Stew', isEstimate: true });
+	await use();
+	await site.set('stopped');
+	await reopen();
+	await see("You're offline");
+	await see('2 added by AI');
+
+	for (const width of [390, 1200]) {
+		await page.setViewport({ width, height: 900 });
+		await vi.waitFor(async () => {
+			// Inside the wait, because a redraw closes them.
+			await page.$$eval('details.meal', (all) => all.forEach((meal) => (meal.open = true)));
+			const shown = await text();
+			expect(shown).toMatch(/Eggs[^\n]*\s+Added by AI\n/);
+			expect(shown).toMatch(/Stew[^\n]*\s+Added by AI, estimate/);
+			expect(shown).not.toMatch(/Food 0[^\n]*\s+Added by AI/);
+		}, 20_000);
+	}
 });
 
 test('the message is announced', async () => {

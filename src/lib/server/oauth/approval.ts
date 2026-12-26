@@ -7,7 +7,7 @@ import { getDb } from '../db/index.ts';
 import type { Addresses } from './address.ts';
 import { endConnection, startConnection } from './connections.ts';
 import { askProvider, AUTHORIZE_PATH, decide, Exchange, type AppRequest } from './provider.ts';
-import { READ_LOG } from './scopes.ts';
+import { permissionsWithin, SCOPES } from './scopes.ts';
 
 export type Approval =
 	/** Someone has to decide. */
@@ -24,12 +24,15 @@ export async function openApproval(addresses: Addresses, query: URLSearchParams)
 	return (await start(addresses, query)).approval;
 }
 
-/** Carries out what the person pressed. */
+/**
+ * Carries out what the person pressed. `scope` is the permission they picked. It has to be one they
+ * were offered.
+ */
 export async function answerApproval(
 	addresses: Addresses,
 	query: URLSearchParams,
 	userId: number,
-	answer: 'allow' | 'refuse'
+	answer: { allow: { scope: string } } | 'refuse'
 ): Promise<Outcome> {
 	const db = getDb();
 	const passwordHash = passwordHashOf(db, userId);
@@ -43,7 +46,11 @@ export async function answerApproval(
 		});
 	}
 
-	const { appId, appName, scope } = approval.request;
+	const { appId, appName } = approval.request;
+	const { scope } = answer.allow;
+	if (!permissionsWithin(approval.request.scope).some((offered) => offered.scope === scope)) {
+		return { problem: 'That permission was not one of the choices. Go back and try again.' };
+	}
 	// Checking the request can mean waiting for the app's server. A password reset in the meantime ends
 	// every connection, so it has to stop this one too.
 	const connection = db.transaction(
@@ -57,10 +64,12 @@ export async function answerApproval(
 	const { id } = connection;
 	let hasCode = false;
 	try {
-		const result = await finish(addresses, exchange, {
-			login: { accountId: String(userId) },
-			consent: { grantId: id }
-		});
+		const result = await finish(
+			addresses,
+			exchange,
+			{ login: { accountId: String(userId) }, consent: { grantId: id } },
+			scope
+		);
 		hasCode = 'redirect' in result && givesCode(addresses, result.redirect);
 		return result;
 	} finally {
@@ -78,8 +87,8 @@ async function start(
 	query: URLSearchParams
 ): Promise<{ exchange: Exchange; approval: Approval }> {
 	const asked = new URLSearchParams(query);
-	// An app may leave out what it wants to do. There's only one thing it could be.
-	if (!asked.has('scope')) asked.set('scope', READ_LOG);
+	// An app may leave out what it wants to do. The person is then offered every choice.
+	if (!asked.has('scope')) asked.set('scope', SCOPES.join(' '));
 
 	const exchange = new Exchange();
 	// This reply would have to be a page of the library's own.
@@ -98,9 +107,10 @@ async function start(
 async function finish(
 	addresses: Addresses,
 	exchange: Exchange,
-	result: Parameters<typeof decide>[2]
+	result: Parameters<typeof decide>[2],
+	scope?: string
 ): Promise<Outcome> {
-	const path = await decide(addresses, exchange, result);
+	const path = await decide(addresses, exchange, result, scope);
 	return outcome(exchange, await askProvider(addresses, { method: 'GET', path }, exchange));
 }
 

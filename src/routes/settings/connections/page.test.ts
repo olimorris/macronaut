@@ -106,9 +106,7 @@ describe('the list', () => {
 			row.replace(/<[^>]*>/g, ' ')
 		);
 		expect(rows).toHaveLength(3);
-		expect(rows[0]).toMatch(
-			/Claude.*Read your food log.*Added 26 Mar 2027.*Last used 26 Mar 2027/s
-		);
+		expect(rows[0]).toMatch(/Claude.*Read only.*Added 26 Mar 2027.*Last used 26 Mar 2027/s);
 		expect(rows.find((row) => row.includes('Unused key'))).toMatch(/Added.*Never used/s);
 		expect(rows.find((row) => row.includes('Used key'))).toMatch(/Last used 26 Mar 2027/);
 	});
@@ -152,6 +150,29 @@ describe('making a key', () => {
 			expect(body).toContain(text);
 		}
 		expect(await show()).not.toContain('macronaut_');
+	});
+
+	test('offers both permissions with the least selected, and gives the one picked', async () => {
+		const checked = (body: string) =>
+			[...body.matchAll(/<input[^>]*type="radio"[^>]*>/g)].map(([input]) => [
+				/value="([^"]*)"/.exec(input)![1],
+				input.includes(' checked')
+			]);
+		expect(checked(await show())).toEqual([
+			['log:read', true],
+			['log:read log:add', false]
+		]);
+
+		const made = await makeKey({ scope: 'log:read log:add' });
+
+		expect(allKeys()).toMatchObject([{ scope: 'log:read log:add' }]);
+		expect(await show(made)).toMatch(/Read and add\. Added/);
+		// A slip elsewhere in the form doesn't change what was picked.
+		const failed = await makeKey({ scope: 'log:read log:add', password: 'wrong' });
+		expect(checked(await show(failed!.data))).toEqual([
+			['log:read', false],
+			['log:read log:add', true]
+		]);
 	});
 
 	test('without ORIGIN, the setup has the address the page was opened at', async () => {

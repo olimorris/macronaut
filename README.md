@@ -38,13 +38,13 @@ Your whole install can look up 15 products and make 10 searches a minute, which 
 
 ## Connect Claude
 
-The Claude app can read your food log and goals, and answer "what have I eaten today?". It can't change anything. Your install has to be reachable from the internet, and what Claude reads is sent to Anthropic.
+Tell the Claude app "I had two eggs and toast" and it logs them, labelled as added by AI. Ask "how am I doing this month?" and it answers from your log. You choose whether it can add or only read. Your install has to be reachable from the internet, and what Claude reads and logs is sent to Anthropic.
 
 Follow the [Claude guide](docs/guide/connect-claude.md). It hasn't been tested with the real Claude app yet.
 
 ## Connect Claude Code and Codex
 
-Claude Code, Codex and other tools that can send a fixed bearer token can read your log with a key. You make one in Settings, under Connections. Your install only has to be reachable from the computer the tool runs on. What a tool reads is sent to Anthropic or OpenAI.
+Claude Code, Codex and other tools that can send a fixed bearer token can do the same with a key. You make one in Settings, under Connections, and choose whether it can add or only read. Your install only has to be reachable from the computer the tool runs on. What a tool reads and logs is sent to the company that runs its AI: Anthropic for Claude Code, OpenAI for Codex.
 
 Follow the [Claude Code and Codex guide](docs/guide/connect-claude-code-and-codex.md).
 

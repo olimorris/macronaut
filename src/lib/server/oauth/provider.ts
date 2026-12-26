@@ -25,7 +25,7 @@ import {
 	useToken,
 	type TokenKind
 } from './connections.ts';
-import { knownScopes, SCOPES } from './scopes.ts';
+import { knownScopes, permissionsWithin, SCOPES } from './scopes.ts';
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
@@ -139,8 +139,8 @@ function createProvider({ origin, mcp }: Addresses) {
 				// The library lets some apps use another port on their own computer.
 				if (!client?.redirectUris?.includes(redirectUri)) throw new errors.InvalidRedirectUri();
 				const scope = knownScopes(String(params?.scope ?? '')).join(' ');
-				if (!scope)
-					throw new errors.InvalidScope('no scope that this server has was asked for', '');
+				if (permissionsWithin(scope).length === 0)
+					throw new errors.InvalidScope('no permission that this server has was asked for', '');
 
 				// The rest are dropped here, once the library has checked the whole request. Otherwise it
 				// would look for them in the connection after Allow, and ask again instead of giving a code.
@@ -303,16 +303,27 @@ export async function askProvider(
 	return new Response(reply || null, { status: res.statusCode, headers: sent });
 }
 
-/** Records what the person decided, and returns the path that carries it out. */
+/**
+ * Records what the person decided, and returns the path that carries it out. `scope` is what they
+ * allowed. The library then treats it as all the app asked for. Otherwise it would look for the rest
+ * in the connection, and ask again instead of giving a code.
+ */
 export async function decide(
 	addresses: Addresses,
 	exchange: Exchange,
-	result: Parameters<Provider['interactionResult']>[2]
+	result: Parameters<Provider['interactionResult']>[2],
+	scope?: string
 ): Promise<string> {
 	const { req, res } = nodePair(addresses, exchange, { method: 'GET', path: AUTHORIZE_PATH });
-	const next = await exchanges.run(exchange, () =>
-		oauthProvider(addresses).interactionResult(req, res, result)
-	);
+	const next = await exchanges.run(exchange, async () => {
+		const provider = oauthProvider(addresses);
+		if (scope) {
+			const interaction = await provider.interactionDetails(req, res);
+			interaction.params.scope = scope;
+			await interaction.persist();
+		}
+		return provider.interactionResult(req, res, result);
+	});
 	return new URL(next).pathname;
 }
 
