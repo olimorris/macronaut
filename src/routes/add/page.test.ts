@@ -216,6 +216,16 @@ describe('typing values in', () => {
 		]);
 	});
 
+	test('alcohol and caffeine can be typed, and are unknown when left empty', async () => {
+		await send('add', typed({ calories: '180', alcohol: '17.7', caffeine: '' }));
+		await send('add', typed({ calories: '110', caffeine: '80' }));
+
+		expect(entries()).toMatchObject([
+			{ alcohol: 17.7, caffeine: null },
+			{ alcohol: null, caffeine: 80 }
+		]);
+	});
+
 	test('keeps a name that was typed', async () => {
 		await send('add', typed({ calories: '300', name: ' Cake ' }));
 
@@ -246,6 +256,7 @@ describe('copying a meal', () => {
 			amountUnit: 'g',
 			calories: 400,
 			protein: null,
+			alcohol: 6,
 			cofidFoodId: rice,
 			...values
 		});

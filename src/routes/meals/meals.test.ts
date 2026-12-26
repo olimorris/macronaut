@@ -109,6 +109,8 @@ const typed = (values: Record<string, unknown> = {}) => ({
 	sugar: null,
 	fibre: null,
 	salt: null,
+	alcohol: null,
+	caffeine: null,
 	isEstimate: false,
 	entered: true,
 	...values
@@ -309,7 +311,15 @@ describe('making and changing a meal', () => {
 			calories: 200
 		} as const;
 		addLogEntry(db, { ...lunch, id: 'a', name: 'Rice, edited', cofidFoodId: rice });
-		addLogEntry(db, { ...lunch, id: 'b', name: 'Stew', calories: null, sugar: 3, salt: 1 });
+		addLogEntry(db, {
+			...lunch,
+			id: 'b',
+			name: 'Stew',
+			calories: null,
+			sugar: 3,
+			salt: 1,
+			caffeine: 9
+		});
 		updateEntry(db, ann, 'a', { nutrition: { calories: 999 } });
 		const before = entries();
 
@@ -328,6 +338,8 @@ describe('making and changing a meal', () => {
 				calories: null,
 				sugar: 3,
 				salt: 1,
+				caffeine: 9,
+				alcohol: null,
 				isEstimate: true
 			}
 		]);
@@ -340,6 +352,8 @@ describe('making and changing a meal', () => {
 			name: 'Stew',
 			calories: null,
 			salt: 1,
+			caffeine: 9,
+			alcohol: null,
 			isEstimate: true
 		});
 	});
@@ -351,16 +365,23 @@ describe('making and changing a meal', () => {
 			calories: 200,
 			protein: 10,
 			salt: 1.234,
+			alcohol: 3,
+			caffeine: 40,
 			entered: undefined
 		});
-		const fields = { name: 'Coffee', amount: '200', calories: '250', protein: '10' };
+		const fields = {
+			...{ name: 'Coffee', amount: '200', calories: '250', protein: '10' },
+			...{ alcohol: '3', caffeine: '95' }
+		};
 
 		expect(typedFrom({ ...fields, carbs: '', fat: '' }, old)).toMatchObject({
 			amount: 200,
 			calories: 250,
 			protein: 20,
 			carbs: null,
-			salt: 2.468
+			salt: 2.468,
+			alcohol: 6,
+			caffeine: 95
 		});
 	});
 });

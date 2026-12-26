@@ -1,9 +1,13 @@
-<!-- Calories and macros typed in, without picking a food, to log or to put in a saved meal. -->
+<!--
+	Calories, macros, alcohol and caffeine typed in, without picking a food, to log or to put in a
+	saved meal.
+-->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import Button from './Button.svelte';
 	import { parseNumber } from './format.ts';
 	import { MEAL_LABELS, type Meal } from './meals.ts';
+	import { TYPED_IN } from './nutrition.ts';
 	import type { Fields } from './sender.ts';
 	import TextField from './TextField.svelte';
 
@@ -12,7 +16,7 @@
 		meal?: Meal;
 		label?: string;
 		/** What the fields start with, to change values typed before. */
-		start?: Partial<Record<'name' | 'calories' | 'protein' | 'carbs' | 'fat', string>>;
+		start?: Partial<Record<'name' | (typeof TYPED_IN)[number], string>>;
 		/** Given for something with an amount, which can then be changed too. */
 		amount?: { start: string; unit: 'g' | 'ml' };
 		/** For values that were already without calories. */
@@ -23,23 +27,25 @@
 
 	let { meal, label: action, start, amount, caloriesOptional = false, onadd }: Props = $props();
 
-	const NUMBERS = [
-		['calories', 'Calories (kcal)'],
-		['protein', 'Protein (g), optional'],
-		['carbs', 'Carbs (g), optional'],
-		['fat', 'Fat (g), optional']
-	] as const;
+	const LABELS = {
+		calories: 'Calories (kcal)',
+		protein: 'Protein (g), optional',
+		carbs: 'Carbs (g), optional',
+		fat: 'Fat (g), optional',
+		alcohol: 'Alcohol (g), optional',
+		caffeine: 'Caffeine (mg), optional'
+	};
 
 	// The form is made again for each item, so these only need the first values.
 	let name = $state(untrack(() => start?.name ?? ''));
 	let eaten = $state(untrack(() => amount?.start ?? ''));
 	let values = $state(
-		untrack(() => ({
-			calories: start?.calories ?? '',
-			protein: start?.protein ?? '',
-			carbs: start?.carbs ?? '',
-			fat: start?.fat ?? ''
-		}))
+		untrack(
+			() =>
+				Object.fromEntries(
+					TYPED_IN.map((nutrient) => [nutrient, start?.[nutrient] ?? ''])
+				) as Record<(typeof TYPED_IN)[number], string>
+		)
 	);
 	let problems = $state<Partial<Record<keyof typeof values | 'amount', string>>>({});
 	let sending = $state(false);
@@ -47,7 +53,7 @@
 	async function add(event: SubmitEvent) {
 		event.preventDefault();
 		problems = {};
-		for (const [nutrient] of NUMBERS) {
+		for (const nutrient of TYPED_IN) {
 			const value = parseNumber(values[nutrient]);
 			if (Number.isNaN(value)) problems[nutrient] = 'Enter a number.';
 			else if (value === null && nutrient === 'calories' && !caloriesOptional) {
@@ -60,7 +66,7 @@
 		sending = true;
 		await onadd(name.trim() || 'typed-in calories', [
 			['name', name.trim()],
-			...NUMBERS.map(([nutrient]): [string, string] => [nutrient, values[nutrient].trim()]),
+			...TYPED_IN.map((nutrient): [string, string] => [nutrient, values[nutrient].trim()]),
 			...(amount ? ([['amount', eaten.trim()]] satisfies Fields) : [])
 		]);
 		sending = false;
@@ -80,10 +86,10 @@
 			bind:value={eaten}
 		/>
 	{/if}
-	{#each NUMBERS as [nutrient, label] (nutrient)}
+	{#each TYPED_IN as nutrient (nutrient)}
 		<TextField
 			variant="form"
-			{label}
+			label={LABELS[nutrient]}
 			inputmode="decimal"
 			autocomplete="off"
 			error={problems[nutrient]}

@@ -97,7 +97,9 @@ const nothing = {
 	saturatedFat: null,
 	sugar: null,
 	fibre: null,
-	salt: null
+	salt: null,
+	alcohol: null,
+	caffeine: null
 };
 
 /** A saved meal with 180 g of rice and an estimated curry. */
@@ -704,4 +706,26 @@ describe('a name that reads like an instruction', () => {
 		expect(JSON.stringify(log.mock.calls)).toContain('broken');
 		expect(JSON.stringify(log.mock.calls)).not.toContain(NAME);
 	});
+});
+
+test('alcohol and caffeine can be given, searched for and changed', async () => {
+	const { data: made } = await call('create_food', {
+		...{ name: 'Hard coffee', unit: 'ml', valuesAreFor: 250 },
+		...{ alcohol: 10, caffeine: 80 }
+	});
+	const { data: found } = await call('search_foods', { query: 'hard coffee' });
+	const { data: logged } = await call(
+		'log_estimate',
+		estimateCall({ name: 'Pint of bitter', alcohol: 17.7 })
+	);
+	const [{ entryId }] = logged.entries;
+	const nutrition = { alcohol: 'unknown', caffeine: 5 };
+	const { data: changed } = await call('edit_entry', { entryId, nutrition });
+
+	expect(made.food.per100).toMatchObject({ alcohol: 4, caffeine: 32 });
+	expect(found.foods).toMatchObject([{ per100: { alcohol: 4, caffeine: 32 } }]);
+	expect(found.units).toContain('Caffeine is milligrams');
+	expect(logged.entries).toMatchObject([{ alcohol: 17.7, caffeine: 'unknown' }]);
+	expect(changed.entry).toMatchObject({ alcohol: 'unknown', caffeine: 5 });
+	expect(findEntry(db, ann, entryId)).toMatchObject({ alcohol: null, caffeine: 5 });
 });

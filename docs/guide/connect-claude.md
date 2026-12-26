@@ -72,6 +72,7 @@ To log food:
 - "I ate out last night. Burger and chips, log your best guess"
 - "Here's the packet. Create this food and log 40 g of it"
 - "That was 200 g of rice, not 150 g"
+- "I had a double espresso, about 120 mg of caffeine"
 
 To say you've finished logging a day:
 
@@ -87,6 +88,7 @@ To look back:
 - "What do I eat most?"
 - "Show me each day last week"
 - "What do I average on the days I marked complete?"
+- "How much alcohol did I have yesterday?"
 - "How is my weight going this month?"
 - "Is what I'm eating showing in my weight?"
 
@@ -95,6 +97,8 @@ Claude looks for what you ate in Macronaut first, and Macronaut works out the nu
 Sometimes the name matches something that isn't what you ate. Macronaut shows Claude the matches first, and saves nothing. Claude can only log the estimate once it has seen them and says none fit.
 
 Everything it adds says "Added by AI" on Today, and an estimate says so too. Check what it logged, because it can pick the wrong food or amount. You can change or remove any of it in Macronaut.
+
+Claude can read and log alcohol, in grams, and caffeine, in milligrams. Most foods don't list them, so a total can be lower than what you really had. Claude should mention that only when you ask about one of them.
 
 For a week or a month, Macronaut gives Claude each logged day's calories, protein, carbs and fat, your goals for it, and whether you marked it complete. It lists up to 31 days, the most recent ones. A longer period still counts in full in the averages.
 

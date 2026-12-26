@@ -1,4 +1,4 @@
-/** Calories are kcal and the rest are grams. */
+/** Calories are kcal, caffeine is milligrams and the rest are grams. */
 export const NUTRIENTS = [
 	'calories',
 	'protein',
@@ -7,8 +7,24 @@ export const NUTRIENTS = [
 	'saturatedFat',
 	'sugar',
 	'fibre',
-	'salt'
+	'salt',
+	'alcohol',
+	'caffeine'
 ] as const;
+
+/**
+ * Most foods give neither, so a gap in one is shown quietly and never as "incomplete" (ADR 0029).
+ */
+export const RARELY_GIVEN = ['alcohol', 'caffeine'] as const satisfies readonly Nutrient[];
+
+/** What can be typed in without picking a food. */
+export const TYPED_IN = [
+	'calories',
+	'protein',
+	'carbs',
+	'fat',
+	...RARELY_GIVEN
+] as const satisfies readonly Nutrient[];
 
 export type Nutrient = (typeof NUTRIENTS)[number];
 
@@ -26,7 +42,8 @@ export function total<N extends Nutrient>(entries: Pick<Nutrition, N>[], nutrien
 	let value = 0;
 	let incomplete = false;
 	for (const entry of entries) {
-		const known = entry[nutrient];
+		// Entries kept on a phone by an older version don't have the newer nutrients at all.
+		const known = entry[nutrient] ?? null;
 		if (known === null) incomplete = true;
 		else value += known;
 	}

@@ -99,6 +99,13 @@
       "when": 1798327142979,
       "tag": "0013_add_weight_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798328445203,
+      "tag": "0014_add_alcohol_and_caffeine",
+      "breakpoints": true
     }
   ]
 }

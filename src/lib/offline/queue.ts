@@ -100,7 +100,8 @@ export const fix = (id: string, { meal, amount, asTyped }: Fix) =>
 		const values = { ...entry.values };
 		if (amount !== undefined && values.amount) {
 			for (const nutrient of NUTRIENTS) {
-				const value = values[nutrient];
+				// Older versions of the app saved entries without the newer nutrients.
+				const value = values[nutrient] ?? null;
 				if (value !== null) values[nutrient] = (value * amount) / values.amount;
 			}
 			values.amount = amount;

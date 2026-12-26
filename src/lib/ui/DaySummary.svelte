@@ -6,6 +6,7 @@
 	import ChevronIcon from './ChevronIcon.svelte';
 	import { dateTitle, fine } from './format.ts';
 	import MacroBar from './MacroBar.svelte';
+	import type { Total } from './nutrition.ts';
 	import WeekChart from './WeekChart.svelte';
 	import { weightText } from './weight.ts';
 
@@ -34,6 +35,14 @@
 		['fibre', 'Fibre'],
 		['salt', 'Salt']
 	] as const;
+
+	const QUIET = [
+		['alcohol', 'Alcohol', 'g'],
+		['caffeine', 'Caffeine', 'mg']
+	] as const;
+
+	/** Shown as a sum that not every entry is in. A sum of zero says nothing, so it's "Unknown". */
+	const isPart = ({ value, incomplete }: Total) => incomplete && value > 0;
 </script>
 
 <aside aria-label="Day summary">
@@ -75,7 +84,7 @@
 	{/if}
 
 	<details class="others">
-		<summary>Saturated fat, sugar, fibre and salt</summary>
+		<summary>Saturated fat, sugar, fibre, salt, alcohol and caffeine</summary>
 		<dl>
 			{#each OTHERS as [nutrient, label] (nutrient)}
 				<div>
@@ -87,7 +96,19 @@
 					</dd>
 				</div>
 			{/each}
+			{#each QUIET as [nutrient, label, unit] (nutrient)}
+				{const total = $derived(data.totals[nutrient])}
+				<div>
+					<dt>{label}</dt>
+					<dd>
+						{total.incomplete && !isPart(total) ? 'Unknown' : `${fine(total.value)} ${unit}`}
+					</dd>
+				</div>
+			{/each}
 		</dl>
+		{#if QUIET.some(([nutrient]) => isPart(data.totals[nutrient]))}
+			<p class="quiet">Alcohol and caffeine count only the foods that list them.</p>
+		{/if}
 	</details>
 
 	<!-- A day that was never loaded can't say there are none. -->

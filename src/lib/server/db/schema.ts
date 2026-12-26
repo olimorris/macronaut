@@ -17,7 +17,7 @@ import type { Nutrient } from '../log/nutrition.ts';
 
 const id = () => integer('id').primaryKey({ autoIncrement: true });
 
-/** Calories are kcal and the rest are grams. Null means unknown, never zero. */
+/** Calories are kcal, caffeine is milligrams and the rest are grams. Null means unknown, never zero. */
 const nutrition = () => ({
 	calories: real('calories'),
 	protein: real('protein'),
@@ -26,7 +26,9 @@ const nutrition = () => ({
 	saturatedFat: real('saturated_fat'),
 	sugar: real('sugar'),
 	fibre: real('fibre'),
-	salt: real('salt')
+	salt: real('salt'),
+	alcohol: real('alcohol'),
+	caffeine: real('caffeine')
 });
 
 /** What every food has, whichever source it came from. Its nutrition is per 100 of `per`. */
@@ -273,7 +275,14 @@ export const offFoods = sqliteTable(
 		 * Kept apart from the name (ADR 0027). Null means it was saved before brands were kept, and an
 		 * empty string that Open Food Facts gives none.
 		 */
-		brand: text('brand')
+		brand: text('brand'),
+		/**
+		 * Whether Open Food Facts has been asked for its alcohol and caffeine. Most products give
+		 * neither, so null in those can't say (ADR 0029).
+		 */
+		askedAlcoholCaffeine: integer('asked_alcohol_caffeine', { mode: 'boolean' })
+			.notNull()
+			.default(false)
 	},
 	(t) => [isGramsOrMl('off_foods_per', t.per)]
 );

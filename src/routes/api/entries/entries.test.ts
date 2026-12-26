@@ -126,7 +126,14 @@ test('nothing is stored or removed for anyone but whoever logged it', async () =
 });
 
 test('a saved meal sent from a device stores what logging it online would', async () => {
-	const none = { saturatedFat: null, sugar: null, fibre: null, salt: null };
+	const none = {
+		saturatedFat: null,
+		sugar: null,
+		fibre: null,
+		salt: null,
+		alcohol: null,
+		caffeine: 80
+	};
 	saveMeal(db, ann, {
 		name: 'Usual',
 		items: [
@@ -158,4 +165,16 @@ test('a saved meal sent from a device stores what logging it online would', asyn
 	expect(plain).toHaveLength(4);
 	expect(plain.slice(0, 2)).toEqual(plain.slice(2));
 	expect(plain[0]).toMatchObject({ name: 'Oat milk', createdFoodId: milk });
+	expect(plain[1]).toMatchObject({ name: 'Stew', alcohol: null, caffeine: 80 });
+});
+
+test('a typed-in entry from before alcohol and caffeine is stored with both unknown', async () => {
+	const values = { calories: 300, protein: 4, carbs: null, fat: null };
+	const others = { saturatedFat: null, sugar: 2, fibre: null, salt: null };
+	const about = { name: 'Muffin', amount: null, amountUnit: null, isEstimate: false };
+
+	const sent = entry({ item: { kind: 'typed', ...about, ...values, ...others } });
+
+	expect(await ask(POST, ann, sent)).toEqual({ status: 200, done: true });
+	expect(entries()).toMatchObject([{ ...about, ...values, alcohol: null, caffeine: null }]);
 });

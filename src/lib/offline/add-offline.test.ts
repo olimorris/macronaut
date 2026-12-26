@@ -117,7 +117,7 @@ test('a saved meal waits as one entry for each of its foods', async () => {
 				amount: null,
 				amountUnit: null,
 				...{ calories: 300, protein: null, carbs: null, fat: null },
-				...{ saturatedFat: null, sugar: null, fibre: null, salt: 1 },
+				...{ saturatedFat: null, sugar: null, fibre: null, salt: 1, alcohol: 14, caffeine: null },
 				isEstimate: true
 			}
 		]
@@ -131,7 +131,15 @@ test('a saved meal waits as one entry for each of its foods', async () => {
 	await site.set('up');
 	await stored([
 		{ name: 'Oat milk', meal: 'lunch', amount: 100, calories: 50, createdFoodId: milk },
-		{ name: 'Muffin', meal: 'lunch', amount: null, calories: 300, salt: 1, isEstimate: true }
+		{
+			name: 'Muffin',
+			meal: 'lunch',
+			amount: null,
+			calories: 300,
+			salt: 1,
+			alcohol: 14,
+			isEstimate: true
+		}
 	]);
 	await gone('waiting to send');
 });

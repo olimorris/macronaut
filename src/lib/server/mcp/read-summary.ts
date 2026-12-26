@@ -104,11 +104,17 @@ export const summaryOutput = z.object({
 			proteinPercent: known,
 			carbsPercent: known,
 			fatPercent: known,
+			alcoholPercent: known.describe(
+				'Counts only the entries that give their alcohol, so the real share may be higher. ' +
+					'Unknown when none of them does.'
+			),
 			incomplete: z
 				.boolean()
-				.describe('True when some entries were left out, because one of their macros is unknown')
+				.describe(
+					'True when some entries were left out, because their protein, carbs or fat is unknown'
+				)
 		})
-		.describe("Each macro's share of the calories that come from macros"),
+		.describe('What share of the calories from protein, carbs, fat and alcohol comes from each'),
 	mostLogged: z
 		.array(z.object({ foodId: z.string(), name: z.string(), times: count }))
 		.describe('Counts today too. Estimates and typed-in values are not counted.'),
@@ -265,7 +271,8 @@ function verdict(entries: LogEntry[], nutrient: Goal, goal: number | null) {
 
 /**
  * Only from entries with all three macros. Using what's known of the others would count their
- * unknown macros as zero, and make the rest look bigger.
+ * unknown macros as zero, and make the rest look bigger. Most foods don't give their alcohol, so an
+ * entry without it still counts, and adds none.
  */
 function macroSplit(entries: LogEntry[]): Summary['macroSplit'] {
 	const whole = entries.filter(
@@ -274,13 +281,16 @@ function macroSplit(entries: LogEntry[]): Summary['macroSplit'] {
 	const protein = total(whole, 'protein').value * 4;
 	const carbs = total(whole, 'carbs').value * 4;
 	const fat = total(whole, 'fat').value * 9;
-	const sum = protein + carbs + fat;
+	const alcohol = total(whole, 'alcohol').value * 7;
+	const alcoholKnown = whole.some((entry) => entry.alcohol !== null);
+	const sum = protein + carbs + fat + alcohol;
 	const share = (calories: number) =>
 		sum > 0 ? Math.round((calories * 1000) / sum) / 10 : ('unknown' as const);
 	return {
 		proteinPercent: share(protein),
 		carbsPercent: share(carbs),
 		fatPercent: share(fat),
+		alcoholPercent: alcoholKnown ? share(alcohol) : 'unknown',
 		incomplete: whole.length < entries.length
 	};
 }

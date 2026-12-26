@@ -190,7 +190,9 @@ function serverFor(userId: number, canAdd: boolean) {
 		description:
 			"Reads one day of this person's food log: what they ate at each meal, the day's totals and " +
 			'their goals for it. Leave the date out for today. A value given as "unknown" was never ' +
-			"recorded, so say it's unknown and don't treat it as zero. When a total is incomplete, say so.",
+			"recorded, so say it's unknown and don't treat it as zero. When a total is incomplete, say so. " +
+			'Alcohol and caffeine are the exception: most foods give neither, so mention what is missing ' +
+			'from them only when you are talking about alcohol or caffeine.',
 		input: dayInput,
 		output: dayOutput,
 		annotations: READS,
@@ -202,7 +204,7 @@ function serverFor(userId: number, canAdd: boolean) {
 		description:
 			"Sums up this person's food log from one date to another, such as a week or a month: each " +
 			"logged day's figures and goals, averages, days over and under goal, how calories split " +
-			'between macros, and the foods logged most. Averages and goal counts are given for all logged ' +
+			'between macros and alcohol, and the foods logged most. Averages and goal counts are given for all logged ' +
 			'days, and again for only the days the person marked complete. Say which you are using. A day ' +
 			"that isn't marked may still have everything logged, so don't call it incomplete. Use this " +
 			'instead of reading each day and adding up yourself. Days with nothing logged are counted ' +

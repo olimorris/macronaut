@@ -85,3 +85,20 @@ test("with no date it reads the person's own today", () => {
 test.each(['2026-02-30', 'today', '26-12-2026'])('%s is not a date it takes', (date) => {
 	expect(dayInput.safeParse({ date }).success).toBe(false);
 });
+
+test('gaps in alcohol and caffeine are flagged on their totals, and left out of the note', () => {
+	const known = { calories: 1, protein: 1, carbs: 1, fat: 1, saturatedFat: 1, sugar: 1, fibre: 1 };
+	eat({ name: 'Bitter', ...known, salt: 1, alcohol: 17.7 });
+	eat({ name: 'Crisps', ...known, salt: 1 });
+
+	const { totals, notes, units, meals } = readDay(db, ann, DAY);
+
+	expect(totals.alcohol).toEqual({ value: 17.7, incomplete: true });
+	expect(totals.caffeine).toEqual({ value: 'unknown', incomplete: true });
+	expect(meals.lunch[0]).toMatchObject({ alcohol: 17.7, caffeine: 'unknown' });
+	expect(notes).toEqual([]);
+	expect(units).toContain('Caffeine is milligrams');
+
+	eat({ name: 'Stew' });
+	expect(readDay(db, ann, DAY).notes.join()).toMatch(/incomplete.*: calories, .*, salt\.$/);
+});

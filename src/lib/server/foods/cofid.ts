@@ -20,6 +20,7 @@ export type CofidFood = {
 	sugar: Amount;
 	fibre: Amount;
 	salt: Amount;
+	alcohol: Amount;
 };
 
 /** A common portion of a CoFID food, as `data/cofid/portions.json` holds it. */
@@ -60,7 +61,10 @@ export function loadCofidFoods(db: Db, foods = cofidData, portions = cofidPortio
 				saturatedFat: known(food.saturatedFat),
 				sugar: known(food.sugar),
 				fibre: known(food.fibre),
-				salt: known(food.salt)
+				salt: known(food.salt),
+				alcohol: known(food.alcohol),
+				// CoFID has no figures for it.
+				caffeine: null
 			};
 			tx.insert(cofidFoods)
 				.values(row)

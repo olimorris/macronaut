@@ -38,7 +38,8 @@ const food: CofidFood = {
 	saturatedFat: 'Tr',
 	sugar: 3,
 	fibre: null,
-	salt: 1
+	salt: 1,
+	alcohol: 'Tr'
 };
 const portion = {
 	code: '1-1',
@@ -74,7 +75,12 @@ test('loads every food, including both that CoFID gave the code 13-669', () => {
 test('stores a trace as 0 and leaves an unknown as null', () => {
 	loadCofidFoods(db, [food], []);
 
-	expect(stored('1-1')).toMatchObject({ saturatedFat: 0, fibre: null });
+	expect(stored('1-1')).toMatchObject({
+		saturatedFat: 0,
+		fibre: null,
+		alcohol: 0,
+		caffeine: null
+	});
 });
 
 test('loading again changes no food, portion or ID, and leaves log entries alone', () => {

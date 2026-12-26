@@ -255,6 +255,58 @@ describe('nutrition', () => {
 	});
 });
 
+describe('alcohol and caffeine', () => {
+	const NOTE =
+		"Alcohol and caffeine count only the ingredients that list them. If any don't, they're logged as unknown.";
+	const MISSING = "Some ingredients don't give every value.";
+	const full = { calories: 80, protein: 0, carbs: 3, fat: 0 };
+	const others = { saturatedFat: 0, sugar: 0, fibre: 0, salt: 0 };
+	const make = (name: string, values: object) =>
+		db
+			.insert(createdFoods)
+			.values({ name, per: 'ml', ...full, ...others, createdBy: ann, ...values })
+			.returning()
+			.get().id;
+
+	async function pageOf(id: number) {
+		const data = (await loadRecipe(event(ann, `/recipes/${id}`, { id: `${id}` }))) as never;
+		return render(RecipePage, { props: { data } })
+			.body.replace(/<!--.*?-->|<[^>]*>/g, ' ')
+			.replace(/\s+/g, ' ');
+	}
+
+	test('with a gap, the page shows the known part and says so once, and it logs as unknown', async () => {
+		const wine = make('Wine', { alcohol: 10, caffeine: 0 });
+		const juice = make('Juice', {});
+		const id = await chilli({ portions: '2' }, [
+			part('created', wine, 200),
+			part('created', juice, 200)
+		]);
+
+		const page = await pageOf(id);
+
+		expect(page).toContain('Alcohol 10 g 5 g 20 g Caffeine 0 mg');
+		expect(page).not.toContain('incomplete');
+		expect(page).not.toContain(MISSING);
+		expect(page.split(NOTE)).toHaveLength(2);
+		await log(id, 200);
+		expect(logged()).toMatchObject([{ calories: 160, alcohol: null, caffeine: null }]);
+	});
+
+	test('with none, both are carried into the log and there is nothing to say', async () => {
+		const id = await chilli({}, [
+			part('created', make('Wine', { alcohol: 10, caffeine: 0 }), 200),
+			part('created', make('Coffee', { alcohol: 0, caffeine: 40 }), 200)
+		]);
+
+		const page = await pageOf(id);
+
+		expect(page).not.toContain(NOTE);
+		await log(id, 200);
+		expect(logged()).toMatchObject([{ alcohol: 10, caffeine: 40 }]);
+	});
+});
+
 describe('sharing', () => {
 	test('anyone can find and log it, and only its creator can change it', async () => {
 		const id = await chilli();

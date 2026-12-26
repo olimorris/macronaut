@@ -1,18 +1,14 @@
 /** A typed-in item going into the fields of `DirectEntry`, and coming back out. */
 import type { TypedItem } from '#lib/server/meals/index.ts';
 import { editable, parseNumber } from '#lib/ui/format.ts';
-
-const TYPED = ['calories', 'protein', 'carbs', 'fat'] as const;
-/** The values with no field. */
-const OTHERS = ['saturatedFat', 'sugar', 'fibre', 'salt'] as const;
+import { NUTRIENTS, TYPED_IN } from '#lib/ui/nutrition.ts';
 
 export const startFields = (item: TypedItem) => ({
 	name: item.name ?? '',
 	amount: editable(item.amount),
-	...(Object.fromEntries(TYPED.map((nutrient) => [nutrient, editable(item[nutrient])])) as Record<
-		(typeof TYPED)[number],
-		string
-	>)
+	...(Object.fromEntries(
+		TYPED_IN.map((nutrient) => [nutrient, editable(item[nutrient])])
+	) as Record<(typeof TYPED_IN)[number], string>)
 });
 
 /**
@@ -39,13 +35,15 @@ export function typedFrom(fields: Record<string, string>, old?: TypedItem): Type
 		sugar: null,
 		fibre: null,
 		salt: null,
+		alcohol: null,
+		caffeine: null,
 		isEstimate: old?.isEstimate ?? false
 	};
-	for (const nutrient of [...TYPED, ...OTHERS]) {
+	for (const nutrient of NUTRIENTS) {
 		const value = old?.[nutrient] ?? null;
 		item[nutrient] = value === null ? null : value * scale;
 	}
-	for (const nutrient of TYPED) {
+	for (const nutrient of TYPED_IN) {
 		if (changed(nutrient)) item[nutrient] = parseNumber(fields[nutrient]);
 	}
 	item.entered = item.calories !== null;

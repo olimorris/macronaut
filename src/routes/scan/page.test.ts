@@ -268,6 +268,100 @@ describe('the brand', () => {
 	});
 });
 
+describe('the alcohol and caffeine of a food saved before they were kept', () => {
+	const LAGER = {
+		...{ product_name: 'Lager', brands: 'Brewer', nutrition_data_per: '100ml' },
+		...{ serving_size: '1 can (330 ml)', serving_quantity: 330, serving_quantity_unit: 'ml' },
+		nutriments: { 'energy-kcal_100g': 41 }
+	};
+	const NOW = {
+		...{ product_name: 'New name', brands: 'New brand', nutrition_data_per: '100ml' },
+		nutriments: { 'energy-kcal_100g': 1, alcohol_100g: 5, caffeine_100g: 0.032 }
+	};
+
+	/** A lager as an upgrade leaves it, which Ann has fixed. */
+	async function older(values: Partial<typeof offFoods.$inferInsert> = {}) {
+		standIn({ products: { [BEANS]: LAGER } });
+		const { food } = await scan(BEANS);
+		db.update(offFoods)
+			.set({ alcohol: null, caffeine: null, askedAlcoholCaffeine: false, ...values })
+			.run();
+		db.insert(offFixes).values({ userId: ann, foodId: food!.id, calories: 99 }).run();
+	}
+
+	const everythingSaved = () => [savedFoods(), savedPortions(), db.select().from(offFixes).all()];
+
+	test.each([
+		['both', NOW, { alcohol: 3.945, caffeine: 32 }],
+		['neither', LAGER, { alcohol: null, caffeine: null }]
+	])('is asked for once, when the answer has %s', async (_, now, values) => {
+		await older();
+		const [[food], ...rest] = everythingSaved();
+		const requests = standIn({ products: { [BEANS]: now } });
+
+		expect((await scan(BEANS)).food).toMatchObject({ name: 'Lager', calories: 99, ...values });
+		expect((await scan(BEANS, ben)).food).toMatchObject({ calories: 41, ...values });
+
+		expect(requests).toHaveLength(1);
+		expect(everythingSaved()).toEqual([
+			[{ ...food, ...values, askedAlcoholCaffeine: true }],
+			...rest
+		]);
+	});
+
+	test('comes in the same request as a missing brand', async () => {
+		await older({ brand: null });
+		const requests = standIn({ products: { [BEANS]: NOW } });
+
+		const { food } = await scan(BEANS);
+		await scan(BEANS);
+
+		expect(food).toMatchObject({ name: 'Lager', brand: 'New brand', alcohol: 3.945 });
+		expect(requests).toHaveLength(1);
+	});
+
+	test('goes by the unit the food was saved in, whatever it is now', async () => {
+		await older({ per: 'g' });
+		standIn({ products: { [BEANS]: NOW } });
+
+		expect((await scan(BEANS)).food).toMatchObject({ per: 'g', alcohol: null, caffeine: 32 });
+	});
+
+	test("leaves someone's own figures alone", async () => {
+		await older();
+		db.update(offFixes)
+			.set({ alcohol: 4, madeUnknown: ['caffeine'] })
+			.run();
+		standIn({ products: { [BEANS]: NOW } });
+
+		expect((await scan(BEANS)).food).toMatchObject({ alcohol: 4, caffeine: null });
+		expect((await scan(BEANS, ben)).food).toMatchObject({ alcohol: 3.945, caffeine: 32 });
+	});
+
+	test('can wait when the request fails, and the next scan asks again', async () => {
+		await older();
+		const before = everythingSaved();
+		standIn({ instead: () => new Response('Sorry', { status: 502 }) });
+
+		expect((await scan(BEANS)).food).toMatchObject({ name: 'Lager', alcohol: null });
+		expect(everythingSaved()).toEqual(before);
+
+		standIn({ products: { [BEANS]: NOW } });
+		expect((await scan(BEANS)).food).toMatchObject({ alcohol: 3.945, caffeine: 32 });
+	});
+
+	test('comes with a refresh too, and then a scan needs no request', async () => {
+		await older();
+		const requests = standIn({ products: { [BEANS]: NOW } });
+
+		const { food } = await refresh({ id: savedFoods()[0].id } as FoodResult);
+		await scan(BEANS);
+
+		expect(food).toMatchObject({ name: 'New name', alcohol: 3.945, caffeine: 32 });
+		expect(requests).toHaveLength(1);
+	});
+});
+
 describe('refreshing a food', () => {
 	/** Beans that both people have logged, and Ann has fixed. */
 	async function beans() {

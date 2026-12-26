@@ -51,6 +51,7 @@ export function toFoods(proximates: Cell[][], inorganics: Cell[][]): CofidFood[]
 	const saturatedFat = column(proximates, 'Satd FA /100g fd (g)');
 	const sugar = column(proximates, 'Total sugars (g)');
 	const fibre = column(proximates, 'AOAC fibre (g)');
+	const alcohol = column(proximates, 'Alcohol (g)');
 	const sodium = column(inorganics, 'Sodium (mg)');
 	const otherName = column(inorganics, 'Food Name');
 
@@ -84,7 +85,8 @@ export function toFoods(proximates: Cell[][], inorganics: Cell[][]): CofidFood[]
 			saturatedFat: parseAmount(row[saturatedFat]),
 			sugar: parseAmount(row[sugar]),
 			fibre: parseAmount(row[fibre]),
-			salt: salt(parseAmount(other[sodium]))
+			salt: salt(parseAmount(other[sodium])),
+			alcohol: parseAmount(row[alcohol])
 		};
 	});
 }

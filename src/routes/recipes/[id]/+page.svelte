@@ -8,6 +8,7 @@
 	import { sendForm } from '#lib/ui/forms.ts';
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
+	import { RARELY_GIVEN } from '#lib/ui/nutrition.ts';
 	import { forAmount, kcal, quantity } from '#lib/ui/portion.ts';
 
 	let { data } = $props();
@@ -23,8 +24,12 @@
 		['saturatedFat', 'Saturated fat', 'g'],
 		['sugar', 'Sugar', 'g'],
 		['fibre', 'Fibre', 'g'],
-		['salt', 'Salt', 'g']
+		['salt', 'Salt', 'g'],
+		['alcohol', 'Alcohol', 'g'],
+		['caffeine', 'Caffeine', 'mg']
 	] as const;
+
+	const quiet: readonly string[] = RARELY_GIVEN;
 
 	let rows = $derived(
 		NUTRIENTS.map(([nutrient, label, unit]) => {
@@ -37,7 +42,10 @@
 			};
 			return {
 				label,
-				incomplete: incomplete && value !== null,
+				/** Said under the table for these, in place of on each number. */
+				quiet: quiet.includes(nutrient),
+				gaps: incomplete,
+				incomplete: incomplete && value !== null && !quiet.includes(nutrient),
 				cells: [cell(recipe.portionWeight), cell(100), cell(recipe.weight)]
 			};
 		})
@@ -103,10 +111,16 @@
 				{/each}
 			</tbody>
 		</table>
-		{#if rows.some((row) => row.incomplete || row.cells[0] === 'Unknown')}
+		{#if rows.some((row) => row.gaps && !row.quiet)}
 			<p>
 				Some ingredients don't give every value. An incomplete total counts only the known ones, and
 				it's logged as unknown.
+			</p>
+		{/if}
+		{#if rows.some((row) => row.gaps && row.quiet)}
+			<p>
+				Alcohol and caffeine count only the ingredients that list them. If any don't, they're logged
+				as unknown.
 			</p>
 		{/if}
 	</section>

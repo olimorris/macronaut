@@ -28,6 +28,9 @@ const typedItem = z
 			(typeof NUTRIENTS)[number],
 			typeof value
 		>),
+		// Left out by older versions of the app, which phones may still hold entries from.
+		alcohol: value.default(null),
+		caffeine: value.default(null),
 		isEstimate: z.boolean(),
 		/** True when its values were typed into the editor, so it has to have calories. */
 		entered: z.boolean().optional()

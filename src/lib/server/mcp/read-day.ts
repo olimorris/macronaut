@@ -3,7 +3,7 @@ import type { Db } from '../db/index.ts';
 import { goalForDay } from '../goals/goals.ts';
 import { todayFor } from '../goals/today.ts';
 import { entriesForDay, type LogEntry } from '../log/entries.ts';
-import { NUTRIENTS, total } from '../log/nutrition.ts';
+import { NUTRIENTS, RARELY_GIVEN, total } from '../log/nutrition.ts';
 import {
 	date,
 	describeEntry,
@@ -55,7 +55,11 @@ export function readDay(db: Db, userId: number, date?: string): Day {
 
 	const notes = [];
 	if (entries.length === 0) notes.push('Nothing is logged for this day.');
-	const incomplete = NUTRIENTS.filter((nutrient) => totals[nutrient].incomplete);
+	// Most foods give neither alcohol nor caffeine, so a note about them would be on every day.
+	const quiet: readonly string[] = RARELY_GIVEN;
+	const incomplete = NUTRIENTS.filter(
+		(nutrient) => totals[nutrient].incomplete && !quiet.includes(nutrient)
+	);
 	if (incomplete.length > 0) {
 		notes.push(
 			`These totals are incomplete, because some entries have no value: ${incomplete.join(', ')}.`

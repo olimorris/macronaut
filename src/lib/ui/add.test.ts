@@ -172,6 +172,8 @@ const food = {
 	sugar: null,
 	fibre: null,
 	salt: null,
+	alcohol: null,
+	caffeine: null,
 	portions: [{ name: 'Half can', multiplier: 2 }]
 };
 

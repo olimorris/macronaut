@@ -368,3 +368,48 @@ describe('moving a food to another meal', () => {
 		expect(entry()).toEqual(before);
 	});
 });
+
+describe('alcohol and caffeine', () => {
+	const NOTE = 'Alcohol and caffeine count only the foods that list them.';
+	/** What the closed section and its rows say, with everything after them left out. */
+	const nutrients = async () =>
+		/Saturated fat, sugar.*?(?= Weight| Add your weight)/.exec(text(show(await open()).body))![0];
+
+	test('are named with the other four, and shown in their own units', async () => {
+		add('2026-12-26', { name: 'Bitter', alcohol: 17.7, caffeine: 0 });
+		add('2026-12-26', { name: 'Red Bull', alcohol: 0, caffeine: 80 });
+
+		const shown = await nutrients();
+
+		expect(shown).toMatch(/^Saturated fat, sugar, fibre, salt, alcohol and caffeine /);
+		expect(shown).toContain('Alcohol 17.7 g Caffeine 80 mg');
+		expect(shown).not.toContain(NOTE);
+	});
+
+	test('with gaps, a known sum is shown and explained once, and the rest say incomplete', async () => {
+		add('2026-12-26', { name: 'Bitter', alcohol: 17.7, caffeine: 5 });
+		add('2026-12-26', { name: 'Crisps' });
+
+		const shown = await nutrients();
+
+		expect(shown).toContain('Salt 0 g, incomplete Alcohol 17.7 g Caffeine 5 mg');
+		expect(shown.split(NOTE)).toHaveLength(2);
+	});
+
+	test('with gaps and nothing known above zero, they are unknown, with no note', async () => {
+		add('2026-12-26', { name: 'Rice', alcohol: 0 });
+		add('2026-12-26', { name: 'Crisps' });
+
+		const shown = await nutrients();
+
+		expect(shown).toContain('Alcohol Unknown Caffeine Unknown');
+		expect(shown).not.toContain(NOTE);
+	});
+
+	test('are a plain zero when nothing is logged', async () => {
+		const shown = await nutrients();
+
+		expect(shown).toContain('Alcohol 0 g Caffeine 0 mg');
+		expect(shown).not.toContain(NOTE);
+	});
+});

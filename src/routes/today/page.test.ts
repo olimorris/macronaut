@@ -145,3 +145,14 @@ test('an entry can be removed', async () => {
 
 	expect(findEntry(db, ann, id)).toBeUndefined();
 });
+
+test('a new amount scales alcohol and caffeine too, and either can be typed or cleared', async () => {
+	await redirectOf(async () =>
+		actions.save(event(ann, await formWith({ alcohol: '9', caffeine: '30' })))
+	);
+	await redirectOf(async () => actions.save(event(ann, await formWith({ amount: '30' }))));
+	expect(findEntry(db, ann, id)).toMatchObject({ alcohol: 3, caffeine: 10 });
+
+	await redirectOf(async () => actions.save(event(ann, await formWith({ alcohol: '' }))));
+	expect(findEntry(db, ann, id)).toMatchObject({ alcohol: null, caffeine: 10 });
+});
