@@ -18,6 +18,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest';
 import { addAccount, PASSWORD } from '#lib/server/auth/testing.ts';
 import { openDatabase, type Db } from '#lib/server/db/index.ts';
 import { createdFoods, goals, sessions } from '#lib/server/db/schema.ts';
+import { setMarkedComplete } from '#lib/server/log/complete.ts';
 import { addLogEntry, entriesBetween, removeEntry } from '#lib/server/log/entries.ts';
 import { dayTitle } from '#lib/ui/format.ts';
 import type { Meal } from '#lib/ui/meals.ts';
@@ -243,6 +244,7 @@ async function newPage() {
 export function emptyLogs() {
 	for (const person of [ann, bob]) {
 		for (const { id } of entriesBetween(db, person, ago(30), today)) removeEntry(db, person, id);
+		for (let days = 0; days < 7; days++) setMarkedComplete(db, person, ago(days), false);
 	}
 }
 

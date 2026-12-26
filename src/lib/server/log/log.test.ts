@@ -1,9 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { removePerson } from '../auth/people.ts';
 import { openDatabase, type Db } from '../db/index.ts';
-import { createdFoods } from '../db/schema.ts';
+import { completeDays, createdFoods } from '../db/schema.ts';
 import { addUser } from '../db/testing.ts';
+import { isMarkedComplete, setMarkedComplete } from './complete.ts';
 import {
 	addLogEntry,
 	entriesBetween,
@@ -202,14 +204,45 @@ test("someone else's entry can't be read, changed or removed, even with its ID",
 	expect(entry(id)).toEqual(before);
 });
 
-test('nothing outside this module and the database uses the log table', () => {
+describe('marking a day complete', () => {
+	test('sets the state asked for, however many times it is asked', () => {
+		for (const complete of [true, true, false, false, true]) {
+			setMarkedComplete(db, ann, DAY, complete);
+			expect(isMarkedComplete(db, ann, DAY)).toBe(complete);
+		}
+		expect(isMarkedComplete(db, ann, '2026-12-25')).toBe(false);
+	});
+
+	test("never shows on or changes someone else's day", () => {
+		const ben = addUser(db);
+		setMarkedComplete(db, ann, DAY, true);
+		expect(isMarkedComplete(db, ben, DAY)).toBe(false);
+
+		setMarkedComplete(db, ben, DAY, false);
+		expect(isMarkedComplete(db, ann, DAY)).toBe(true);
+	});
+
+	test("deleting an account deletes its marks and nobody else's", () => {
+		const ben = addUser(db);
+		setMarkedComplete(db, ann, DAY, true);
+		setMarkedComplete(db, ben, DAY, true);
+
+		expect(removePerson(db, ann, ben)).toBe('removed');
+
+		expect(db.select().from(completeDays).all()).toEqual([{ userId: ann, day: DAY }]);
+	});
+});
+
+test('nothing outside this module and the database uses its tables', () => {
 	const inside = [join('lib', 'server', 'log'), join('lib', 'server', 'db')];
 	const offenders = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter(
 		(path) =>
 			/\.(ts|svelte)$/.test(path) &&
 			!/\.test\.ts$/.test(path) &&
 			!inside.some((folder) => path.startsWith(folder + sep)) &&
-			/\blogEntries\b|\blog_entries\b/.test(readFileSync(join('src', path), 'utf8'))
+			/\b(logEntries|log_entries|completeDays|complete_days)\b/.test(
+				readFileSync(join('src', path), 'utf8')
+			)
 	);
 
 	expect(offenders).toEqual([]);

@@ -142,7 +142,7 @@ export function withWaiting(data: DayData, mine: Waiting[], loadedAt: number): S
 		};
 	});
 
-	return { ...data, meals, totals, week, average: average(week, data.today) };
+	return { ...data, meals, totals, week, average: average(week, data) };
 }
 
 /** The values each of a day's entries comes with. */
@@ -159,8 +159,11 @@ function shown(entry: Waiting): ShownEntry {
 }
 
 /** As the server works it out, in `src/lib/server/offline/days.ts`. */
-function average(week: DayData['week'], today: string): DayData['average'] {
-	const counted = week.filter((day) => day.logged && day.day !== today);
+function average(
+	week: DayData['week'],
+	{ today, todayMarkedComplete }: Pick<DayData, 'today' | 'todayMarkedComplete'>
+): DayData['average'] {
+	const counted = week.filter((day) => day.logged && (day.day !== today || todayMarkedComplete));
 	if (counted.length === 0) return null;
 	return {
 		calories: counted.reduce((sum, day) => sum + day.calories, 0) / counted.length,
@@ -182,6 +185,9 @@ export function emptyDay(day: string, today: string, newest: DayData | undefined
 		day,
 		previous: dayAfter(day, -1)!,
 		next: dayAfter(day, 1)!,
+		// Nobody knows, so a page showing this day says nothing about it.
+		markedComplete: false,
+		todayMarkedComplete: newest?.today === today && newest.todayMarkedComplete,
 		showEaten: newest?.showEaten ?? false,
 		targets,
 		hasGoal,

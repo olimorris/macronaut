@@ -77,6 +77,33 @@ test("one being removed is taken out of what the server's copy added", () => {
 	expect(day.week[6]).toMatchObject({ calories: 0, logged: false });
 });
 
+test('today joins the average only while it is marked complete, whichever day is open', () => {
+	const average = (open: string, todayMarkedComplete: boolean) => {
+		const newest = { ...loaded(), todayMarkedComplete };
+		newest.week[5] = { day: '2026-12-25', calories: 600, incomplete: false, logged: true };
+		const day = open === TODAY ? newest : emptyDay(open, TODAY, newest);
+		return withWaiting(day, [waiting('soup')], LOADED).average?.calories;
+	};
+
+	for (const open of [TODAY, '2026-12-01']) {
+		expect(average(open, false), open).toBe(600);
+		// Today is 200 on the server and 100 waiting.
+		expect(average(open, true), open).toBe(450);
+	}
+});
+
+test('marking today complete does not count it while nothing is logged', () => {
+	const day = { ...loaded(), todayMarkedComplete: true };
+	expect(withWaiting(day, [waiting('stew', { state: 'removing' })], LOADED).average).toBeNull();
+});
+
+test("a mark on the last day saved isn't taken for one on a new today", () => {
+	const newest = { ...loaded(), markedComplete: true, todayMarkedComplete: true };
+	const day = emptyDay('2026-12-27', '2026-12-27', newest);
+
+	expect(day).toMatchObject({ markedComplete: false, todayMarkedComplete: false });
+});
+
 test("on the chart's other days, one that may be in the total already isn't added again", () => {
 	const yesterday = { day: '2026-12-25' };
 	const mine = [

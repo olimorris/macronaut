@@ -16,6 +16,7 @@
 	import FoodSearch from './FoodSearch.svelte';
 	import { fine, whole } from './format.ts';
 	import { addToLog } from './log.svelte.ts';
+	import MarkComplete from './MarkComplete.svelte';
 	import { MEAL_LABELS, mealAt, MEALS, type Meal } from './meals.ts';
 	import RefusedElsewhere from './RefusedElsewhere.svelte';
 	import WaitingEntry from './WaitingEntry.svelte';
@@ -203,6 +204,8 @@
 				This day isn't saved on this device, so only what you've added here shows. You need a
 				connection to see the rest.
 			</p>
+		{:else}
+			<MarkComplete {data} {account} {offline} />
 		{/if}
 	</div>
 

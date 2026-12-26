@@ -3,6 +3,7 @@ import { goalForDay } from '#lib/server/goals/goals.ts';
 import { mainNumber } from '#lib/server/goals/preferences.ts';
 import type { todayFor } from '#lib/server/goals/today.ts';
 import type { Db } from '#lib/server/db/index.ts';
+import { isMarkedComplete } from '#lib/server/log/complete.ts';
 import { entriesBetween, entriesForDay, type LogEntry } from '#lib/server/log/entries.ts';
 import { total, totals } from '#lib/server/log/nutrition.ts';
 import { weightUnit } from '#lib/server/weight/unit.ts';
@@ -30,6 +31,7 @@ export function loadDay(
 		carbs: goal?.carbs ?? null,
 		fat: goal?.fat ?? null
 	};
+	const todayMarkedComplete = isMarkedComplete(db, userId, today);
 
 	return {
 		today,
@@ -37,6 +39,10 @@ export function loadDay(
 		day,
 		previous: addDays(day, -1),
 		next: addDays(day, 1),
+		/** The person said that everything is logged. Totals can still be `incomplete`. */
+		markedComplete: day === today ? todayMarkedComplete : isMarkedComplete(db, userId, day),
+		/** The same for today, whichever day this is, because the chart's average needs it. */
+		todayMarkedComplete,
 		showEaten: mainNumber(db, userId) === 'eaten',
 		targets,
 		hasGoal: Object.values(targets).some((target) => target !== null),
@@ -55,7 +61,7 @@ export function loadDay(
 						: []
 			};
 		}),
-		...lastWeek(entriesBetween(db, userId, addDays(today, -6), today), today),
+		...lastWeek(entriesBetween(db, userId, addDays(today, -6), today), today, todayMarkedComplete),
 		/** The latest of all, whichever day this is. */
 		weight: weight ? { kg: weight.kg, day: weight.day } : null,
 		weightUnit: weightUnit(db, userId)
@@ -93,8 +99,11 @@ const row = ({
 	addedByAi: addedBy === 'ai'
 });
 
-/** The chart's seven days, and the average of those before today that have something logged. */
-function lastWeek(entries: LogEntry[], today: string) {
+/**
+ * The chart's seven days, and the average of those with something logged. Today only counts once
+ * it's marked complete.
+ */
+function lastWeek(entries: LogEntry[], today: string, todayMarkedComplete: boolean) {
 	const week = Array.from({ length: 7 }, (_, index) => {
 		const day = addDays(today, index - 6);
 		const eaten = entries.filter((entry) => entry.day === day);
@@ -102,7 +111,7 @@ function lastWeek(entries: LogEntry[], today: string) {
 		return { day, calories: value, incomplete, logged: eaten.length > 0 };
 	});
 
-	const counted = week.filter((day) => day.logged && day.day !== today);
+	const counted = week.filter((day) => day.logged && (day.day !== today || todayMarkedComplete));
 	const average = counted.length
 		? {
 				calories: counted.reduce((sum, day) => sum + day.calories, 0) / counted.length,

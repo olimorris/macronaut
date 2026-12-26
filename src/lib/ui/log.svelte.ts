@@ -1,4 +1,4 @@
-/** Adding to the log from a page, and undoing adds. Only the browser calls these. */
+/** Changing the log from a page, and undoing adds. Only the browser calls these. */
 import { deserialize } from '$app/forms';
 import { goto, invalidateAll } from '$app/navigation';
 import { resolve } from '$app/paths';
@@ -8,16 +8,21 @@ import type { ToLog } from '#lib/offline/waiting.ts';
 import { MEAL_LABELS, type Meal } from './meals.ts';
 import { makeSender, type Fields, type Post } from './sender.ts';
 
+const postTo =
+	(page: '/' | '/add'): Post =>
+	async (action, body, signal = AbortSignal.timeout(10_000)) => {
+		const response = await fetch(`${resolve(page)}?/${action}`, {
+			method: 'POST',
+			headers: { accept: 'application/json', 'x-sveltekit-action': 'true' },
+			body,
+			signal
+		});
+		return deserialize(await response.text());
+	};
+
 /** Calls an action on the Add food page. */
-export const post: Post = async (action, body, signal = AbortSignal.timeout(10_000)) => {
-	const response = await fetch(`${resolve('/add')}?/${action}`, {
-		method: 'POST',
-		headers: { accept: 'application/json', 'x-sveltekit-action': 'true' },
-		body,
-		signal
-	});
-	return deserialize(await response.text());
-};
+export const post = postTo('/add');
+const postToToday = postTo('/');
 
 const send = makeSender(post);
 
@@ -164,4 +169,29 @@ export async function undoLastAdd() {
 	}
 	if (notice.added === added) notice.added = null;
 	await invalidateAll();
+}
+
+/** Marks a day complete, or not. The page's data is up to date once it's done. */
+export async function markDay(account: string, day: string, complete: boolean) {
+	notice.problem = null;
+	const body = new FormData();
+	body.append('account', account);
+	body.append('day', day);
+	body.append('complete', String(complete));
+	const result = await postToToday('mark', body).catch(() => null);
+
+	if (result?.type === 'success') {
+		await invalidateAll();
+		return;
+	}
+	notice.problem =
+		result?.type === 'failure'
+			? String(result.data?.message)
+			: "Couldn't save. Check your connection, then try again.";
+	// Otherwise the problem would show with an Undo for the last add.
+	notice.added = null;
+	if (!result) await lostConnection();
+	// Signed out. The location comes from the server, so it's already resolved.
+	// eslint-disable-next-line svelte/no-navigation-without-resolve
+	if (result?.type === 'redirect') await goto(result.location);
 }

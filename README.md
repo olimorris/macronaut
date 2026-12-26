@@ -6,7 +6,7 @@ You need a Linux box with Docker, and to be comfortable with a terminal.
 
 ## What it does
 
-- **Today**: your meals, calories and macros against your daily targets, and how the week is going
+- **Today**: your meals, calories and macros against your daily targets, and how the week is going. You can mark a day complete once everything's logged
 - **Add food**: search about 2,900 generic UK foods, scan a barcode, type in calories, or create your own
 - **Saved meals and recipes**: log what you eat often in one tap, or a portion of a dish you cooked
 - **Weight**: type it in, and see it over time in kg, pounds, or stone and pounds
@@ -32,6 +32,12 @@ The [guide index](docs/guide/README.md) lists every guide, including [upgrading]
 ## What's private
 
 Your log is kept on your own box. Macronaut sends no email and no usage statistics. It asks [Open Food Facts](https://world.openfoodfacts.org) about barcodes and searches, and sends what an AI reads to its company once you connect one. The [privacy page](docs/privacy.md) says exactly what, including what Cloudflare can see if you use it.
+
+## Mark a day complete
+
+Once you've logged everything you ate, press "Mark day complete" on Today. It works for past days too, and you can undo it. It's only a mark: you can still add, change or remove food, and the day stays complete.
+
+The average in "Last 7 days" leaves today out until you mark it complete. Past days count either way, as long as something is logged.
 
 ## Track your weight
 

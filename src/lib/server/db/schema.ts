@@ -431,6 +431,16 @@ export const weights = sqliteTable(
 );
 
 /**
+ * Days a person has marked complete, with a row for each. It's only a mark, and has nothing to do
+ * with totals that are incomplete because a value is unknown (ADR 0026).
+ */
+export const completeDays = sqliteTable(
+	'complete_days',
+	{ userId: userId(), day: text('day').notNull() },
+	(t) => [primaryKey({ columns: [t.userId, t.day] }), isDay('complete_days_day', t.day)]
+);
+
+/**
  * A person's daily targets from `startsOn` until their next goal starts. A null target means they
  * have none for that number.
  */

@@ -11,7 +11,7 @@
 	interface Props {
 		/** Seven days. */
 		days: Day[];
-		/** Over the earlier days with something logged. Null when there are none. */
+		/** Over the days that count, which today only does once it's marked complete. Null if none do. */
 		average: { calories: number; incomplete: boolean } | null;
 		/** False for a saved week from an earlier day. */
 		endsToday?: boolean;
