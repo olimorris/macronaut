@@ -166,6 +166,27 @@ describe('the People page', () => {
 		expect(await show()).not.toContain('Cancel link made');
 	});
 
+	test.each([
+		['used', { usedAt: new Date() }],
+		['expired', { expiresAt: new Date(0) }],
+		['cancelled', { cancelledAt: new Date() }]
+	])('says so after cancelling a link that was already %s', async (_, stopped) => {
+		const { id } = createInvite(db);
+		db.update(invites).set(stopped).where(eq(invites.id, id)).run();
+
+		const { data } = await send(
+			signedIn(admin),
+			'/settings/people?/cancel',
+			actions.cancel as Run,
+			{ form: { id: String(id) } }
+		);
+
+		// The page gets what the failure holds, as it does without JavaScript.
+		expect(await show((data as { data: unknown }).data)).toContain(
+			'That link had already stopped working.'
+		);
+	});
+
 	test('offers to remove everyone except the admin', async () => {
 		const body = await show();
 

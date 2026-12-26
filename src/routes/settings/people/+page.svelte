@@ -26,15 +26,23 @@
 		form?.made && data.invites.some(({ id }) => id === form.made.id) ? form.made : undefined
 	);
 
-	/** Read out by screen readers, and shown next to the button that was pressed. */
-	let status = $state('');
+	const alreadyStopped = 'That link had already stopped working.';
+
+	/**
+	 * Read out by screen readers, and shown next to the button that was pressed. Without JavaScript,
+	 * it starts from the reply to the form.
+	 */
+	let status = $derived({ text: form?.alreadyStopped ? alreadyStopped : '' });
 	let invitesHeading: HTMLElement;
+
+	/** A new object every time, so that the same words twice are announced twice. */
+	const say = (text: string) => (status = { text });
 
 	const linkField = () => document.getElementById(`${uid}-link`) as HTMLInputElement | null;
 
 	const makeLink = () =>
 		enhance(() => async ({ update }) => {
-			status = '';
+			say('');
 			await update();
 			await tick();
 			linkField()?.focus();
@@ -46,10 +54,10 @@
 			if (result.type === 'success') {
 				// Not `update`, which would take a link that was just made off the screen.
 				await refreshAll();
-				status = 'Link cancelled. It no longer works.';
+				say('Link cancelled. It no longer works.');
 			} else if (result.type === 'failure') {
 				await refreshAll();
-				status = 'That link had already stopped working.';
+				say(alreadyStopped);
 			} else {
 				await applyAction(result);
 				return;
@@ -62,11 +70,11 @@
 		if (!made) return;
 		try {
 			await navigator.clipboard.writeText(made.link);
-			status = 'Link copied.';
+			say('Link copied.');
 		} catch {
 			// Browsers can refuse, and only offer this over HTTPS.
 			linkField()?.select();
-			status = "Your browser didn't allow copying. The link is selected, so copy it yourself.";
+			say("Your browser didn't allow copying. The link is selected, so copy it yourself.");
 		}
 	}
 </script>
@@ -109,7 +117,12 @@
 		</div>
 	{/if}
 
-	<p class="status" role="status">{status}</p>
+	<p class="status" role="status">
+		<!-- Screen readers only announce a change, so each message replaces the element. -->
+		{#key status}
+			{#if status.text}<span>{status.text}</span>{/if}
+		{/key}
+	</p>
 
 	<form method="POST" action="?/invite" {@attach makeLink()}>
 		<Button type="submit" variant={made ? 'outlined' : 'filled'}>
