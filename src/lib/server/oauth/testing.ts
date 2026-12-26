@@ -54,13 +54,15 @@ export interface Shown {
 export async function visit(
 	device: Device,
 	address: string | URL,
-	press?: 'allow' | 'refuse'
+	press?: 'allow' | 'refuse',
+	/** The permission picked on the page. */
+	scope?: string
 ): Promise<Shown> {
 	const { pathname, searchParams } = new URL(address, ORIGIN);
 	const query = `${press ? `/${press}&` : ''}${searchParams}`;
 	const headers: Record<string, string> = {};
 	const event = {
-		...device.event(`${pathname}?${query}`, press && {}),
+		...device.event(`${pathname}?${query}`, press && { ...(scope && { scope }) }),
 		setHeaders: (values: object) => Object.assign(headers, values)
 	};
 	let page: Shown['page'];

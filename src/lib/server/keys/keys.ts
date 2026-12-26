@@ -6,7 +6,6 @@ import { and, desc, eq } from 'drizzle-orm';
 import { newToken, sha256 } from '../auth/tokens.ts';
 import type { Db } from '../db/index.ts';
 import { keys } from '../db/schema.ts';
-import { READ_LOG } from '../oauth/scopes.ts';
 
 // The reset command runs this file with plain Node, so nothing here can import `$app/...`.
 
@@ -16,9 +15,6 @@ const MINUTE = 60 * 1000;
 const PREFIX = 'macronaut_';
 
 export const MAX_NAME_LENGTH = 50;
-
-/** What a key can be allowed to do. A new scope isn't offered until it's added here. */
-export const KEY_SCOPES: readonly string[] = [READ_LOG];
 
 export type Key = typeof keys.$inferSelect;
 

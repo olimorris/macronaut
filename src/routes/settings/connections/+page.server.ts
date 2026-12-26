@@ -1,15 +1,9 @@
 import { fail } from '@sveltejs/kit';
 import { getDb } from '#lib/server/db/index.ts';
-import {
-	createKey,
-	endOwnKey,
-	KEY_SCOPES,
-	listKeys,
-	MAX_NAME_LENGTH
-} from '#lib/server/keys/keys.ts';
+import { createKey, endOwnKey, listKeys, MAX_NAME_LENGTH } from '#lib/server/keys/keys.ts';
 import { appAddresses } from '#lib/server/oauth/address.ts';
 import { endOwnConnection, listConnections } from '#lib/server/oauth/connections.ts';
-import { scopeMeanings } from '#lib/server/oauth/scopes.ts';
+import { ADD_LOG, permissionLabel, PERMISSIONS } from '#lib/server/oauth/scopes.ts';
 import { withOwnProof } from '#lib/server/two-factor/manage.ts';
 import { hasTwoFactor } from '#lib/server/two-factor/store.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -21,12 +15,15 @@ export const load: PageServerLoad = ({ locals, url }) => {
 		connections: listConnections(db, id).map((connection) => ({
 			id: connection.id,
 			name: connection.appName,
-			allows: scopeMeanings(connection.scope),
+			permission: permissionLabel(connection.scope),
 			createdAt: connection.createdAt,
 			lastUsedAt: connection.lastUsedAt
 		})),
-		keys: listKeys(db, id).map(({ scope, ...key }) => ({ ...key, allows: scopeMeanings(scope) })),
-		keyScopes: KEY_SCOPES.map((scope) => ({ scope, allows: scopeMeanings(scope) })),
+		keys: listKeys(db, id).map(({ scope, ...key }) => ({
+			...key,
+			permission: permissionLabel(scope)
+		})),
+		permissions: PERMISSIONS,
 		maxNameLength: MAX_NAME_LENGTH,
 		twoFactor: hasTwoFactor(db, id),
 		/** Undefined without `ORIGIN`. The page then uses the address it's open at. */
@@ -44,9 +41,10 @@ export const actions: Actions = {
 		const scope = read('scope');
 
 		// These go first, so a slip in them doesn't use up a code.
-		if (!KEY_SCOPES.includes(scope)) return fail(400, { name, problems: {} });
+		if (!PERMISSIONS.some((offered) => offered.scope === scope))
+			return fail(400, { name, scope: PERMISSIONS[0].scope, problems: {} });
 		const problem = nameProblem(name);
-		if (problem) return fail(400, { name, problems: { name: problem } });
+		if (problem) return fail(400, { name, scope, problems: { name: problem } });
 
 		const db = getDb();
 		const user = event.locals.user!;
@@ -54,11 +52,11 @@ export const actions: Actions = {
 		const result = await withOwnProof(db, event, user, proof, () =>
 			createKey(db, { userId: user.id, name, scope })
 		);
-		if ('problems' in result) return fail(400, { name, problems: result.problems });
+		if ('problems' in result) return fail(400, { name, scope, problems: result.problems });
 
 		// Set here, not in `load`, which doesn't run when the page's script sends the form.
 		event.setHeaders({ 'cache-control': 'no-store' });
-		return { made: { ...result.done, name } };
+		return { made: { ...result.done, name, canAdd: scope.split(' ').includes(ADD_LOG) } };
 	},
 
 	async endConnection({ locals, request }) {

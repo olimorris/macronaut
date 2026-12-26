@@ -76,6 +76,26 @@ export function oftenLogged(db: Db, userId: number, meal: Meal): OftenLogged[] {
 		.map(({ ref, entries }) => ({ ...ref, ...usual(entries) }));
 }
 
+/**
+ * The foods in some entries, by how many have each, and latest first on a tie. The name is the
+ * latest entry's. Entries with no food aren't counted.
+ */
+export function mostLogged(
+	entries: LogEntry[]
+): (FoodRef & { name: string | null; times: number })[] {
+	const foods = new Map<string, FoodRef & { name: string | null; times: number; latest: number }>();
+	entries.forEach((entry, order) => {
+		const ref = foodOf(entry);
+		if (!ref) return;
+		const key = `${ref.source}-${ref.foodId}`;
+		const times = (foods.get(key)?.times ?? 0) + 1;
+		foods.set(key, { ...ref, name: entry.name, times, latest: order });
+	});
+	return [...foods.values()]
+		.sort((a, b) => b.times - a.times || b.latest - a.latest)
+		.map(({ source, foodId, name, times }) => ({ source, foodId, name, times }));
+}
+
 /** The entries are in the order they were added. */
 function usual(entries: LogEntry[]) {
 	const counts = new Map<string, number>();

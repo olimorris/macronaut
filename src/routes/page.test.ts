@@ -86,6 +86,22 @@ test('shows the day with its meals in order, and a way to the days either side',
 	expect(body).toContain('href="/?day=2026-12-27"');
 });
 
+test('what AI added says so in words, on a phone and on a wide screen', async () => {
+	add('2026-12-26', { name: 'Eggs', addedBy: 'ai' });
+	add('2026-12-26', { name: 'Stew', addedBy: 'ai', isEstimate: true });
+	add('2026-12-26', { name: 'Toast' });
+
+	const page = text(show(await open()).body);
+	const [phone, wide] = page.split(' Food Amount kcal ');
+
+	expect(phone).toContain('Eggs, Stew, Toast 2 added by AI');
+	for (const layout of [phone, wide]) {
+		expect(layout).toMatch(/Eggs Added by AI (?!, estimate)/);
+		expect(layout).toMatch(/Stew Added by AI, estimate/);
+		expect(layout).not.toMatch(/Toast (Added|Estimate)/);
+	}
+});
+
 test('unknown values are marked incomplete on every total that needs them', async () => {
 	add('2026-12-25', { calories: null });
 	add('2026-12-26');

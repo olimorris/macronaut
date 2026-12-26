@@ -1,6 +1,6 @@
 # Connect Claude
 
-Ask Claude "what have I eaten today?" and get the answer from your own log. Claude can read your log and your goals. It can't add or change anything.
+Tell Claude "I had two eggs and toast" and it's in your log. Ask "how am I doing this month?" and get the answer from your own log. You choose whether Claude can add to your log or only read it.
 
 This hasn't been tested with the real Claude app yet. It's been tested with a stand-in that follows Claude's published requirements.
 
@@ -15,7 +15,16 @@ This hasn't been tested with the real Claude app yet. It's been tested with a st
 
   Without it, connecting apps is off, and `docker compose logs app` says so. The rest of Macronaut still works
 
-- The food log data Claude reads is sent to Anthropic. That's the day you ask about: what you ate, the totals and your goals
+- What Claude reads is sent to Anthropic. That's the days you ask about, with what you ate, the totals and your goals. When it searches, it's also the foods, recipes and saved meals it finds. Anthropic sees what Claude logs too
+
+## What you can allow
+
+You pick one when you connect:
+
+- **Read only**: Claude can read your log, goals and saved meals, and search the foods in Macronaut. It can't add, change or remove anything
+- **Read and add**: Claude can also add to your log, change and remove entries, and create foods. That includes entries you added yourself. Everyone on your Macronaut can find the foods it creates
+
+It can't change your goals, delete foods or touch your account with either.
 
 ## Add it on the web
 
@@ -34,13 +43,46 @@ These steps are for the Free, Pro, Max and Ultra plans. On Team and Enterprise, 
 4. Keep the sign-in settings Claude picked, and select **Add**
 5. Select **Connect**. Claude opens Macronaut
 6. Sign in with your password, and your 2FA code if you use one. If you're already signed in, you skip this
-7. Check that the page names Claude, your account and `claude.ai`, then press **Allow**
+7. Check that the page names Claude, your account and `claude.ai`
+8. Pick **Read only** or **Read and add**, then press **Allow**. Read only is selected to start with
 
 You're sent back to Claude, and it's connected. Each person who uses your Macronaut does this with their own Claude account, and only ever sees their own log.
 
 ## Use it on your phone
 
 There's nothing more to set up. Sign in to the Claude app with the same Claude account, and the connector is there.
+
+## Let Claude add to your log
+
+If you connected with Read only, or before there was a choice, Claude can only read. Approve it again to change that:
+
+1. In Claude, open [Connectors](https://claude.ai/customize/connectors) and disconnect Macronaut
+2. Select **Connect**. Claude opens Macronaut
+3. Pick **Read and add**, then press **Allow**
+4. In Macronaut, open Settings and press **Manage connections**. Claude may be listed twice. End the one that says "Read only"
+
+To go back to reading only, do the same and pick **Read only**. Then end the one that says "Read and add".
+
+## Ask it things
+
+To log food:
+
+- "I had two eggs and toast for breakfast"
+- "Log my usual lunch", if you have a saved meal called that
+- "I ate out last night. Burger and chips, log your best guess"
+- "Here's the packet. Create this food and log 40 g of it"
+- "That was 200 g of rice, not 150 g"
+
+To look back:
+
+- "What have I eaten today?"
+- "How am I doing this month?"
+- "How often did I go over my calories last week?"
+- "What do I eat most?"
+
+Claude looks for what you ate in Macronaut first, and Macronaut works out the numbers. If nothing matches, it can log its own estimate. Everything it adds says "Added by AI" on Today, and an estimate says so too. Check what it logged, because it can pick the wrong food or amount. You can change or remove any of it in Macronaut.
+
+Macronaut also works out the averages for a week or a month. Today is left out of them, because it isn't finished. Days with nothing logged don't lower them.
 
 ## Check the answer
 
@@ -57,15 +99,16 @@ If it's the wrong day, open Macronaut in a browser once. That's how it learns yo
 - **Claude can't reach the server**: open `https://macronaut.example.com/.well-known/oauth-protected-resource/mcp` on your phone with Wi-Fi off. You should see a few lines that include your address. If they say connecting apps is turned off, set `ORIGIN`
 - **It works in your browser but not in Claude**: a firewall or a Cloudflare rule that blocks bots can stop Claude connecting. Let [Anthropic's addresses](https://platform.claude.com/docs/en/api/ip-addresses) through
 - **Macronaut says the app can't connect**: only Claude's web, desktop and phone apps can. Claude Code [uses a key](connect-claude-code-and-codex.md) instead
+- **Claude says it isn't allowed to add**: it's connected with Read only. [Approve it again](#let-claude-add-to-your-log)
 - **The address in Claude is different from `ORIGIN`**: they have to match. Remove the connector and add it again with the right one
 
-## Stop Claude reading your log
+## Stop Claude using your log
 
 1. In Macronaut, open Settings and press **Manage connections**
 2. Find Claude under **Apps**. It says when it was added and when it was last used
 3. Press **End**
 
-Claude is refused from its next request. To use it again, connect it again. What Claude has already read stays in your chats.
+Claude is refused from its next request. To use it again, connect it again. What Claude has already read stays in your chats, and what it logged stays in your log.
 
 Removing the connector in Claude stops you using it there, but Macronaut only ends the connection if Claude tells it to. So end it in Macronaut too.
 

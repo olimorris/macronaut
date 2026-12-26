@@ -5,6 +5,7 @@ import type { todayFor } from '#lib/server/goals/today.ts';
 import type { Db } from '#lib/server/db/index.ts';
 import { entriesBetween, entriesForDay, type LogEntry } from '#lib/server/log/entries.ts';
 import { total, totals } from '#lib/server/log/nutrition.ts';
+import { entryLabel } from '#lib/ui/labels.ts';
 import { MEAL_LABELS, MEALS } from '#lib/ui/meals.ts';
 
 /**
@@ -61,7 +62,7 @@ export type DayData = ReturnType<typeof loadDay>;
 export const loadLastWeek = (db: Db, userId: number, now: ReturnType<typeof todayFor>) =>
 	Array.from({ length: 7 }, (_, index) => loadDay(db, userId, addDays(now.today, index - 6), now));
 
-const row = ({ id, name, amount, amountUnit, calories, protein, carbs, fat }: LogEntry) => ({
+const row = ({
 	id,
 	name,
 	amount,
@@ -69,7 +70,21 @@ const row = ({ id, name, amount, amountUnit, calories, protein, carbs, fat }: Lo
 	calories,
 	protein,
 	carbs,
-	fat
+	fat,
+	addedBy,
+	isEstimate
+}: LogEntry) => ({
+	id,
+	name,
+	amount,
+	amountUnit,
+	calories,
+	protein,
+	carbs,
+	fat,
+	/** Such as "Added by AI". */
+	label: entryLabel({ addedBy, isEstimate }),
+	addedByAi: addedBy === 'ai'
 });
 
 /** The chart's seven days, and the average of those before today that have something logged. */

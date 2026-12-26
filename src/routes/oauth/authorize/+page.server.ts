@@ -1,7 +1,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import { appAddresses } from '#lib/server/oauth/address.ts';
 import { answerApproval, openApproval } from '#lib/server/oauth/approval.ts';
-import { scopeMeanings } from '#lib/server/oauth/scopes.ts';
+import { PERMISSIONS, permissionsWithin } from '#lib/server/oauth/scopes.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
 export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
@@ -22,17 +22,21 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
 		appName,
 		returnsTo: new URL(redirectUri).host,
 		username: locals.user!.username,
-		allows: scopeMeanings(scope),
+		permissions: permissionsWithin(scope),
 		query: query.toString()
 	};
 };
 
 export const actions: Actions = {
-	allow: (event) => answer(event, 'allow'),
+	async allow(event) {
+		// With no choice sent, it's the one that allows least.
+		const picked = (await event.request.formData()).get('scope') ?? PERMISSIONS[0].scope;
+		return answer(event, { allow: { scope: String(picked) } });
+	},
 	refuse: (event) => answer(event, 'refuse')
 };
 
-async function answer({ url, locals }: RequestEvent, choice: 'allow' | 'refuse') {
+async function answer({ url, locals }: RequestEvent, choice: Parameters<typeof answerApproval>[3]) {
 	const result = await answerApproval(addresses(), appQuery(url), locals.user!.id, choice);
 	if ('problem' in result) error(400, result.problem);
 	// The library has checked that this is one of the app's published addresses.

@@ -1,15 +1,49 @@
-/** Lets an app read the person's food log and goals. The only thing an app can be allowed so far. */
+/** Lets an app read the person's log, goals and saved meals, and search the foods. */
 export const READ_LOG = 'log:read';
 
-/** Every scope an app can ask for, and what it means in words for the person deciding. */
-const meanings: Record<string, string> = {
-	[READ_LOG]: 'Read your food log and your goals'
-};
+/** Lets an app add, change and remove log entries, and create foods. It's never given alone. */
+export const ADD_LOG = 'log:add';
 
-export const SCOPES = Object.keys(meanings);
+export const SCOPES: readonly string[] = [READ_LOG, ADD_LOG];
+
+/** Something a person can pick when they approve an app or make a key. */
+export interface Permission {
+	/** The scopes it gives, with spaces between them. */
+	scope: string;
+	label: string;
+	/** What it means, for the person deciding. */
+	meaning: string;
+}
+
+/** The first is selected until the person picks another. */
+export const PERMISSIONS: readonly Permission[] = [
+	{
+		scope: READ_LOG,
+		label: 'Read only',
+		meaning:
+			"It can read your food log, goals and saved meals, and search for foods. It can't add, change or remove anything."
+	},
+	{
+		scope: `${READ_LOG} ${ADD_LOG}`,
+		label: 'Read and add',
+		meaning:
+			'It can also add to your food log, change and remove log entries, including ones you added yourself, and create foods that everyone on this Macronaut can find.'
+	}
+];
 
 /** The scopes in a list like `log:read other` that Macronaut has. */
 export const knownScopes = (scope: string) =>
 	scope.split(' ').filter((name) => SCOPES.includes(name));
 
-export const scopeMeanings = (scope: string) => knownScopes(scope).map((name) => meanings[name]);
+const within = (permission: Permission, scope: string) => {
+	const allowed = scope.split(' ');
+	return permission.scope.split(' ').every((name) => allowed.includes(name));
+};
+
+/** What a person can pick for an app that asked for these scopes. It's never more than it asked. */
+export const permissionsWithin = (scope: string) =>
+	PERMISSIONS.filter((permission) => within(permission, scope));
+
+/** What a connection or key with these scopes was allowed, in a word or two. */
+export const permissionLabel = (scope: string) =>
+	permissionsWithin(scope).at(-1)?.label ?? 'Nothing allowed';

@@ -60,6 +60,20 @@ async function formWith(typed: Record<string, string>) {
 	return { ...shown, ...typed };
 }
 
+test.each([
+	[{ addedBy: 'ai', isEstimate: true }, 'Added by AI, estimate'],
+	[{ addedBy: 'ai', isEstimate: false }, 'Added by AI.']
+] as const)('an entry with %o says "%s"', async (values, label) => {
+	const other = 'entry-2';
+	addLogEntry(db, { id: other, userId: ann, day: '2026-12-01', meal: 'lunch', ...values });
+	const opened = Object.assign(event(ann), { params: { id: other } });
+	const data = (await load(opened)) as PageData;
+
+	expect(render(Page, { props: { data, form: null } }).body).toContain(label);
+	const own = (await load(event(ann))) as PageData;
+	expect(render(Page, { props: { data: own, form: null } }).body).not.toContain('Added by AI');
+});
+
 test('saving a new amount alone scales the known values, then goes back to that day', async () => {
 	const form = await formWith({ amount: '30' });
 

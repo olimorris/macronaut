@@ -192,14 +192,14 @@ test('days saved in a format this version does not know are thrown away', async 
 
 	await site.set('up');
 	await saved();
-	expect((await kept()).days?.format).toBe(1);
+	expect((await kept()).days?.format).toBe(2);
 });
 
 // Last, because it leaves the new version running.
 test('a new version is used straight away, and takes over once the old one is closed', async () => {
 	const second = buildCopy([
 		['src/lib/ui/Day.svelte', 'Nothing logged yet', 'Nothing eaten yet'],
-		['src/lib/offline/format.ts', 'FORMAT = 1', 'FORMAT = 2']
+		['src/lib/offline/format.ts', 'FORMAT = 2', 'FORMAT = 3']
 	]);
 	const cacheNames = () => page.evaluate(() => caches.keys());
 	try {
@@ -218,7 +218,7 @@ test('a new version is used straight away, and takes over once the old one is cl
 		await vi.waitFor(async () => expect(await cacheNames()).toHaveLength(2), 20_000);
 		expect(await cacheNames()).toContain(oldCache);
 		// The old service worker leaves the new server's days alone.
-		expect((await kept()).days?.format).toBe(1);
+		expect((await kept()).days?.format).toBe(2);
 
 		await vi.waitFor(
 			async () => {
@@ -230,7 +230,7 @@ test('a new version is used straight away, and takes over once the old one is cl
 			{ timeout: 20_000, interval: 500 }
 		);
 		expect(await cacheNames()).not.toContain(oldCache);
-		await vi.waitFor(async () => expect((await kept()).days?.format).toBe(2), 20_000);
+		await vi.waitFor(async () => expect((await kept()).days?.format).toBe(3), 20_000);
 
 		await site.set('stopped');
 		await reopen();

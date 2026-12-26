@@ -1,6 +1,6 @@
 # Connect Claude Code and Codex
 
-Ask Claude Code or Codex "what have I eaten today?" and get the answer from your own log. They use a key that you make in Macronaut. A key can read your log and your goals. It can't add or change anything.
+Tell Claude Code or Codex "I had two eggs and toast" and it's in your log. Ask "how am I doing this month?" and get the answer from your own log. They use a key that you make in Macronaut. You choose whether a key can add to your log or only read it.
 
 Any other tool works too, if it can use an MCP server over HTTP and send a fixed bearer token.
 
@@ -10,20 +10,30 @@ For Claude on the web, on the desktop or on your phone, follow [Connect Claude](
 
 - The computer you run the tool on has to be able to reach Macronaut. The internet doesn't. An address that only works at home or over a VPN is fine
 - `ORIGIN` doesn't have to be set
-- What the tool reads is sent to the company that runs its model: Anthropic for Claude Code, OpenAI for Codex. That's the day you ask about: what you ate, the totals and your goals
+- What the tool reads is sent to the company that runs its model: Anthropic for Claude Code, OpenAI for Codex. That's the days you ask about, with what you ate, the totals and your goals. When it searches, it's also the foods, recipes and saved meals it finds. The same company sees what the tool logs
+
+## What you can allow
+
+You pick one when you make a key:
+
+- **Read only**: the tool can read your log, goals and saved meals, and search the foods in Macronaut. It can't add, change or remove anything
+- **Read and add**: the tool can also add to your log, change and remove entries, and create foods. That includes entries you added yourself. Everyone on your Macronaut can find the foods it creates
+
+It can't change your goals, delete foods or touch your account with either.
 
 ## Make a key
 
 1. In Macronaut, open Settings and press **Manage connections**
 2. Under **Make a key**, give it a name that tells you where it's used, such as "Codex on my laptop"
-3. Enter your password, and a 2FA code if you use one
-4. Press **Make key**
+3. Pick **Read only** or **Read and add**. Read only is selected to start with
+4. Enter your password, and a 2FA code if you use one
+5. Press **Make key**
 
 The page shows the key, and the setup for each tool with your address and key filled in. Each has a copy button. **The key is only shown once.** If you lose it, end it and make another.
 
 Make one key for each tool and computer. Then you can end one without breaking the others.
 
-Anyone who has a key can read your log until you end it, so treat it like a password. Pasting a command that contains it can leave it in your shell's history.
+Anyone who has a key can use it until you end it. With Read and add, they can change your log too. So treat it like a password. Pasting a command that contains it can leave it in your shell's history.
 
 ## Set up Claude Code
 
@@ -65,11 +75,44 @@ The Connections page then says when the key was last used.
 
 If it's the wrong day, open Macronaut in a browser once. That's how it learns your time zone.
 
+## Let a tool add to your log
+
+A key keeps the permission it was made with. One made with Read only, or before there was a choice, can only read. To allow adding, approve it again with a new key:
+
+1. [Make a key](#make-a-key), and pick **Read and add**
+2. Take the old setup out of the tool, with the command under [End a key](#end-a-key)
+3. Set the tool up with the new key, and restart it. For Codex, change `MACRONAUT_KEY` in your shell's startup file too
+4. On the Connections page, end the old key
+
+To go back to reading only, do the same with **Read only**.
+
+## Ask it things
+
+To log food:
+
+- "I had two eggs and toast for breakfast"
+- "Log my usual lunch", if you have a saved meal called that
+- "I ate out last night. Burger and chips, log your best guess"
+- "Here's the packet. Create this food and log 40 g of it"
+- "That was 200 g of rice, not 150 g"
+
+To look back:
+
+- "What have I eaten today?"
+- "How am I doing this month?"
+- "How often did I go over my calories last week?"
+- "What do I eat most?"
+
+The tool looks for what you ate in Macronaut first, and Macronaut works out the numbers. If nothing matches, it can log its own estimate. Everything it adds says "Added by AI" on Today, and an estimate says so too. Check what it logged, because it can pick the wrong food or amount. You can change or remove any of it in Macronaut.
+
+Macronaut also works out the averages for a week or a month. Today is left out of them, because it isn't finished. Days with nothing logged don't lower them.
+
 ## If it doesn't connect
 
 - **It can't reach the server**: open `https://macronaut.example.com/health` in a browser on the same computer. If that doesn't load, the tool can't get through either
 - **It's refused, or asks you to sign in**: the key is wrong or has ended. Check that it's still on the Connections page. If it is, make a new one and set the tool up again
 - **It works in one terminal but not in another**: with Codex, `MACRONAUT_KEY` isn't set in the second one
+- **It can read but not add**: its key is Read only. [Let it add](#let-a-tool-add-to-your-log) with a new one
 - **Claude Code says `macronaut` already exists**: run `claude mcp remove --scope user macronaut`, then the setup again
 
 ## End a key
