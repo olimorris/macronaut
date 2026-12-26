@@ -68,7 +68,7 @@
 		<TextField
 			variant="form"
 			label="Email (optional)"
-			hint="Another way to sign in. Macronaut never sends email."
+			hint="Another way to sign in."
 			name="email"
 			type="email"
 			value={form?.email ?? ''}

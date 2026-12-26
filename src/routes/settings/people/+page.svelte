@@ -4,7 +4,7 @@
 	import { refreshAll } from '$app/navigation';
 	import Button from '#lib/ui/Button.svelte';
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
-	import { notSent, wasLost } from '#lib/ui/forms.ts';
+	import { notSent, UNREACHABLE, wasLost } from '#lib/ui/forms.ts';
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
@@ -30,11 +30,22 @@
 
 	const alreadyStopped = 'That link had already stopped working.';
 
+	/** What the reply to a form has to say. */
+	let outcome = $derived.by(() => {
+		if (form?.alreadyStopped) return alreadyStopped;
+		if (form?.sent === true) return `Invite sent to ${form.to}.`;
+		if (form?.sent === false) {
+			return `The email to ${form.to} wasn't sent. Copy the link and send it yourself.`;
+		}
+		return '';
+	});
+
 	/**
 	 * Read out by screen readers, and shown next to the button that was pressed. Without JavaScript,
 	 * it starts from the reply to the form.
 	 */
-	let status = $derived({ text: form?.alreadyStopped ? alreadyStopped : '' });
+	let status = $derived({ text: outcome });
+	let sending = $state(false);
 	let invitesHeading: HTMLElement;
 
 	/** A new object every time, so that the same words twice are announced twice. */
@@ -50,6 +61,30 @@
 			await tick();
 			linkField()?.focus();
 			linkField()?.select();
+		});
+
+	const sendInvite = () =>
+		enhance(({ formElement, cancel }) => {
+			// The button isn't turned off while it sends, because that would lose the focus.
+			if (sending) return cancel();
+			sending = true;
+			say('');
+			return async ({ result, update }) => {
+				sending = false;
+				if (wasLost(result)) return notSent(UNREACHABLE);
+				const sent = result.type === 'success' && result.data?.sent === true;
+				// If it wasn't sent, the address stays, to correct it or try again.
+				await update({ reset: sent });
+				// The same outcome twice has to be announced twice.
+				say(outcome);
+				await tick();
+				if (result.type === 'failure') {
+					formElement.querySelector<HTMLElement>('[aria-invalid]')?.focus();
+				} else {
+					linkField()?.focus();
+					linkField()?.select();
+				}
+			};
 		});
 
 	const cancelLink = () =>
@@ -101,7 +136,12 @@
 	<h2 id="{uid}-invites" tabindex="-1" bind:this={invitesHeading}>Invite links</h2>
 	<p>
 		Whoever opens an invite link can create their own account. A link works once, and expires after
-		{data.inviteDays} days. Macronaut doesn't send it, so copy it and send it yourself.
+		{data.inviteDays} days.
+		{#if data.canEmail}
+			Macronaut can email it, or you can copy it and send it yourself.
+		{:else}
+			Copy it and send it yourself.
+		{/if}
 	</p>
 
 	{#if made}
@@ -130,8 +170,26 @@
 		{/key}
 	</p>
 
+	{#if data.canEmail}
+		<form class="email" method="POST" action="?/email" {@attach sendInvite()}>
+			<TextField
+				variant="form"
+				label="Their email address"
+				name="to"
+				type="email"
+				value={form?.sent ? '' : (form?.to ?? '')}
+				autocomplete="off"
+				error={form?.problem}
+				required
+			/>
+			<div class="buttons">
+				<Button type="submit">{sending ? 'Sending…' : 'Email an invite'}</Button>
+			</div>
+		</form>
+	{/if}
+
 	<form method="POST" action="?/invite" {@attach makeLink()}>
-		<Button type="submit" variant={made ? 'outlined' : 'filled'}>
+		<Button type="submit" variant={made || data.canEmail ? 'outlined' : 'filled'}>
 			{made ? 'Make another link' : 'Make an invite link'}
 		</Button>
 	</form>
@@ -232,7 +290,8 @@
 		position: absolute;
 	}
 
-	.made {
+	.made,
+	.email {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-3);

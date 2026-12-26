@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import { isHttpError, type RequestEvent } from '@sveltejs/kit';
 import { eq } from 'drizzle-orm';
 import { render } from 'svelte/server';
@@ -30,6 +31,7 @@ import {
 	signInLimits,
 	users
 } from '#lib/server/db/schema.ts';
+import { MAIL_PASSWORD, startMailServer, textOf } from '#lib/server/email/testing.ts';
 import { searchFoods } from '#lib/server/foods/search.ts';
 import { createInvite, inviteState } from '#lib/server/invites/index.ts';
 import { createKey } from '#lib/server/keys/keys.ts';
@@ -108,6 +110,13 @@ describe('only the admin can', () => {
 			(device) => send(device, '/settings/people?/invite', actions.invite as Run, { form: {} })
 		],
 		[
+			'email an invite',
+			(device) =>
+				send(device, '/settings/people?/email', actions.email as Run, {
+					form: { to: 'dan@example.com' }
+				})
+		],
+		[
 			'cancel an invite link',
 			(device, inviteId) =>
 				send(device, '/settings/people?/cancel', actions.cancel as Run, {
@@ -136,13 +145,13 @@ describe('only the admin can', () => {
 	});
 });
 
-describe('the People page', () => {
-	/** What the page shows, after the given action's reply. */
-	async function show(form: unknown = null) {
-		const { data } = await send(signedIn(admin), '/settings/people', load as Run);
-		return render(Page, { props: { data, form } as never }).body;
-	}
+/** What the People page shows, after the given action's reply. */
+async function show(form: unknown = null) {
+	const { data } = await send(signedIn(admin), '/settings/people', load as Run);
+	return render(Page, { props: { data, form } as never }).body;
+}
 
+describe('the People page', () => {
 	test('shows a new link, and never again once the reply is gone', async () => {
 		const { data } = await send(
 			signedIn(admin),
@@ -196,6 +205,110 @@ describe('the People page', () => {
 
 		expect(body).toContain('Ann');
 		expect(body.match(/aria-label="Remove [^"]*"/g)).toEqual(['aria-label="Remove Ben"']);
+	});
+});
+
+describe('emailing an invite', () => {
+	type MailServer = Awaited<ReturnType<typeof startMailServer>>;
+	let server: MailServer | undefined;
+
+	afterEach(async () => {
+		vi.restoreAllMocks();
+		vi.unstubAllEnvs();
+		await server?.stop();
+		server = undefined;
+	});
+
+	async function setUp(behaviour?: Parameters<typeof startMailServer>[0]) {
+		server = await startMailServer(behaviour);
+		for (const [name, value] of Object.entries(server.env)) vi.stubEnv(name, value);
+		return server;
+	}
+
+	interface Reply {
+		made: { link: string; expiresAt: Date };
+	}
+
+	async function email(to: string) {
+		const path = '/settings/people?/email';
+		const { data } = await send(signedIn(admin), path, actions.email as Run, { form: { to } });
+		return data as Reply;
+	}
+
+	const tokenIn = (text: string) => text.match(/\/invite\?token=([\w-]{43})/)?.[1] ?? '';
+
+	test('sends a link that works, and says who it went to', async () => {
+		const { messages } = await setUp();
+
+		const reply = await email(' dan@example.com ');
+
+		expect(messages).toMatchObject([{ to: 'dan@example.com' }]);
+		const text = textOf(messages[0].raw);
+		expect(inviteState(db, tokenIn(text))).toBe('open');
+		expect(text).toContain('works once');
+		const day = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long' });
+		expect(text).toContain(day.format(reply.made.expiresAt));
+		const body = await show(reply);
+		expect(body).toContain('Invite sent to dan@example.com.');
+		expect(body).toContain(`value="${reply.made.link}"`);
+	});
+
+	test.each([
+		['refuses the sign-in', { refuses: 'sign-in' }],
+		['refuses the address', { refuses: 'recipient' }],
+		['refuses the message', { refuses: 'message' }],
+		['has a certificate that isn’t valid', { certificate: 'untrusted' }],
+		['refuses the connection', undefined]
+	] as const)('shows a link that works when the mail server %s', async (_, behaviour) => {
+		const logged = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
+			vi.spyOn(console, level).mockImplementation(() => {})
+		);
+		const { messages, stop } = await setUp(behaviour);
+		if (!behaviour) await stop();
+
+		const reply = await email('dan@example.com');
+
+		expect(messages).toEqual([]);
+		const { link } = reply.made;
+		const token = tokenIn(link);
+		expect(inviteState(db, token)).toBe('open');
+		const body = await show(reply);
+		expect(body).toContain("The email to dan@example.com wasn't sent.");
+		expect(body).toContain(`value="${link}"`);
+
+		const log = logged.flatMap(({ mock }) => mock.calls.map((call) => inspect(call))).join();
+		expect(log).toContain("wasn't sent");
+		expect(log).not.toContain(token);
+		expect(log).not.toContain(MAIL_PASSWORD);
+		expect(body.replaceAll(link, '')).not.toContain(token);
+		expect(body).not.toContain(MAIL_PASSWORD);
+	});
+
+	test('an address that isn’t one is refused, and makes no invite', async () => {
+		const { messages } = await setUp();
+
+		const { data } = (await email('dan@example.com,eve@example.com')) as unknown as {
+			data: unknown;
+		};
+
+		expect(await show(data)).toContain('Enter an email like ann@example.com.');
+		expect(messages).toEqual([]);
+		expect(db.select().from(invites).all()).toEqual([]);
+	});
+
+	test('is offered beside making a link, and only when every setting has a value', async () => {
+		const { env } = await setUp();
+		const withMail = await show();
+		expect(withMail).toContain('type="email"');
+		expect(withMail).toContain('Make an invite link');
+
+		for (const name of Object.keys(env)) {
+			vi.stubEnv(name, '');
+			const without = await show();
+			expect(without, name).not.toContain('type="email"');
+			expect(without, name).toContain('Make an invite link');
+			vi.stubEnv(name, env[name as keyof typeof env]);
+		}
 	});
 });
 

@@ -12,7 +12,7 @@ You need a Linux box with Docker, and to be comfortable with a terminal.
 - **Weight**: type it in, and see it over time in kg, pounds, or stone and pounds
 - **Phone**: installs to the home screen. Without a connection it shows your last 7 days, and takes food you often log to send later. See the [phone guide](docs/guide/phone.md), which has been tested in Chrome but not on a real iPhone yet, and the [offline guide](docs/guide/offline.md)
 - **AI, if you want it**: tell Claude or Codex what you ate and it logs it, or ask how your month went
-- **People**: invite others with a one-time link. Each has their own log. Sign-in can ask for a code from an authenticator app
+- **People**: invite others with a one-time link, which Macronaut can email if you [set up a mail service](docs/guide/people.md#set-up-email). Each has their own log. Sign-in can ask for a code from an authenticator app
 - **Backups**: a full copy every night, and before an upgrade changes the database
 
 ## Install it
@@ -31,7 +31,7 @@ The [guide index](docs/guide/README.md) lists every guide, including [upgrading]
 
 ## What's private
 
-Your log is kept on your own box. Macronaut sends no email and no usage statistics. It asks [Open Food Facts](https://world.openfoodfacts.org) about barcodes and searches, and sends what an AI reads to its company once you connect one. The [privacy page](docs/privacy.md) says exactly what, including what Cloudflare can see if you use it.
+Your log is kept on your own box. Macronaut sends no usage statistics, and no email unless you set up a mail service for invites. It asks [Open Food Facts](https://world.openfoodfacts.org) about barcodes and searches, and sends what an AI reads to its company once you connect one. The [privacy page](docs/privacy.md) says exactly what, including what Cloudflare can see if you use it.
 
 ## Mark a day complete
 

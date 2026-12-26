@@ -229,10 +229,10 @@ While there are no accounts, Macronaut prints a setup code in its log each time 
    If there's more than one, use the last. A restart makes a new code, and the old one stops working
 
 2. Open your domain in a browser. It takes you to the setup page
-3. Enter the code, a username and a password of at least 15 characters. The email is optional. It's only another way to sign in, because Macronaut never sends email
+3. Enter the code, a username and a password of at least 15 characters. The email is optional. It's only another way to sign in
 4. Press **Create account**
 
-You're signed in as the admin, and sign-up closes. To let others in, [invite them](people.md).
+You're signed in as the admin, and sign-up closes. To let others in, [invite them](people.md). Macronaut can email the invites if you [set up a mail service](people.md#set-up-email).
 
 ## Log your first food
 
@@ -281,19 +281,24 @@ It's sent to Open Food Facts with every request, so use one you don't mind them 
 
 All of these go in `.env`. After changing it, run `docker compose up -d` again.
 
-| Setting                   | What it does                                                                                                                                |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DOMAIN`                  | The domain Caddy serves                                                                                                                     |
-| `COMPOSE_FILE`            | Which compose files to use. Unset means Caddy with Let's Encrypt                                                                            |
-| `PUBLISHED_PORT`          | The port on the box the app is published on, without Macronaut's Caddy. Unset means 6227                                                    |
-| `PROXY_NETWORK`           | The Docker network your proxy's container is on                                                                                             |
-| `ADDRESS_HEADER`          | The header your proxy puts the visitor's address in. Unset, the app ignores these headers                                                   |
-| `XFF_DEPTH`               | With `x-forwarded-for`, how many proxies you trust. Unset means 1                                                                           |
-| `ORIGIN`                  | The address people open, with `https://`. Needed to [connect Claude](connect-claude.md), or if your proxy can't pass the `Host` header on   |
-| `OPEN_FOOD_FACTS_CONTACT` | How Open Food Facts can reach you. It's sent to them with every request. Unset, nothing is sent. See [Open Food Facts](#open-food-facts)    |
-| `BACKUPS_PATH`            | The folder to keep backups in. Unset means a Docker volume. See [Keep backups in another folder](backups.md#keep-backups-in-another-folder) |
-| `TZ`                      | The time zone for the nightly backup, such as `Europe/London`. Unset means UTC                                                              |
-| `DATABASE_PATH`           | For running from source. Docker ignores it and keeps the database on a volume                                                               |
+| Setting                   | What it does                                                                                                                                        |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DOMAIN`                  | The domain Caddy serves                                                                                                                             |
+| `COMPOSE_FILE`            | Which compose files to use. Unset means Caddy with Let's Encrypt                                                                                    |
+| `PUBLISHED_PORT`          | The port on the box the app is published on, without Macronaut's Caddy. Unset means 6227                                                            |
+| `PROXY_NETWORK`           | The Docker network your proxy's container is on                                                                                                     |
+| `ADDRESS_HEADER`          | The header your proxy puts the visitor's address in. Unset, the app ignores these headers                                                           |
+| `XFF_DEPTH`               | With `x-forwarded-for`, how many proxies you trust. Unset means 1                                                                                   |
+| `ORIGIN`                  | The address people open, with `https://`. Needed to [connect Claude](connect-claude.md), or if your proxy can't pass the `Host` header on           |
+| `OPEN_FOOD_FACTS_CONTACT` | How Open Food Facts can reach you. It's sent to them with every request. Unset, nothing is sent. See [Open Food Facts](#open-food-facts)            |
+| `SMTP_HOST`               | Your mail service's server, for emailing invites. Email is off unless all five `SMTP_` settings are set. See [Set up email](people.md#set-up-email) |
+| `SMTP_PORT`               | The mail server's port. 465 uses TLS from the start, and on any other the server has to offer STARTTLS                                              |
+| `SMTP_USERNAME`           | The username for the mail server                                                                                                                    |
+| `SMTP_PASSWORD`           | The password for the mail server. Put it in single quotes                                                                                           |
+| `SMTP_FROM`               | The address invites come from                                                                                                                       |
+| `BACKUPS_PATH`            | The folder to keep backups in. Unset means a Docker volume. See [Keep backups in another folder](backups.md#keep-backups-in-another-folder)         |
+| `TZ`                      | The time zone for the nightly backup, such as `Europe/London`. Unset means UTC                                                                      |
+| `DATABASE_PATH`           | For running from source. Docker ignores it and keeps the database on a volume                                                                       |
 
 ## Upgrade
 

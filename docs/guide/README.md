@@ -9,6 +9,7 @@
 ## People
 
 - [Add and remove people](people.md)
+- [Set up email](people.md#set-up-email): have Macronaut send your invites
 - [Locked out](locked-out.md): forgotten password, lost phone or lost recovery codes
 
 ## Use it
