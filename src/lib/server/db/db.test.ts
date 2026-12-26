@@ -1,0 +1,189 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { and, eq } from 'drizzle-orm';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { openDatabase, type Db } from '.';
+import { goalForDay } from './goals';
+import { addLogEntry } from './log';
+import { createdFoods, goals, logEntries, offFixes, offFoods, users } from './schema';
+
+let db: Db;
+
+beforeEach(() => {
+	db = openDatabase(':memory:');
+});
+
+afterEach(() => {
+	db.$client.close();
+});
+
+const addUser = () => db.insert(users).values({}).returning().get().id;
+
+const addOffFood = () =>
+	db
+		.insert(offFoods)
+		.values({ barcode: '5000159407236', name: 'Oat bar', per: 'g', calories: 450, sugar: 20 })
+		.returning()
+		.get();
+
+const lunch = { day: '2026-12-26', meal: 'lunch', addedBy: 'person', isEstimate: false } as const;
+
+test('unknown nutrition reads back as null, and zero as zero', () => {
+	db.insert(offFoods).values({ barcode: '1', name: 'Water', per: 'ml', calories: 0 }).run();
+
+	const water = db.select().from(offFoods).where(eq(offFoods.barcode, '1')).get();
+
+	expect(water).toMatchObject({ calories: 0, fibre: null });
+});
+
+test("one person's fix changes neither the food nor another person's fix", () => {
+	const [ann, ben] = [addUser(), addUser()];
+	const food = addOffFood();
+	db.insert(offFixes).values({ userId: ben, foodId: food.id, calories: 460 }).run();
+
+	db.insert(offFixes).values({ userId: ann, foodId: food.id, calories: 400 }).run();
+	db.update(offFixes)
+		.set({ calories: 410 })
+		.where(and(eq(offFixes.userId, ann), eq(offFixes.foodId, food.id)))
+		.run();
+
+	expect(db.select().from(offFoods).all()).toEqual([food]);
+	expect(db.select().from(offFixes).where(eq(offFixes.userId, ben)).get()?.calories).toBe(460);
+});
+
+describe('log entries', () => {
+	test.each([
+		['an Open Food Facts', offFoods, 'offFoodId'],
+		['a created', createdFoods, 'createdFoodId']
+	] as const)('editing then deleting %s food leaves the entry as it was', (_, table, link) => {
+		const userId = addUser();
+		const foodId =
+			table === offFoods
+				? addOffFood().id
+				: db
+						.insert(createdFoods)
+						.values({ name: 'Oat bar', per: 'g', calories: 450, createdBy: userId })
+						.returning()
+						.get().id;
+		const eaten = {
+			name: 'Oat bar',
+			amount: 40,
+			amountUnit: 'g',
+			calories: 180,
+			sugar: 8
+		} as const;
+		addLogEntry(db, { ...lunch, ...eaten, userId, [link]: foodId });
+
+		db.update(table).set({ name: 'New recipe', calories: 1, sugar: 1 }).run();
+		expect(db.select().from(logEntries).get()).toMatchObject({ ...eaten, [link]: foodId });
+
+		db.delete(table).run();
+		expect(db.select().from(logEntries).get()).toMatchObject({ ...eaten, [link]: null });
+	});
+
+	test('can hold typed-in calories and macros with no food', () => {
+		const typedIn = { calories: 600, protein: 30, carbs: 70, fat: 20 };
+
+		addLogEntry(db, { ...lunch, ...typedIn, userId: addUser() });
+
+		expect(db.select().from(logEntries).get()).toMatchObject({ ...typedIn, name: null });
+	});
+
+	test('sending the same ID twice stores one entry', () => {
+		const entry = { ...lunch, id: crypto.randomUUID(), userId: addUser(), calories: 600 };
+
+		addLogEntry(db, entry);
+		addLogEntry(db, entry);
+
+		expect(db.select().from(logEntries).all()).toHaveLength(1);
+	});
+
+	test.each(['2026-02-30', '2026-1-5', '2026-12-26T10:00:00Z'])('rejects the day %s', (day) => {
+		const userId = addUser();
+
+		expect(() => addLogEntry(db, { ...lunch, day, userId })).toThrow();
+	});
+});
+
+test('a later goal leaves the goal for earlier days unchanged', () => {
+	const [ann, ben] = [addUser(), addUser()];
+	const macros = { protein: 150, carbs: 200, fat: 60 };
+	const add = (userId: number, startsOn: string, calories: number) =>
+		db
+			.insert(goals)
+			.values({ userId, startsOn, calories, ...macros })
+			.run();
+	const caloriesOn = (day: string) => goalForDay(db, ann, day)?.calories;
+	add(ann, '2026-01-01', 2000);
+	add(ben, '2026-01-05', 3000);
+
+	add(ann, '2026-02-01', 1800);
+
+	expect(caloriesOn('2025-12-31')).toBeUndefined();
+	expect(caloriesOn('2026-01-01')).toBe(2000);
+	expect(caloriesOn('2026-01-31')).toBe(2000);
+	expect(caloriesOn('2026-02-01')).toBe(1800);
+	expect(caloriesOn('2026-03-01')).toBe(1800);
+});
+
+describe('opening the database', () => {
+	let dir: string;
+
+	beforeEach(() => {
+		dir = mkdtempSync(join(tmpdir(), 'macronaut-'));
+	});
+
+	afterEach(() => {
+		rmSync(dir, { recursive: true });
+	});
+
+	/** Writes a migrations folder holding the given SQL, one migration each. */
+	function writeMigrations(...migrations: string[]) {
+		mkdirSync(join(dir, 'meta'), { recursive: true });
+		const entries = migrations.map((sql, idx) => {
+			writeFileSync(join(dir, `${idx}.sql`), sql);
+			return { idx, version: '6', when: idx + 1, tag: String(idx), breakpoints: true };
+		});
+		writeFileSync(join(dir, 'meta/_journal.json'), JSON.stringify({ entries }));
+	}
+
+	const statements = (...sql: string[]) => sql.join('\n--> statement-breakpoint\n');
+
+	test.each([undefined, ''])('fails when the path is %j', (path) => {
+		expect(() => openDatabase(path)).toThrow('DATABASE_PATH');
+	});
+
+	test('fails when a migration fails', () => {
+		writeMigrations('INSERT INTO missing VALUES (1)');
+
+		expect(() => openDatabase(join(dir, 'test.db'), dir)).toThrow('no such table: missing');
+	});
+
+	test('a migration that rebuilds a table keeps the rows pointing at it', () => {
+		const path = join(dir, 'test.db');
+		const create = statements(
+			'CREATE TABLE food (id integer PRIMARY KEY)',
+			'CREATE TABLE serving (food_id integer REFERENCES food(id) ON DELETE CASCADE)'
+		);
+		writeMigrations(create);
+		const before = openDatabase(path, dir).$client;
+		before.exec('INSERT INTO food VALUES (1); INSERT INTO serving VALUES (1)');
+		before.close();
+
+		writeMigrations(
+			create,
+			statements(
+				'CREATE TABLE new_food (id integer PRIMARY KEY, name text)',
+				'INSERT INTO new_food (id) SELECT id FROM food',
+				'DROP TABLE food',
+				'ALTER TABLE new_food RENAME TO food'
+			)
+		);
+		const after = openDatabase(path, dir).$client;
+		const servings = after.prepare('SELECT food_id FROM serving').all();
+		after.close();
+
+		expect(servings).toEqual([{ food_id: 1 }]);
+	});
+});
