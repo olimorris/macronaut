@@ -22,3 +22,6 @@ vite.config.ts.timestamp-*
 # OS
 .DS_Store
 Thumbs.db
+
+# Cloudflare Origin Certificate and its key
+/certs/

@@ -1,0 +1,2 @@
+# Serve the Cloudflare Origin Certificate. With its own certificate, Caddy asks nobody for one.
+tls /certs/origin.pem /certs/origin.key

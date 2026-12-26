@@ -1,0 +1,11 @@
+# For a Cloudflare Tunnel or your own proxy. Turn it on in .env:
+#   COMPOSE_FILE=compose.yaml:compose.no-caddy.yaml
+services:
+  app:
+    ports:
+      - '127.0.0.1:3000:3000'
+
+  caddy:
+    # Nothing turns this profile on, so Caddy doesn't start.
+    profiles:
+      - caddy
