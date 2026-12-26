@@ -3,5 +3,5 @@
 	# from Let's Encrypt.
 	import /etc/caddy/tls/*.caddy
 
-	reverse_proxy app:3000
+	reverse_proxy app:6227
 }

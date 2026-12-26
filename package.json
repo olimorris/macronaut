@@ -13,7 +13,7 @@
 	"scripts": {
 		"dev": "bun --env-file=.env vite dev",
 		"build": "vite build",
-		"start": "node build",
+		"start": "PORT=${PORT:-6227} node build",
 		"prepare": "svelte-kit sync",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
 		"lint": "prettier --check . && eslint .",

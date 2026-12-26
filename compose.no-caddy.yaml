@@ -3,7 +3,7 @@
 services:
   app:
     ports:
-      - '127.0.0.1:3000:3000'
+      - '127.0.0.1:${PUBLISHED_PORT:-6227}:6227'
 
   caddy:
     # Nothing turns this profile on, so Caddy doesn't start.

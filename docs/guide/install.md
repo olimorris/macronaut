@@ -87,9 +87,9 @@ Cloudflare sits in front of your box and can read all the traffic that passes th
    ADDRESS_HEADER=cf-connecting-ip
    ```
 
-2. Run `docker compose up -d`. The app is now on `127.0.0.1:3000`, which only the box itself can reach
+2. Run `docker compose up -d`. The app is now on `127.0.0.1:6227`, which only the box itself can reach. If something else on the box uses that port, [change it](#change-the-port)
 3. [Create a tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) and run `cloudflared` on the box itself, not in a container
-4. Give the tunnel a public hostname, your domain, with the service `http://localhost:3000`
+4. Give the tunnel a public hostname, your domain, with the service `http://localhost:6227`
 5. Open your domain
 
 Set `ADDRESS_HEADER` only when visitors can't reach the app except through the tunnel, because otherwise they can fake their address. That's true with the setup above. `XFF_DEPTH` doesn't apply, and you don't need `DOMAIN`.
@@ -106,12 +106,12 @@ This is for a proxy running directly on the box. For a proxy in a container, see
    XFF_DEPTH=1
    ```
 
-2. Run `docker compose up -d`. The app is now on `127.0.0.1:3000`
-3. Point your proxy at `http://127.0.0.1:3000`. It has to serve HTTPS, pass the `Host` header on and add the visitor's address to `X-Forwarded-For`. In nginx:
+2. Run `docker compose up -d`. The app is now on `127.0.0.1:6227`. If something else on the box uses that port, [change it](#change-the-port)
+3. Point your proxy at `http://127.0.0.1:6227`. It has to serve HTTPS, pass the `Host` header on and add the visitor's address to `X-Forwarded-For`. In nginx:
 
    ```nginx
    location / {
-       proxy_pass http://127.0.0.1:3000;
+       proxy_pass http://127.0.0.1:6227;
        proxy_set_header Host $http_host;
        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
    }
@@ -123,7 +123,7 @@ Set `ADDRESS_HEADER` only when visitors can't reach the app except through your 
 
 ## Your own proxy in Docker
 
-This is for Caddy, or another proxy, running in a container on the same box. Macronaut joins your proxy's Docker network and answers there as `macronaut:3000`. Macronaut's own Caddy doesn't start, and no port is published on the box. The steps use Caddy.
+This is for Caddy, or another proxy, running in a container on the same box. Macronaut joins your proxy's Docker network and answers there as `macronaut:6227`. Macronaut's own Caddy doesn't start, and no port is published on the box. The steps use Caddy.
 
 1. Find your proxy's container name with `docker ps`, then list the networks it's on:
 
@@ -147,7 +147,7 @@ This is for Caddy, or another proxy, running in a container on the same box. Mac
 
    ```
    macronaut.example.com {
-       reverse_proxy macronaut:3000
+       reverse_proxy macronaut:6227
    }
    ```
 
@@ -161,7 +161,7 @@ This is for Caddy, or another proxy, running in a container on the same box. Mac
 
 6. Open your domain
 
-Another proxy has to do what [Your own proxy](#your-own-proxy) lists, pointed at `http://macronaut:3000`.
+Another proxy has to do what [Your own proxy](#your-own-proxy) lists, pointed at `http://macronaut:6227`.
 
 Every container on that network can reach Macronaut, and could fake a visitor's address. Share it only with containers you trust. Macronaut also answers to `app` there, its name in `compose.yaml`. If your proxy already reaches something else as `app`, give Macronaut a different network.
 
@@ -179,6 +179,16 @@ ADDRESS_HEADER=cf-connecting-ip
 
 This is only safe when nothing but Cloudflare can reach your proxy. Otherwise anyone who finds your box's address can send that header themselves and fake their own. Allow your proxy's ports only from [Cloudflare's addresses](https://www.cloudflare.com/ips/), with a firewall that Docker's ports obey, such as your hosting provider's. `ufw` may do nothing. If your proxy also has to take visitors directly, for another site, leave `ADDRESS_HEADER` unset. The app then sees every visitor as your proxy.
 
+## Change the port
+
+With [Cloudflare Tunnel](#cloudflare-tunnel) or [Your own proxy](#your-own-proxy), the app is published on port 6227 of the box. To use another, set it in `.env`:
+
+```sh
+PUBLISHED_PORT=8080
+```
+
+Run `docker compose up -d` again, and point your tunnel or proxy at the new port. The other setups publish no port for the app, so this does nothing there, and `macronaut:6227` stays as it is.
+
 ## Settings
 
 All of these go in `.env`. After changing it, run `docker compose up -d` again.
@@ -187,6 +197,7 @@ All of these go in `.env`. After changing it, run `docker compose up -d` again.
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DOMAIN`         | The domain Caddy serves                                                                                                                     |
 | `COMPOSE_FILE`   | Which compose files to use. Unset means Caddy with Let's Encrypt                                                                            |
+| `PUBLISHED_PORT` | The port on the box the app is published on, without Macronaut's Caddy. Unset means 6227                                                    |
 | `PROXY_NETWORK`  | The Docker network your proxy's container is on                                                                                             |
 | `ADDRESS_HEADER` | The header your proxy puts the visitor's address in. Unset, the app ignores these headers                                                   |
 | `XFF_DEPTH`      | With `x-forwarded-for`, how many proxies you trust. Unset means 1                                                                           |

@@ -17,6 +17,8 @@ RUN bun install --frozen-lockfile --ignore-scripts --production
 
 FROM base
 ENV NODE_ENV=production
+# Not 3000, which many self-hosted apps already use.
+ENV PORT=6227
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY --from=build /app/build ./build
 COPY package.json ./
@@ -28,8 +30,8 @@ COPY docker/entrypoint.sh ./docker/
 # The database's folder and the backups folder. A new volume mounted on one gets the same owner.
 RUN mkdir /data /backups && chown node:node /data /backups
 USER node
-EXPOSE 3000
+EXPOSE 6227
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=2s --retries=3 \
-	CMD ["node", "-e", "fetch('http://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+	CMD ["node", "-e", "fetch('http://127.0.0.1:' + process.env.PORT + '/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
 ENTRYPOINT ["sh", "/app/docker/entrypoint.sh"]
 CMD ["node", "build"]
