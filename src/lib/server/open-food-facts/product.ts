@@ -37,6 +37,10 @@ function unit(value: unknown): 'g' | 'ml' | null {
 	return name === 'g' || name === 'ml' ? name : null;
 }
 
+/** The unit given, or `otherwise` if none is. Null for any other unit, such as "kg" or "oz". */
+const unitOr = (value: unknown, otherwise: 'g' | 'ml') =>
+	value === undefined || value === null || value === '' ? otherwise : unit(value);
+
 /** An amount in a serving's description, such as "330 ml" or "(25g)". */
 const AMOUNT = /[([]?\s*\d+(?:[.,]\d+)?\s*(g|gr|grams?|ml)(?!\p{L})\.?\s*[)\]]?/giu;
 
@@ -58,8 +62,9 @@ function servingName(size: string) {
 /** The serving, then half the pack and all of it. An amount already listed isn't listed again. */
 function readPortions(product: RawProduct, per: 'g' | 'ml'): Portion[] {
 	const found: { name: string; amount: number }[] = [];
-	const add = (name: string, amount: number | null, amountUnit: 'g' | 'ml') => {
-		// Grams can't be turned into millilitres without knowing how dense the food is.
+	const add = (name: string, amount: number | null, amountUnit: 'g' | 'ml' | null) => {
+		// Grams can't be turned into millilitres without knowing how dense the food is, and an amount
+		// in any other unit would give the wrong multiplier.
 		if (amount === null || !(amount > 0) || amountUnit !== per) return;
 		if (found.some((other) => other.name === name || Math.abs(other.amount - amount) < 0.01)) {
 			return;
@@ -69,15 +74,17 @@ function readPortions(product: RawProduct, per: 'g' | 'ml'): Portion[] {
 
 	const size = text(product.serving_size);
 	const described = [...size.matchAll(AMOUNT)][0]?.[1].toLowerCase();
-	const servingUnit =
-		unit(product.serving_quantity_unit) ?? (described ? (described === 'ml' ? 'ml' : 'g') : per);
+	const servingUnit = unitOr(
+		product.serving_quantity_unit,
+		described ? (described === 'ml' ? 'ml' : 'g') : per
+	);
 	const serving = number(product.serving_quantity);
 	const name = servingName(size);
 	// Every food offers 100 already.
 	if (!(serving === 100 && name === '1 serving')) add(name, serving, servingUnit);
 
 	const pack = number(product.product_quantity);
-	const packUnit = unit(product.product_quantity_unit) ?? per;
+	const packUnit = unitOr(product.product_quantity_unit, per);
 	add('Half pack', pack === null ? null : pack / 2, packUnit);
 	add('Whole pack', pack, packUnit);
 

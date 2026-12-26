@@ -105,6 +105,24 @@ describe('portions', () => {
 		});
 	});
 
+	test.each(['kg', 'l', 'cl', 'oz'])("an amount in %s isn't taken for grams", (unit) => {
+		const fields = {
+			serving_size: '1 bowl (30 g)',
+			serving_quantity: 1,
+			serving_quantity_unit: unit,
+			product_quantity: 2,
+			product_quantity_unit: unit
+		};
+		expect(read(fields).portions).toEqual([]);
+	});
+
+	test('an amount with no unit is in the one the food is measured in', () => {
+		expect(read({ nutrition_data_per: '100ml', product_quantity: 500 }).portions).toEqual([
+			{ name: 'Half pack', multiplier: 2.5 },
+			{ name: 'Whole pack', multiplier: 5 }
+		]);
+	});
+
 	test.each([
 		['nothing', {}],
 		['only words', { serving_size: '1 bowl' }],
