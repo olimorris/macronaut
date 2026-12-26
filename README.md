@@ -1,4 +1,9 @@
-# Macronaut
+<h1>
+	<picture>
+		<source media="(prefers-color-scheme: dark)" srcset="assets/logo-wordmark-dark.svg">
+		<img src="assets/logo-wordmark.svg" alt="Macronaut" width="375">
+	</picture>
+</h1>
 
 A nutrition and calorie tracker you host yourself. It's for people who want to log what they eat without handing their log to someone else's service: you, and a few people you invite.
 
