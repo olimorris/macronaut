@@ -5,11 +5,15 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_PATH: /data/macronaut.db
+      BACKUPS_PATH: /backups
+      TZ: ${TZ:-UTC}
       ADDRESS_HEADER: ${ADDRESS_HEADER:-}
       XFF_DEPTH: ${XFF_DEPTH:-}
       ORIGIN: ${ORIGIN:-}
     volumes:
       - data:/data
+      # Set BACKUPS_PATH in .env to keep backups in a folder of your own. See docs/guide/backups.md.
+      - ${BACKUPS_PATH:-backups}:/backups
 
   caddy:
     image: caddy:2-alpine
@@ -34,5 +38,6 @@ networks:
 
 volumes:
   data:
+  backups:
   caddy_data:
   caddy_config:

@@ -1,8 +1,9 @@
-import { building } from '$app/env';
+import { building, dev } from '$app/env';
 import { json, redirect, type RequestEvent } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { signedInUser } from './lib/server/auth/sessions.ts';
 import { printSetupCode } from './lib/server/auth/setup.ts';
+import { startNightlyBackups } from './lib/server/backup/nightly.ts';
 import { getDb } from './lib/server/db';
 import { loadCofidFoods } from './lib/server/foods/cofid';
 
@@ -15,6 +16,8 @@ export const init: ServerInit = () => {
 	const db = getDb();
 	loadCofidFoods(db);
 	printSetupCode(db);
+	// The dev server runs this again on each reload, which would start another nightly backup.
+	if (!dev) startNightlyBackups(db.$client);
 };
 
 export const handle: Handle = async ({ event, resolve }) => {

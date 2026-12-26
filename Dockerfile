@@ -25,8 +25,8 @@ COPY drizzle ./drizzle
 COPY scripts ./scripts
 COPY src/lib/server ./src/lib/server
 COPY docker/entrypoint.sh ./docker/
-# The database's folder. A new volume mounted here gets the same owner.
-RUN mkdir /data && chown node:node /data
+# The database's folder and the backups folder. A new volume mounted on one gets the same owner.
+RUN mkdir /data /backups && chown node:node /data /backups
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=2s --retries=3 \
