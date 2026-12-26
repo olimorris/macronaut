@@ -4,7 +4,7 @@ import type { Cookies } from '@sveltejs/kit';
 const DAY = 24 * 60 * 60;
 
 /** How long the browser keeps each cookie, in seconds. The server has its own limit on sessions. */
-const maxAge = { session: 365 * DAY, device: 400 * DAY };
+const maxAge = { session: 365 * DAY, device: 400 * DAY, 'pending-sign-in': 10 * 60 };
 
 type CookieName = keyof typeof maxAge;
 

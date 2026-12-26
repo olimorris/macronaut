@@ -14,6 +14,7 @@ import {
 	redirectOf
 } from '#lib/server/auth/testing.ts';
 import {
+	authenticators,
 	createdFoods,
 	goals,
 	invites,
@@ -21,6 +22,8 @@ import {
 	logEntries,
 	offFixes,
 	offFoods,
+	pendingSignIns,
+	recoveryCodes,
 	sessions,
 	signInLimits,
 	users
@@ -174,7 +177,8 @@ describe('the People page', () => {
 describe('removing someone', () => {
 	const lunch = { day: '2026-12-26', meal: 'lunch', addedBy: 'person', isEstimate: false } as const;
 	const goal = { startsOn: '2026-01-01', calories: 2000, protein: 150, carbs: 200, fat: 60 };
-	const personal = [users, sessions, knownDevices, goals, logEntries, offFixes];
+	const twoFactor = [authenticators, recoveryCodes, pendingSignIns];
+	const personal = [users, sessions, knownDevices, goals, logEntries, offFixes, ...twoFactor];
 
 	/** Gives both people some data. Ann has eaten the food that Ben created. */
 	function addData() {
@@ -190,6 +194,11 @@ describe('removing someone', () => {
 				.values({ ...lunch, userId, name: 'Leek soup', calories: 100, createdFoodId })
 				.run();
 			db.insert(offFixes).values({ userId, foodId, calories: 400 }).run();
+			db.insert(authenticators).values({ userId, key: 'KEY' }).run();
+			db.insert(recoveryCodes).values({ userId, codeHash: 'hash' }).run();
+			db.insert(pendingSignIns)
+				.values({ userId, tokenHash: `pending-${userId}` })
+				.run();
 		}
 		return { createdFoodId };
 	}
@@ -206,7 +215,7 @@ describe('removing someone', () => {
 		expect(await remove(annsDevice, ben.id)).toMatchObject({ to: '/settings/people' });
 
 		expect(everything()).toEqual(anns);
-		expect(anns.map((rows) => rows.length)).toEqual([1, 1, 1, 1, 1, 1]);
+		expect(anns.map((rows) => rows.length)).toEqual(personal.map(() => 1));
 		for (const device of [phone, laptop]) {
 			expect((await send(device, '/', () => 'reached')).to).toBe('/sign-in');
 		}

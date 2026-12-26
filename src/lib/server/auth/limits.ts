@@ -39,6 +39,12 @@ export const deviceLimit = (deviceId: string, userId: number): Limit => ({
 	allowed: 5
 });
 
+/** Counts codes apart from passwords, so that a right password doesn't clear wrong codes. */
+export const forCodes = (limit: Limit): Limit => ({ ...limit, key: sha256(`code:${limit.key}`) });
+
+/** The account's limit on codes, which is one count whichever name the person signed in with. */
+export const accountCodeLimit = (userId: number) => forCodes(accountLimit(String(userId)));
+
 export interface Guess {
 	/** The guess was wrong unless one of these is called. Clears the count. */
 	clear(limit: Limit): void;
@@ -47,7 +53,7 @@ export interface Guess {
 }
 
 /**
- * Asks to make one guess at a password. Returns how long to wait in milliseconds, or the guess.
+ * Asks to make one guess at a password or code. Returns how long to wait in milliseconds, or the guess.
  *
  * It counts as wrong from the start. Checking a password takes a moment, and guesses sent all at once
  * would otherwise get in before the first was counted.
@@ -103,21 +109,37 @@ export function startGuess(db: Db, limits: Limit[]): { wait: number } | Guess {
 	);
 }
 
-/** Forgets the wrong guesses at an account, including those from its known devices. */
+/** Forgets the wrong passwords for an account, including those from its known devices. */
 export function clearAccountLimits(db: Db, user: typeof users.$inferSelect) {
-	const devices = db
+	const names = user.email === null ? [user.usernameKey] : [user.usernameKey, user.email];
+	clearLimits(db, [...names.map(accountLimit), ...deviceLimits(db, user.id)]);
+}
+
+/** Forgets the wrong codes for an account, including those from its known devices. */
+export function clearCodeLimits(db: Db, userId: number) {
+	clearLimits(db, [accountCodeLimit(userId), ...deviceLimits(db, userId).map(forCodes)]);
+}
+
+/** How to tell someone about a wait, given in milliseconds. */
+export function waitMessage(wait: number) {
+	const seconds = Math.ceil(wait / 1000);
+	const [count, unit] = seconds < 60 ? [seconds, 'second'] : [Math.ceil(seconds / 60), 'minute'];
+	return `Too many wrong guesses. Try again in ${count} ${unit}${count === 1 ? '' : 's'}.`;
+}
+
+const deviceLimits = (db: Db, userId: number) =>
+	db
 		.select({ id: knownDevices.tokenHash })
 		.from(knownDevices)
-		.where(eq(knownDevices.userId, user.id))
-		.all();
-	const names = user.email === null ? [user.usernameKey] : [user.usernameKey, user.email];
+		.where(eq(knownDevices.userId, userId))
+		.all()
+		.map(({ id }) => deviceLimit(id, userId));
+
+const clearLimits = (db: Db, limits: Limit[]) =>
 	clearKeys(
 		db,
-		[...names.map(accountLimit), ...devices.map(({ id }) => deviceLimit(id, user.id))].map(
-			({ key }) => key
-		)
+		limits.map(({ key }) => key)
 	);
-}
 
 const clearKeys = (db: Db, keys: string[]) => {
 	db.delete(signInLimits).where(inArray(signInLimits.key, keys)).run();

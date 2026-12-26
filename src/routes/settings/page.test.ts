@@ -50,7 +50,8 @@ test('Settings has its sections, and a close button that goes home', async () =>
 		'Main number',
 		'Appearance',
 		'Daily targets',
-		'Account'
+		'Account',
+		'Two-factor sign-in'
 	]);
 	expect(body).toMatch(/role="radiogroup" aria-label="Appearance"/);
 	expect(close).toContain('href="/"');

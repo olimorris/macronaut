@@ -1,10 +1,13 @@
-import type { Cookies, RequestEvent } from '@sveltejs/kit';
+import type { Cookies } from '@sveltejs/kit';
 import type { Db } from '../db/index.ts';
+import { checkCode, type CodeResult } from '../two-factor/check.ts';
+import { hasTwoFactor } from '../two-factor/store.ts';
 import { findUser, loginKey, type User } from './accounts.ts';
-import { visitorAddress } from './address.ts';
-import { knownDevice, rememberDevice } from './devices.ts';
-import { accountLimit, addressLimit, deviceLimit, startGuess } from './limits.ts';
+import { rememberDevice } from './devices.ts';
+import { startVisitorGuess, type Visitor } from './guesses.ts';
+import { accountLimit } from './limits.ts';
 import { verifyPassword } from './passwords.ts';
+import { endPendingSignIn, pendingUser, startPendingSignIn } from './pending.ts';
 import { startSession } from './sessions.ts';
 
 /**
@@ -13,19 +16,13 @@ import { startSession } from './sessions.ts';
  */
 export async function checkPassword(
 	db: Db,
-	event: Pick<RequestEvent, 'cookies' | 'getClientAddress'>,
+	visitor: Visitor,
 	login: string,
 	password: string
 ): Promise<{ user: User } | { wrong: true } | { wait: number }> {
 	const user = findUser(db, login);
-	const deviceId = user && knownDevice(db, event.cookies, user.id);
 
-	// A device that has signed in to this account before has a limit to itself. So someone guessing
-	// from elsewhere can't keep the account's owner out.
-	const own = deviceId ? deviceLimit(deviceId, user.id) : accountLimit(loginKey(login));
-	const shared = deviceId ? undefined : addressLimit(visitorAddress(event));
-
-	const guess = startGuess(db, shared ? [own, shared] : [own]);
+	const guess = startVisitorGuess(db, visitor, user?.id, accountLimit(loginKey(login)));
 	if ('wait' in guess) return guess;
 
 	if (!(await verifyPassword(password, user?.passwordHash)) || !user) return { wrong: true };
@@ -33,19 +30,35 @@ export async function checkPassword(
 	// The password may have been reset while it was being checked.
 	if (findUser(db, login)?.passwordHash !== user.passwordHash) return { wrong: true };
 
-	guess.clear(own);
-	// Other guesses from this address still count. Otherwise signing in to your own account would be
-	// a way to keep guessing at other people's.
-	if (shared) guess.takeBack(shared);
+	guess.right();
 	return { user };
 }
 
-/** Signs someone in once their password, setup code or invite has been accepted. */
-export function finishSignIn(db: Db, cookies: Cookies, user: User) {
-	// === SECOND STEP (2FA) GOES HERE ===
-	// Nothing is signed in yet. To ask for a code, return from here before the lines below, and run
-	// them once the code is right.
+/**
+ * Signs someone in once their password, setup code or invite has been accepted. With 2FA on they
+ * aren't signed in yet: it returns `needsCode`, and `enterCode` does the rest.
+ */
+export function finishSignIn(db: Db, cookies: Cookies, user: User): { needsCode: boolean } {
+	if (hasTwoFactor(db, user.id)) {
+		startPendingSignIn(db, cookies, user.id);
+		return { needsCode: true };
+	}
+	signIn(db, cookies, user.id);
+	return { needsCode: false };
+}
 
-	rememberDevice(db, cookies, user.id);
-	startSession(db, cookies, user.id);
+/** The step after the password. `expired` means the password has to be entered again. */
+export function enterCode(db: Db, visitor: Visitor, code: string): CodeResult | { expired: true } {
+	const user = pendingUser(db, visitor.cookies);
+	if (!user) return { expired: true };
+
+	const result = checkCode(db, visitor, user.id, code);
+	if ('accepted' in result) signIn(db, visitor.cookies, user.id);
+	return result;
+}
+
+function signIn(db: Db, cookies: Cookies, userId: number) {
+	endPendingSignIn(db, cookies);
+	rememberDevice(db, cookies, userId);
+	startSession(db, cookies, userId);
 }

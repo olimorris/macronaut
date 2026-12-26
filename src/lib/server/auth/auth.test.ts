@@ -60,7 +60,7 @@ async function post(
 }
 
 const signIn = (device: Device, login = 'ann', password = PASSWORD) =>
-	post(signInActions.default, device, '/sign-in', { login, password });
+	post(signInActions.password, device, '/sign-in', { login, password });
 
 const SIGNED_IN = { to: '/' };
 const WRONG = { status: 400, error: "That account and password don't match." };
