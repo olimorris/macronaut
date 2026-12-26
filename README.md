@@ -24,7 +24,7 @@ cp .env.example .env
 bun run dev
 ```
 
-`DATABASE_PATH` in `.env` is the path of the SQLite database file. The app needs it: without it, `bun run dev` answers every page with an error and `node build` exits. The app creates the file if it's missing, but not the folder it's in.
+`DATABASE_PATH` in `.env` is the path of the SQLite database file. The app needs it: without it, `bun run dev` answers every page with an error and `bun run start` exits. The app creates the file if it's missing, but not the folder it's in.
 
 Then open the address it prints, usually <http://localhost:5173>. The first time, it asks you to [create the admin account](#create-the-first-account).
 
@@ -32,10 +32,10 @@ To run the built app instead:
 
 ```sh
 bun run build
-DATABASE_PATH=macronaut.db ORIGIN=http://localhost:3000 node build
+DATABASE_PATH=macronaut.db ORIGIN=http://localhost:6227 bun run start
 ```
 
-It serves on <http://localhost:3000>. Without `ORIGIN` it expects HTTPS, and refuses every form sent over plain HTTP. Use Chrome or Firefox, because Safari doesn't keep the sign-in cookie without HTTPS. `node build` doesn't read `.env` by itself, so set both as above or run `node --env-file=.env build`. Run it from the root of the repo, because it reads the migrations from `drizzle/`.
+It serves on <http://localhost:6227>. Set `PORT` to use another port, and change `ORIGIN` to match. Without `ORIGIN` it expects HTTPS, and refuses every form sent over plain HTTP. Use Chrome or Firefox, because Safari doesn't keep the sign-in cookie without HTTPS. `bun run start` also reads `.env`, so you can set these there instead. Run it from the root of the repo, because it reads the migrations from `drizzle/`.
 
 ## Create the first account
 
@@ -47,7 +47,7 @@ Macronaut has no accounts yet. Open it in a browser and enter this setup code:
     5AE16F-3BPC32-P1J0HT-3HBE7W
 ```
 
-1. Find the code in the server's log. With Docker, run `docker compose logs app`. Otherwise it's in the terminal running `bun run dev` or `node build`. `bun run dev` prints it when you open the first page
+1. Find the code in the server's log. With Docker, run `docker compose logs app`. Otherwise it's in the terminal running `bun run dev` or `bun run start`. `bun run dev` prints it when you open the first page
 2. Open Macronaut in a browser. It takes you to the setup page
 3. Enter the code, a username and a password of at least 15 characters. The email is optional, and only gives you another way to sign in
 
