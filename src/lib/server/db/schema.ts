@@ -79,7 +79,13 @@ export const users = sqliteTable(
 		role: text('role', { enum: ['admin', 'member'] }).notNull(),
 		/** Argon2id, with its parameters and salt. */
 		passwordHash: text('password_hash').notNull(),
-		createdAt: createdAt()
+		createdAt: createdAt(),
+		/** Which number the calorie ring shows first. */
+		mainNumber: text('main_number', { enum: ['left', 'eaten'] })
+			.notNull()
+			.default('left'),
+		/** The IANA time zone their browser last reported, such as Europe/London. Null until then. */
+		timeZone: text('time_zone')
 	},
 	(t) => [check('users_role', sql`${t.role} in ('admin', 'member')`)]
 );
@@ -240,16 +246,19 @@ export const logEntries = sqliteTable(
 	]
 );
 
-/** A person's daily targets from `startsOn` until their next goal starts. */
+/**
+ * A person's daily targets from `startsOn` until their next goal starts. A null target means they
+ * have none for that number.
+ */
 export const goals = sqliteTable(
 	'goals',
 	{
 		userId: userId(),
 		startsOn: text('starts_on').notNull(),
-		calories: real('calories').notNull(),
-		protein: real('protein').notNull(),
-		carbs: real('carbs').notNull(),
-		fat: real('fat').notNull()
+		calories: real('calories'),
+		protein: real('protein'),
+		carbs: real('carbs'),
+		fat: real('fat')
 	},
 	(t) => [primaryKey({ columns: [t.userId, t.startsOn] }), isDay('goals_starts_on', t.startsOn)]
 );

@@ -1,0 +1,90 @@
+/**
+ * The one place that reads and writes log entries. It knows nothing about pages or requests:
+ * callers say whose entries, and which day. Everything here is limited to that person, so someone
+ * else's entry ID finds nothing.
+ */
+import { and, asc, between, eq, sql } from 'drizzle-orm';
+import type { Db } from '../db/index.ts';
+import { logEntries } from '../db/schema.ts';
+import { NUTRIENTS, type Nutrition } from './nutrition.ts';
+
+export type LogEntry = typeof logEntries.$inferSelect;
+export type Meal = LogEntry['meal'];
+
+export interface EntryChanges {
+	meal?: Meal;
+	/** In the entry's own unit. Only for an entry that has an amount. */
+	amount?: number;
+	/** The values typed in. Null makes one unknown. One that's left out wasn't typed. */
+	nutrition?: Partial<Nutrition>;
+}
+
+/** Saves a log entry. If its ID is already saved, the first one is kept and this does nothing. */
+export function addLogEntry(db: Db, entry: typeof logEntries.$inferInsert) {
+	db.insert(logEntries).values(entry).onConflictDoNothing({ target: logEntries.id }).run();
+}
+
+/** A person's entries from one day to another, both included, in the order they were added. */
+export function entriesBetween(db: Db, userId: number, from: string, to: string): LogEntry[] {
+	return (
+		db
+			.select()
+			.from(logEntries)
+			.where(and(eq(logEntries.userId, userId), between(logEntries.day, from, to)))
+			// Two can be added in the same millisecond, so the row's own order breaks the tie.
+			.orderBy(asc(logEntries.createdAt), sql`rowid`)
+			.all()
+	);
+}
+
+export const entriesForDay = (db: Db, userId: number, day: string) =>
+	entriesBetween(db, userId, day, day);
+
+export function findEntry(db: Db, userId: number, id: string): LogEntry | undefined {
+	return db.select().from(logEntries).where(owned(userId, id)).get();
+}
+
+/**
+ * Changes an entry. A new amount scales the values that weren't typed, and unknown ones stay
+ * unknown. The food it came from isn't touched. Returns false if the person has no such entry.
+ */
+export function updateEntry(
+	db: Db,
+	userId: number,
+	id: string,
+	{ meal, amount, nutrition }: EntryChanges
+): boolean {
+	return db.transaction(
+		() => {
+			const entry = findEntry(db, userId, id);
+			if (!entry) return false;
+
+			const scaled: Partial<Nutrition> = {};
+			if (amount !== undefined) {
+				if (entry.amount === null) throw new Error('This entry has no amount to change');
+				// There's nothing to scale from an amount of zero.
+				if (entry.amount > 0) {
+					for (const nutrient of NUTRIENTS) {
+						const value = entry[nutrient];
+						if (value !== null) scaled[nutrient] = (value * amount) / entry.amount;
+					}
+				}
+			}
+
+			const changes = { meal, amount, ...scaled, ...nutrition };
+			if (Object.values(changes).some((value) => value !== undefined)) {
+				db.update(logEntries).set(changes).where(owned(userId, id)).run();
+			}
+			return true;
+		},
+		{ behavior: 'immediate' }
+	);
+}
+
+/** Returns false if the person has no such entry. */
+export function removeEntry(db: Db, userId: number, id: string): boolean {
+	return db.delete(logEntries).where(owned(userId, id)).run().changes > 0;
+}
+
+const owned = (userId: number, id: string) =>
+	and(eq(logEntries.userId, userId), eq(logEntries.id, id));

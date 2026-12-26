@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { openDatabase, type Db } from '../db';
-import { addLogEntry } from '../db/log';
+import { addLogEntry } from '../log/entries';
 import { cofidFoods, cofidServings, logEntries } from '../db/schema';
 import { addUser } from '../db/testing';
 import { cofidData, cofidPortions, loadCofidFoods, type CofidFood } from './cofid';

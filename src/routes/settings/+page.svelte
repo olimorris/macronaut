@@ -3,10 +3,15 @@
 	import { readAppearance, setAppearance, type Appearance } from '#lib/ui/appearance.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
+	import { sendForm } from '#lib/ui/forms.ts';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
+	import TimeZone from '#lib/ui/TimeZone.svelte';
+	import Targets from './Targets.svelte';
 
-	let { data } = $props();
+	let { data, form } = $props();
+
+	let mainNumberForm: HTMLFormElement;
 
 	// The server can't know the choice, so nothing is selected until the page is in the browser.
 	let appearance = $state<Appearance>();
@@ -20,6 +25,8 @@
 	<title>Settings - Macronaut</title>
 </svelte:head>
 
+<TimeZone known={data.timeZone} />
+
 <PageHeader title="Settings">
 	{#snippet actions()}
 		<Button variant="round" href="/" label="Close settings" class="phone-only">
@@ -27,6 +34,28 @@
 		</Button>
 	{/snippet}
 </PageHeader>
+
+<section>
+	<h2>Main number</h2>
+	<form
+		method="POST"
+		action="?/mainNumber"
+		bind:this={mainNumberForm}
+		{@attach sendForm({ reset: false })}
+	>
+		<Switch
+			label="Main number"
+			name="mainNumber"
+			options={[
+				{ value: 'left', label: 'Calories left' },
+				{ value: 'eaten', label: 'Calories eaten' }
+			]}
+			value={data.mainNumber}
+			onchange={() => mainNumberForm.requestSubmit()}
+		/>
+	</form>
+	<p>Shown in the ring on Today. Tap the ring to see the other one.</p>
+</section>
 
 <section>
 	<h2>Appearance</h2>
@@ -41,6 +70,15 @@
 		onchange={setAppearance}
 	/>
 </section>
+
+<!-- Keyed, so the fields are filled again if "today" turns out to be another day. -->
+{#key data.today}
+	<Targets
+		targets={data.targets}
+		problems={form && 'problems' in form ? form.problems : undefined}
+		saved={Boolean(form && 'saved' in form)}
+	/>
+{/key}
 
 {#if data.isAdmin}
 	<section>

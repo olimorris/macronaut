@@ -1,9 +1,174 @@
 import { render } from 'svelte/server';
-import { expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { Device } from '#lib/server/auth/testing.ts';
+import { openDatabase, type Db } from '#lib/server/db/index.ts';
+import { addUser } from '#lib/server/db/testing.ts';
+import { setGoal } from '#lib/server/goals/goals.ts';
+import { setMainNumber } from '#lib/server/goals/preferences.ts';
+import { addLogEntry } from '#lib/server/log/entries.ts';
+import type { PageData } from './$types';
+import { load } from './+page.server.ts';
 import Page from './+page.svelte';
 
-test('the home page shows the name Macronaut', () => {
-	const { body } = render(Page);
+let db: Db;
+let ann: number;
 
-	expect(body).toContain('Macronaut');
+vi.mock(import('#lib/server/db/index.ts'), async (original) => ({
+	...(await original()),
+	getDb: () => db
+}));
+
+beforeEach(() => {
+	db = openDatabase(':memory:');
+	ann = addUser(db);
+	vi.useFakeTimers({ now: new Date('2026-12-26T11:00:00Z') });
+});
+
+afterEach(() => {
+	vi.useRealTimers();
+	db.$client.close();
+});
+
+async function open(path = '/', { userId = ann, zone = 'Europe/London' } = {}) {
+	const device = new Device();
+	device.jar.set('time-zone', zone);
+	const event = device.event(path);
+	event.locals.user = { id: userId, username: 'Ann', role: 'member' };
+	return (await load(event as unknown as Parameters<typeof load>[0])) as PageData;
+}
+
+function add(day: string, values: Partial<Parameters<typeof addLogEntry>[1]> = {}) {
+	addLogEntry(db, {
+		userId: ann,
+		day,
+		meal: 'breakfast',
+		addedBy: 'person',
+		isEstimate: false,
+		name: 'Toast',
+		calories: 500,
+		protein: 10,
+		carbs: 20,
+		fat: 5,
+		...values
+	});
+}
+
+const show = (data: PageData) => render(Page, { props: { data } });
+/** The text on the page, without tags or Svelte's markers. */
+const text = (html: string) =>
+	html
+		.replace(/<!--.*?-->/g, '')
+		.replace(/<[^>]*>/g, ' ')
+		.replace(/\s+/g, ' ');
+
+test('the home page is titled Macronaut', async () => {
+	expect(show(await open()).head).toContain('<title>Macronaut</title>');
+});
+
+test('shows the day with its meals in order, and a way to the days either side', async () => {
+	add('2026-12-26', { meal: 'snacks', name: 'Yoghurt', calories: 160 });
+	add('2026-12-26', { name: 'Toast', calories: 230 });
+	add('2026-12-26', { name: 'Eggs', calories: 181 });
+
+	const data = await open();
+	const { body } = show(data);
+
+	expect(data.meals.map((meal) => [meal.label, meal.entries.map((e) => e.name)])).toEqual([
+		['Breakfast', ['Toast', 'Eggs']],
+		['Lunch', []],
+		['Dinner', []],
+		['Snacks', ['Yoghurt']]
+	]);
+	expect(text(body)).toContain('Sat 26 December');
+	expect(text(body)).toContain('Breakfast 411 Toast, Eggs');
+	expect(text(body)).toContain('Lunch Nothing logged yet');
+	expect(body).toContain('href="/?day=2026-12-25"');
+	expect(body).toContain('href="/?day=2026-12-27"');
+});
+
+test('unknown values are marked incomplete on every total that needs them', async () => {
+	add('2026-12-25', { calories: null });
+	add('2026-12-26');
+	add('2026-12-26', { calories: null, protein: null, carbs: null, fat: null });
+
+	const data = await open();
+	const page = text(show(data).body);
+
+	expect(data.week.at(-2)).toMatchObject({ calories: 0, incomplete: true });
+	expect(data.average).toEqual({ calories: 0, incomplete: true });
+	expect(page).toContain('Breakfast 500, incomplete');
+	expect(page).toContain('500 kcal eaten incomplete');
+	expect(page).toContain('Protein 10 g Incomplete');
+	expect(page).toContain('Saturated fat 0 g, incomplete');
+	expect(page).toContain('Salt 0 g, incomplete');
+	expect(page).toContain('Average 0 kcal, incomplete');
+	expect(page).toContain('Striped days are incomplete.');
+});
+
+test('the chart ends today whichever day is open, and averages earlier logged days', async () => {
+	add('2026-12-19', { calories: 9000 });
+	add('2026-12-20', { calories: 2000 });
+	add('2026-12-24', { calories: 3000 });
+	add('2026-12-26', { calories: 100 });
+
+	const data = await open('/?day=2026-12-01');
+
+	expect(data.week.map((day) => day.calories)).toEqual([2000, 0, 0, 0, 3000, 0, 100]);
+	expect(data.week.at(-1)?.day).toBe('2026-12-26');
+	expect(data.average).toEqual({ calories: 2500, incomplete: false });
+});
+
+describe('targets', () => {
+	test('with none, shows what was eaten and links to where they are set', async () => {
+		add('2026-12-26');
+
+		const { body } = show(await open());
+
+		expect(text(body)).toContain('500 kcal eaten');
+		expect(text(body)).toContain('Protein 10 g');
+		expect(body).toContain('href="/settings">Set your daily targets');
+		expect(body).not.toContain('progressbar');
+	});
+
+	test('shows the calories left, or eaten if that is the main number', async () => {
+		setGoal(db, ann, '2026-12-01', { calories: 2400, protein: 150, carbs: null, fat: 80 });
+		add('2026-12-26');
+
+		const left = text(show(await open()).body);
+		setMainNumber(db, ann, 'eaten');
+		const eaten = text(show(await open()).body);
+
+		expect(left).toContain('1,900 kcal left');
+		expect(left).toContain('Protein 10 / 150 g');
+		expect(left).toContain('Carbs 20 g');
+		expect(left).not.toContain('Set your daily targets');
+		expect(eaten).toContain('500 kcal eaten');
+	});
+});
+
+test.each([
+	['ahead of', 'Pacific/Kiritimati', '2026-12-27'],
+	['behind', 'Etc/GMT+12', '2026-12-25']
+])('for someone %s the server, the screen and chart use their date', async (_, zone, today) => {
+	add(today);
+
+	const data = await open('/', { zone });
+
+	expect(data.day).toBe(today);
+	expect(data.week.at(-1)).toMatchObject({ day: today, calories: 500 });
+});
+
+test('a day that is not a date shows today', async () => {
+	expect((await open('/?day=2026-02-30')).day).toBe('2026-12-26');
+});
+
+test("shows none of another person's entries or targets", async () => {
+	add('2026-12-26');
+	setGoal(db, ann, '2026-12-01', { calories: 2400, protein: 150, carbs: 270, fat: 80 });
+
+	const data = await open('/', { userId: addUser(db) });
+
+	expect(data.meals.flatMap((meal) => meal.entries)).toEqual([]);
+	expect(data.hasGoal).toBe(false);
+	expect(data.average).toBeNull();
 });

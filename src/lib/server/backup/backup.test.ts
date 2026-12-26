@@ -5,7 +5,7 @@ import Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createBackup, lastGoodBackup } from '.';
 import { openDatabase } from '../db';
-import { addLogEntry } from '../db/log';
+import { addLogEntry } from '../log/entries';
 import { logEntries, users } from '../db/schema';
 import { startNightlyBackups } from './nightly';
 

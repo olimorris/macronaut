@@ -7,15 +7,17 @@
 	interface Props {
 		/** Names the group for screen readers. */
 		label: string;
-		options: [Option, Option] | [Option, Option, Option];
+		options: [Option, Option] | [Option, Option, Option] | [Option, Option, Option, Option];
 		/** Nothing is selected while this is undefined. */
 		value?: Value;
 		onchange?: (value: Value) => void;
+		/** The field's name, when the switch is part of a form that's sent. */
+		name?: string;
 	}
 
-	let { label, options, value = $bindable(), onchange }: Props = $props();
+	const uid = $props.id();
 
-	const name = $props.id();
+	let { label, options, value = $bindable(), onchange, name = uid }: Props = $props();
 
 	function select(selected: Value) {
 		value = selected;
