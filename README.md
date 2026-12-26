@@ -7,7 +7,7 @@
 
 A nutrition and calorie tracker you host yourself. It's for people who want to log what they eat without handing their log to someone else's service: you, and a few people you invite.
 
-You need a Linux box with Docker, and to be comfortable with a terminal.
+You need a Linux box with Docker, and to be comfortable with a terminal. You can [try it on your own computer](docs/guide/install.md#try-it-on-your-own-computer) first.
 
 ## What it does
 
@@ -29,6 +29,18 @@ git clone https://github.com/olimorris/macronaut.git macronaut
 ```
 
 Caddy gets the certificate and serves the app over HTTPS, or you can use a Cloudflare Tunnel or your own proxy. There's no published image, so Docker builds it on your box.
+
+If you'd rather your AI agent installed it, paste this into Claude Code, Codex or similar, on your server or your own computer:
+
+```
+Install Macronaut, a self-hosted calorie tracker, on this machine. Follow the install guide: https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md
+
+- First look at this machine: the operating system, Docker, any proxy already running, ports in use and any Macronaut already installed
+- Ask me only what you can't find out, such as my domain and whether Cloudflare is in front. Then pick the matching setup from the guide, which includes trying it on my own computer
+- Ask before you install software or change anything that was already here, including another site's proxy config and firewall rules
+- Finish by checking the app is healthy. Then tell me the address to open and how to get the setup code
+- I'll create the admin account myself. Never ask for my password
+```
 
 ## Where to go next
 

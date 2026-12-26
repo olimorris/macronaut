@@ -1,13 +1,13 @@
 # Install Macronaut
 
-Macronaut runs on your own Linux box with Docker. There's no published image, so you clone the repo and Docker builds it there.
+Macronaut runs on your own Linux box with Docker. You can also [try it on your own computer](#try-it-on-your-own-computer) first. There's no published image, so you clone the repo and Docker builds it.
 
 Macronaut is a calorie and nutrition tracker. You log what you eat and see each day's meals and totals against your targets. Add food by searching or scanning a barcode, create your own foods and recipes, save meals, and invite other people.
 
 Go from here to your first logged food:
 
 1. [Get the code](#get-it)
-2. Follow one of the five [ways to serve it](#get-it)
+2. Follow one of the six [ways to run it](#get-it)
 3. [Create the admin account](#create-the-admin-account)
 4. [Log your first food](#log-your-first-food)
 
@@ -18,6 +18,8 @@ Go from here to your first logged food:
 - git
 - A domain you control
 
+To [try it on your own computer](#try-it-on-your-own-computer), you only need Docker 28 or later with Compose, and git. No Linux box or domain.
+
 ## Get it
 
 ```sh
@@ -26,7 +28,7 @@ cd macronaut
 cp .env.example .env
 ```
 
-Then pick one of these five and follow it:
+Then pick one of these six and follow it:
 
 | Setup                                                           | Use it when                                                |
 | --------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -35,6 +37,7 @@ Then pick one of these five and follow it:
 | [Cloudflare Tunnel](#cloudflare-tunnel)                         | You don't want to open any ports                           |
 | [Your own proxy](#your-own-proxy)                               | You already run nginx, Traefik or another proxy on the box |
 | [Your own proxy in Docker](#your-own-proxy-in-docker)           | You already run Caddy or another proxy in a container      |
+| [On your own computer](#try-it-on-your-own-computer)            | You want to try it, without a domain                       |
 
 Once it's running, [create the admin account](#create-the-admin-account).
 
@@ -196,6 +199,30 @@ In Cloudflare, set the SSL/TLS encryption mode to "Full (strict)". Caddy may log
 
 This is only safe when nothing but Cloudflare can reach your proxy. Otherwise anyone who finds your box's address can send that header themselves and fake their own. Allow your proxy's ports only from [Cloudflare's addresses](https://www.cloudflare.com/ips/), with a firewall that Docker's ports obey, such as your hosting provider's. `ufw` may do nothing. Then [test it](#test-your-firewall). If your proxy also has to take visitors directly, for another site, leave `ADDRESS_HEADER` unset. The app then sees every visitor as your proxy.
 
+## Try it on your own computer
+
+This runs Macronaut at `http://localhost:6227`, with no domain or certificate. It's for trying it out. I've tested it on a Mac with Docker Desktop and Chrome.
+
+1. In `.env`, set:
+
+   ```sh
+   COMPOSE_FILE=compose.yaml:compose.no-caddy.yaml
+   ORIGIN=http://localhost:6227
+   ```
+
+2. Run `docker compose up -d`
+3. Open `http://localhost:6227`, then [create the admin account](#create-the-admin-account)
+
+The address in your browser has to match `ORIGIN` exactly, or every form is refused. `http://127.0.0.1:6227` won't work. If you [change the port](#change-the-port), change `ORIGIN` too.
+
+What doesn't work this way:
+
+- Other devices, including your phone, can't reach it. So you can't put it on your phone
+- Safari can't sign in, because it doesn't keep the sign-in cookie without HTTPS. Use Chrome or Firefox
+- The Claude app can't [connect](connect-claude.md), because it can't reach your computer
+
+Windows hasn't been tested. Compose separates the files in `COMPOSE_FILE` with `;` there, not `:`.
+
 ## Test your firewall
 
 If you've allowed ports 80 and 443 only from Cloudflare, run this from another computer, with your domain and your server's IP address:
@@ -228,7 +255,7 @@ While there are no accounts, Macronaut prints a setup code in its log each time 
 
    If there's more than one, use the last. A restart makes a new code, and the old one stops working
 
-2. Open your domain in a browser. It takes you to the setup page
+2. Open your domain in a browser, or `http://localhost:6227` on your own computer. It takes you to the setup page
 3. Enter the code, a username and a password of at least 15 characters. The email is optional. It's only another way to sign in
 4. Press **Create account**
 
@@ -257,13 +284,13 @@ Next, [put Macronaut on your phone](phone.md). The [guide index](README.md) list
 
 ## Change the port
 
-With [Cloudflare Tunnel](#cloudflare-tunnel) or [Your own proxy](#your-own-proxy), the app is published on port 6227 of the box. To use another, set it in `.env`:
+With [Cloudflare Tunnel](#cloudflare-tunnel), [Your own proxy](#your-own-proxy) or [on your own computer](#try-it-on-your-own-computer), the app is published on port 6227. To use another, set it in `.env`:
 
 ```sh
 PUBLISHED_PORT=8080
 ```
 
-Run `docker compose up -d` again, and point your tunnel or proxy at the new port. The other setups publish no port for the app, so this does nothing there, and `macronaut:6227` stays as it is.
+On your own computer, set `ORIGIN=http://localhost:8080` too. Run `docker compose up -d` again, and point your tunnel or proxy at the new port. The other setups publish no port for the app, so this does nothing there, and `macronaut:6227` stays as it is.
 
 ## Open Food Facts
 
@@ -289,7 +316,7 @@ All of these go in `.env`. After changing it, run `docker compose up -d` again.
 | `PROXY_NETWORK`           | The Docker network your proxy's container is on                                                                                                     |
 | `ADDRESS_HEADER`          | The header your proxy puts the visitor's address in. Unset, the app ignores these headers                                                           |
 | `XFF_DEPTH`               | With `x-forwarded-for`, how many proxies you trust. Unset means 1                                                                                   |
-| `ORIGIN`                  | The address people open, with `https://`. Needed to [connect Claude](connect-claude.md), or if your proxy can't pass the `Host` header on           |
+| `ORIGIN`                  | The URL people open. Needed for [local use](#try-it-on-your-own-computer) (`http://`) and [Claude](connect-claude.md), or if `Host` is lost         |
 | `OPEN_FOOD_FACTS_CONTACT` | How Open Food Facts can reach you. It's sent to them with every request. Unset, nothing is sent. See [Open Food Facts](#open-food-facts)            |
 | `SMTP_HOST`               | Your mail service's server, for emailing invites. Email is off unless all five `SMTP_` settings are set. See [Set up email](people.md#set-up-email) |
 | `SMTP_PORT`               | The mail server's port. 465 uses TLS from the start, and on any other the server has to offer STARTTLS                                              |
