@@ -115,7 +115,8 @@ export function saveFix(db: Db, userId: number, foodId: number, values: FoodValu
 				if (fix?.madeUnknown.includes(nutrient)) madeUnknown.push(nutrient);
 			} else if (value === null) {
 				corrected[nutrient] = null;
-				madeUnknown.push(nutrient);
+				// If the food doesn't give a value either, clearing it only removes the correction.
+				if (original[nutrient] !== null) madeUnknown.push(nutrient);
 			} else {
 				// Compared as a form shows them, so typing the shown value back removes the correction.
 				const same = editable(value) === editable(original[nutrient]);

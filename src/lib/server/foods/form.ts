@@ -5,7 +5,7 @@ import { forAmount } from '../../ui/portion.ts';
 import type { CreatedValues } from './manage.ts';
 import type { Portion } from './sources.ts';
 
-/** What's wrong, by field. A portion's row is `portion-0` and so on. */
+/** What's wrong, by field. A portion's fields end in its row, such as `portion-name-0`. */
 export type Problems = Record<string, string>;
 
 /**
@@ -62,11 +62,11 @@ export function readFood(
 		// A row left empty is one they didn't fill in.
 		if (!portion && !amount) return;
 		const size = parseNumber(amount);
-		if (!portion) problems[`portion-${row}`] = 'Name this portion.';
+		if (!portion) problems[`portion-name-${row}`] = 'Name this portion.';
 		else if (size === null || !(size > 0)) {
-			problems[`portion-${row}`] = 'Enter its weight or volume, above 0.';
+			problems[`portion-amount-${row}`] = 'Enter its weight or volume, above 0.';
 		} else if (portions.some((other) => other.name === portion)) {
-			problems[`portion-${row}`] = 'Two portions have this name.';
+			problems[`portion-name-${row}`] = 'Two portions have this name.';
 		} else portions.push({ name: portion, multiplier: size / 100 });
 	});
 

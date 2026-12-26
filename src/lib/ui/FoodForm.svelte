@@ -167,6 +167,7 @@
 							label="Portion name"
 							name="portion-name"
 							autocomplete="off"
+							error={problems[`portion-name-${row}`]}
 							bind:value={portion.name}
 						/>
 						<TextField
@@ -175,7 +176,7 @@
 							name="portion-amount"
 							inputmode="decimal"
 							autocomplete="off"
-							error={problems[`portion-${row}`]}
+							error={problems[`portion-amount-${row}`]}
 							bind:value={portion.amount}
 						/>
 					</div>

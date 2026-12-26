@@ -267,6 +267,17 @@ describe('fixing an Open Food Facts food', () => {
 		expect(db.select().from(offFixes).all()).toEqual([]);
 	});
 
+	test('clearing a value the food never gave drops the correction', async () => {
+		await send('save', 'off', bar, { ...asShown, protein: '9' });
+		expect(found('oat')).toMatchObject({ protein: 9, fixed: true });
+
+		await send('save', 'off', bar, { ...asShown, protein: '' });
+
+		expect(found('oat')).toMatchObject({ protein: null, fixed: false });
+		db.update(offFoods).set({ protein: 7 }).run();
+		expect(found('oat')).toMatchObject({ protein: 7 });
+	});
+
 	test('takes values per serving', async () => {
 		// Untouched fields show the food's values for the serving.
 		await send('save', 'off', bar, {
@@ -372,7 +383,12 @@ describe('reading the form', () => {
 		['no unit', { name: 'A' }, 'per'],
 		['a value that is not a number', { name: 'A', per: 'g', fat: 'lots' }, 'fat'],
 		['per serving with no weight', { name: 'A', per: 'g', basis: 'serving' }, 'serving'],
-		['a portion with no size', { name: 'A', per: 'g', 'portion-name': 'x' }, 'portion-0'],
+		['a portion with no size', { name: 'A', per: 'g', 'portion-name': 'x' }, 'portion-amount-0'],
+		[
+			'a portion with no name',
+			{ name: 'A', per: 'g', 'portion-amount': '4', 'portion-name': '' },
+			'portion-name-0'
+		],
 		['a barcode with letters', { name: 'A', per: 'g', barcode: 'abc' }, 'barcode']
 	])('refuses %s', (_, fields, field) => {
 		expect(read(fields as Record<string, string>)).toHaveProperty(`problems.${field}`);
@@ -388,6 +404,6 @@ describe('reading the form', () => {
 				['portion-name', 'x'],
 				['portion-amount', '2']
 			])
-		).toHaveProperty('problems.portion-1');
+		).toHaveProperty('problems.portion-name-1');
 	});
 });
