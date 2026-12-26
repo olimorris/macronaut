@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { openDatabase, type Db } from '../db/index.ts';
-import { connections, keys, sessions, signInLimits, users } from '../db/schema.ts';
+import { connections, keys, sessions, signInLimits, users, weightCodes } from '../db/schema.ts';
 import { createKey } from '../keys/keys.ts';
+import { createWeightCode } from '../keys/weight-codes.ts';
 import { startConnection } from '../oauth/connections.ts';
 import { checkPassword, finishSignIn } from './sign-in.ts';
 import { addAccount, Device, PASSWORD } from './testing.ts';
@@ -44,9 +45,11 @@ const NEW_PASSWORD = 'a new password, with spaces ';
 
 /** Everything the command could change. */
 const everything = () =>
-	[users, sessions, connections, keys, signInLimits].map((table) => db.select().from(table).all());
+	[users, sessions, connections, keys, weightCodes, signInLimits].map((table) =>
+		db.select().from(table).all()
+	);
 
-/** Signs Ann and Ben in and gives each a connection and a key, then has someone guess at Ann's account until it makes them wait. */
+/** Signs Ann and Ben in and gives each a connection, a key and a weight code, then has someone guess at Ann's account until it makes them wait. */
 async function signInThenGuess() {
 	const [ann, ben] = [await addAccount(db, 'Ann'), await addAccount(db, 'Ben')];
 	const device = new Device();
@@ -55,6 +58,7 @@ async function signInThenGuess() {
 	for (const { id: userId } of [ann, ben]) {
 		startConnection(db, { userId, appId: 'app', appName: 'App', scope: 'log:read' });
 		createKey(db, { userId, name: 'Laptop', scope: 'log:read' });
+		createWeightCode(db, userId, 'Scale');
 	}
 	for (const login of ['ann', 'ann@example.com']) {
 		for (let i = 0; i < 5; i++) {
@@ -72,7 +76,7 @@ test.each(['ANN', 'ann@example.com'])('resets the password of %s', async (login)
 
 	expect(status).toBe(0);
 	expect(stdout).toMatch(/connection and key .* ended/);
-	for (const table of [sessions, connections, keys]) {
+	for (const table of [sessions, connections, keys, weightCodes]) {
 		expect(db.select({ userId: table.userId }).from(table).all()).toEqual([{ userId: ben.id }]);
 	}
 	const check = (from: Device, name: string, password: string) =>

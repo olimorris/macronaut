@@ -43,6 +43,10 @@ The average in "Last 7 days" leaves today out until you mark it complete. Past d
 
 Type in your weight and Today shows the latest one. Press it for a chart over time and a history, where you can correct or delete any weight. Each person picks kg, pounds, or stone and pounds in Settings. Changing the unit doesn't change what's saved. [Removing someone's account](docs/guide/people.md#remove-someone) deletes their weights.
 
+### From a scale
+
+Step on a Withings scale and IFTTT can send the weight to Macronaut for you. Anything else that can send a JSON request works too. Your install has to be reachable from the internet, and IFTTT and Withings see the weight. It hasn't been tested with a real scale yet. The [scale guide](docs/guide/scale.md) has the setup.
+
 ## Scan barcodes
 
 Press Scan on Today (or on Add food), point your phone at a packet, and press Add. You can type the barcode instead. The camera needs HTTPS.

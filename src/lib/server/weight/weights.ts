@@ -24,6 +24,17 @@ export function addWeight(
 	return db.insert(weights).values({ userId, kg, day, time, source }).returning().get();
 }
 
+/** Saves a weight that a device sent. If one with this ID is there already, it's left as it is. */
+export function addReading(
+	db: Db,
+	{ id, userId, kg, day, time }: Pick<Weight, 'id' | 'userId' | 'kg' | 'day' | 'time'>
+) {
+	db.insert(weights)
+		.values({ id, userId, kg, day, time, source: 'device' })
+		.onConflictDoNothing({ target: weights.id })
+		.run();
+}
+
 /** Every weight a person has, newest first. */
 export const allWeights = (db: Db, userId: number): Weight[] => newestFirst(db, userId).all();
 

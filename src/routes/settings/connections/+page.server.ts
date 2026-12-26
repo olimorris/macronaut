@@ -1,6 +1,11 @@
 import { fail } from '@sveltejs/kit';
 import { getDb } from '#lib/server/db/index.ts';
 import { createKey, endOwnKey, listKeys, MAX_NAME_LENGTH } from '#lib/server/keys/keys.ts';
+import {
+	createWeightCode,
+	endOwnWeightCode,
+	listWeightCodes
+} from '#lib/server/keys/weight-codes.ts';
 import { appAddresses } from '#lib/server/oauth/address.ts';
 import { endOwnConnection, listConnections } from '#lib/server/oauth/connections.ts';
 import { ADD_LOG, permissionLabel, PERMISSIONS } from '#lib/server/oauth/scopes.ts';
@@ -23,6 +28,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
 			...key,
 			permission: permissionLabel(scope)
 		})),
+		weightCodes: listWeightCodes(db, id),
 		permissions: PERMISSIONS,
 		maxNameLength: MAX_NAME_LENGTH,
 		twoFactor: hasTwoFactor(db, id),
@@ -59,6 +65,30 @@ export const actions: Actions = {
 		return { made: { ...result.done, name, canAdd: scope.split(' ').includes(ADD_LOG) } };
 	},
 
+	async makeWeightCode(event) {
+		const form = await event.request.formData();
+		const read = (name: string) => String(form.get(name) ?? '');
+		const name = read('name').trim();
+		const refuse = (problems: { name?: string; password?: string; code?: string }) =>
+			fail(400, { weightCode: { name, problems } });
+
+		// This goes first, so a slip in it doesn't use up a 2FA code.
+		const problem = nameProblem(name);
+		if (problem) return refuse({ name: problem });
+
+		const db = getDb();
+		const user = event.locals.user!;
+		const proof = { password: read('password'), code: read('code') };
+		const result = await withOwnProof(db, event, user, proof, () =>
+			createWeightCode(db, user.id, name)
+		);
+		if ('problems' in result) return refuse(result.problems);
+
+		// Set here for the same reason as in `makeKey`.
+		event.setHeaders({ 'cache-control': 'no-store' });
+		return { madeWeightCode: { ...result.done, name, username: user.username } };
+	},
+
 	async endConnection({ locals, request }) {
 		const id = String((await request.formData()).get('id'));
 		if (!endOwnConnection(getDb(), locals.user!.id, id)) return fail(404);
@@ -67,6 +97,11 @@ export const actions: Actions = {
 	async endKey({ locals, request }) {
 		const id = String((await request.formData()).get('id'));
 		if (!endOwnKey(getDb(), locals.user!.id, id)) return fail(404);
+	},
+
+	async endWeightCode({ locals, request }) {
+		const id = String((await request.formData()).get('id'));
+		if (!endOwnWeightCode(getDb(), locals.user!.id, id)) return fail(404);
 	}
 };
 

@@ -24,6 +24,8 @@ const publicPaths = [
 	'/.well-known/oauth-authorization-server',
 	'/oauth/token',
 	'/oauth/revoke',
+	// Takes weights from a scale. It asks for a weight code instead.
+	'/api/weight',
 	// An empty page that starts the app without a connection. It's built with nobody signed in.
 	'/offline'
 ];

@@ -12,7 +12,7 @@ import { keys } from '../db/schema.ts';
 const MINUTE = 60 * 1000;
 
 /** Marks a key as Macronaut's, for people and for tools that look for leaked secrets. */
-const PREFIX = 'macronaut_';
+export const PREFIX = 'macronaut_';
 
 export const MAX_NAME_LENGTH = 50;
 

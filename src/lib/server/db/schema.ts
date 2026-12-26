@@ -239,6 +239,24 @@ export const keys = sqliteTable(
 	(t) => [index('keys_user').on(t.userId)]
 );
 
+/** Codes a person has made for sending weights to `/api/weight`. They open nothing else (ADR 0028). */
+export const weightCodes = sqliteTable(
+	'weight_codes',
+	{
+		/** Random, but not a secret: it opens nothing. */
+		id: text('id').primaryKey().$defaultFn(randomUUID),
+		userId: userId(),
+		/** What the person called it. */
+		name: text('name').notNull(),
+		/** The code itself is shown once and never stored, so a copy of the database opens nothing. */
+		tokenHash: text('token_hash').notNull().unique(),
+		createdAt: createdAt(),
+		/** Null until it's used. */
+		lastUsedAt: integer('last_used_at', { mode: 'timestamp_ms' })
+	},
+	(t) => [index('weight_codes_user').on(t.userId)]
+);
+
 export const cofidFoods = sqliteTable(
 	'cofid_foods',
 	{ ...food(), code: text('code').notNull().unique() },
@@ -418,6 +436,7 @@ export const logEntries = sqliteTable(
 export const weights = sqliteTable(
 	'weights',
 	{
+		/** A UUID. A device's is worked out from its reading, so a repeat isn't saved (ADR 0028). */
 		id: text('id').primaryKey().$defaultFn(randomUUID),
 		userId: userId(),
 		kg: real('kg').notNull(),
