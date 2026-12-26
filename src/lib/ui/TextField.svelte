@@ -141,7 +141,7 @@
 	}
 
 	@media (min-width: 768px) {
-		.search input {
+		:global(:where(:root:not([data-layout='split']))) .search input {
 			height: 3.25rem;
 			padding: 0 18px;
 			border-radius: var(--radius-medium);

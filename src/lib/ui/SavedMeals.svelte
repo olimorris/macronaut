@@ -175,7 +175,7 @@
 	}
 
 	@media (min-width: 768px) {
-		.new {
+		:global(:where(:root:not([data-layout='split']))) .new {
 			margin-top: 0;
 		}
 	}

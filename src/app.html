@@ -2,7 +2,10 @@
 <html lang="en">
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual"
+		/>
 		<meta name="text-scale" content="scale" />
 		<link rel="icon" href="%sveltekit.assets%/favicon.svg" type="image/svg+xml" />
 		<link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
@@ -34,6 +37,45 @@
 			} catch {
 				// Storage is blocked, so follow the device.
 			}
+		</script>
+		<script>
+			// Picks a folding phone's layout from the space and the safe areas, and sets it as
+			// data-layout on <html>. Without the attribute, screens use the phone and desktop layouts.
+			// The rules are in docs/adr.
+			(() => {
+				const root = document.documentElement;
+				// The only way for a script to read a safe area.
+				const probe = document.createElement('div');
+				probe.style.cssText =
+					'position:fixed;visibility:hidden;pointer-events:none;width:0;height:0;padding-right:env(safe-area-inset-right,0px)';
+				root.append(probe);
+				const fits = (query) => matchMedia(query).matches;
+				let width = 0;
+				let height = 0;
+
+				function choose() {
+					// An on-screen keyboard can make the page shorter. That isn't a fold.
+					const typing = document.activeElement?.matches('input, textarea');
+					if (typing && root.clientWidth === width && root.clientHeight < height) return;
+					width = root.clientWidth;
+					height = root.clientHeight;
+
+					const strip = parseFloat(getComputedStyle(probe).paddingRight) > 0;
+					const tall = fits('(min-height: 500px)');
+					const wide = fits('(min-width: 768px)');
+					let layout;
+					if (strip && tall) layout = wide ? 'split' : 'column';
+					else if (!strip && tall && !wide && fits('(min-width: 600px)')) layout = 'upright';
+
+					if (layout) root.dataset.layout = layout;
+					else delete root.dataset.layout;
+				}
+
+				choose();
+				addEventListener('resize', choose);
+				// A safe area can move without the size changing.
+				new ResizeObserver(choose).observe(probe, { box: 'border-box' });
+			})();
 		</script>
 		%sveltekit.head%
 	</head>

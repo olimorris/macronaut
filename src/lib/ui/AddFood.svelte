@@ -345,18 +345,48 @@
 
 	/* On a phone the panel sits at the bottom of the screen. */
 	.sheet {
-		margin: auto calc(-1 * var(--space-5)) calc(-1 * (var(--space-7) + var(--safe-bottom)));
-		padding: var(--space-7) var(--space-5) calc(var(--space-7) + var(--safe-bottom));
+		margin: auto calc(-1 * var(--page-pad-right)) calc(-1 * var(--page-pad-bottom))
+			calc(-1 * var(--page-pad-left));
+		padding: var(--space-7) var(--page-pad-right) var(--page-pad-bottom) var(--page-pad-left);
 		border-top: 1px solid var(--color-line);
 		border-radius: 28px 28px 0 0;
 	}
 
-	@media (min-width: 768px) {
-		.other-ways {
-			margin-top: 0;
+	:global(:root[data-layout]) .screen {
+		max-width: none;
+	}
+
+	:global(:root:is([data-layout='column'], [data-layout='split'])) {
+		.screen {
+			gap: var(--space-5);
+
+			/* Tighter rows, so that more foods show. */
+			section :global(.row) {
+				padding: 9px 0;
+			}
+
+			section :global(.title) {
+				font-size: var(--text-medium);
+			}
+		}
+
+		h1 {
+			font-size: 1.5rem;
 		}
 
 		.sheet {
+			--panel-gap: 14px;
+
+			padding-top: var(--space-5);
+		}
+	}
+
+	@media (min-width: 768px) {
+		:global(:where(:root:not([data-layout='split']))) .other-ways {
+			margin-top: 0;
+		}
+
+		:global(:where(:root:not([data-layout='split']))) .sheet {
 			margin: 0;
 			border: 1px solid var(--color-line);
 			border-radius: 28px;

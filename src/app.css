@@ -53,6 +53,9 @@
 	--safe-right: env(safe-area-inset-right, 0px);
 	--safe-bottom: env(safe-area-inset-bottom, 0px);
 	--safe-left: env(safe-area-inset-left, 0px);
+
+	/* The navigation column of a folding phone's layouts, in the camera's strip. */
+	--side-column: max(5.25rem, var(--safe-right));
 }
 
 /* Set on <html> once someone picks Light or Dark. Without it the device decides. */
@@ -125,9 +128,15 @@ button {
 	white-space: nowrap;
 }
 
-/* The sidebar layout starts at 768px. Components use the same width in their media queries. */
+/*
+ * The sidebar layout starts at 768px. Components use the same width in their media queries, and
+ * leave out a folding phone opened on its side, which is that wide and keeps the phone's styles.
+ *
+ * A folding phone's layouts are `data-layout` on <html>, set by the script in app.html: "column" is
+ * closed, "split" is open on its side, and "upright" is open upright.
+ */
 @media (min-width: 768px) {
-	.phone-only {
+	:root:not([data-layout='split']) .phone-only {
 		display: none !important;
 	}
 }
@@ -135,5 +144,68 @@ button {
 @media (max-width: 767.98px) {
 	.wide-only {
 		display: none !important;
+	}
+}
+
+:root[data-layout='split'] .wide-only {
+	display: none !important;
+}
+
+/*
+ * Open on its side, the day is on the left and everything else on the right, each scrolling by
+ * itself. Elsewhere these wrappers aren't there, as far as the layout goes.
+ */
+.split,
+.split-main {
+	display: contents;
+}
+
+.split-day {
+	display: none;
+}
+
+:root[data-layout='split'] {
+	.split {
+		display: grid;
+		flex: 1;
+		grid-template-columns: calc(50vw - var(--safe-left)) minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr);
+		min-height: 0;
+	}
+
+	.split-day,
+	.split-main {
+		--page-pad-top: var(--space-6);
+		--page-pad-left: var(--space-6);
+		--page-pad-right: var(--space-6);
+		--page-pad-bottom: max(var(--space-10), calc(var(--safe-bottom) + var(--space-4)));
+
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-5);
+		min-width: 0;
+		overflow-y: auto;
+		padding: var(--page-pad-top) var(--page-pad-right) var(--page-pad-bottom) var(--page-pad-left);
+	}
+
+	.split-main {
+		--page-pad-right: var(--space-3);
+	}
+
+	.split-day {
+		--color-step: var(--color-bg);
+
+		background: var(--color-soft);
+	}
+
+	/* The screen is as tall as the window, so that its two sides scroll and it doesn't. */
+	.column:has(.split) {
+		height: 100dvh;
+
+		main {
+			gap: 0;
+			min-height: 0;
+			padding: 0;
+		}
 	}
 }

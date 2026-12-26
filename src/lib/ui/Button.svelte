@@ -120,8 +120,8 @@
 	}
 
 	@media (min-width: 768px) {
-		.large,
-		.filled.large {
+		:global(:where(:root:not([data-layout='split']))) .large,
+		:global(:where(:root:not([data-layout='split']))) .filled.large {
 			min-height: 3.25rem;
 			padding: 0 var(--space-6);
 			border-radius: var(--radius-medium);

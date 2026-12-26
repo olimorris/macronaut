@@ -263,7 +263,7 @@
 	.panel {
 		display: flex;
 		flex-direction: column;
-		gap: 22px;
+		gap: var(--panel-gap, 22px);
 	}
 
 	.heading {
@@ -405,5 +405,26 @@
 	dd.unknown {
 		font-size: var(--text-medium);
 		line-height: 1.5;
+	}
+
+	/* A folding phone, closed or open on its side, is short: each number sits beside its name. */
+	:global(:root:is([data-layout='column'], [data-layout='split'])) dl {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+
+		div {
+			flex-direction: row-reverse;
+			align-items: baseline;
+			gap: var(--space-1);
+		}
+
+		dt {
+			text-transform: lowercase;
+		}
+
+		dd {
+			font-size: var(--text-base);
+		}
 	}
 </style>

@@ -4,7 +4,9 @@ export interface NavLink {
 	href: PageRouteId;
 	label: string;
 	/** Where the link shows. */
-	places: ('sidebar' | 'bottom-bar')[];
+	/** "column" is the navigation column of a folding phone, whose links need an `icon`. */
+	places: ('sidebar' | 'bottom-bar' | 'column')[];
+	icon?: 'today' | 'add';
 	/** The filled style in the middle of the bottom bar, as for "Add food" in the mockups. */
 	prominent?: boolean;
 }
@@ -14,10 +16,16 @@ export const settingsLink: NavLink = { href: '/settings', label: 'Settings', pla
 
 /** Every navigation link, in the order shown. */
 export const links: NavLink[] = [
-	{ href: '/', label: 'Today', places: ['sidebar', 'bottom-bar'] },
+	{ href: '/', label: 'Today', places: ['sidebar', 'bottom-bar', 'column'], icon: 'today' },
 	{ href: '/foods', label: 'Foods', places: ['sidebar'] },
 	{ href: '/recipes', label: 'Recipes', places: ['sidebar'] },
-	{ href: '/add', label: 'Add food', places: ['bottom-bar'], prominent: true },
+	{
+		href: '/add',
+		label: 'Add food',
+		places: ['bottom-bar', 'column'],
+		prominent: true,
+		icon: 'add'
+	},
 	settingsLink
 ];
 
@@ -36,3 +44,6 @@ export const pagesWithoutBottomBar: PageRouteId[] = [
 	'/settings',
 	'/today/entry/[id]'
 ];
+
+/** The query that makes "Add food" add to the day on screen, given that day. */
+export const dayQuery = (day: string | null | undefined) => (day ? (`?day=${day}` as const) : '');

@@ -57,6 +57,18 @@
 		z-index: 1;
 	}
 
+	/* Clear of the navigation column, which has no bar below it. */
+	:global(:root:is([data-layout='column'], [data-layout='split'])) .place {
+		right: calc(var(--side-column) + var(--space-3));
+		bottom: calc(var(--space-7) + var(--safe-bottom));
+		left: calc(var(--space-4) + var(--safe-left));
+	}
+
+	/* Over the right side, so that the day stays in view. */
+	:global(:root[data-layout='split']) .place {
+		left: calc(50vw + var(--space-4));
+	}
+
 	.notice {
 		display: flex;
 		align-items: center;
@@ -94,7 +106,7 @@
 	}
 
 	@media (min-width: 768px) {
-		.place {
+		:global(:where(:root:not([data-layout='split']))) .place {
 			right: var(--space-10);
 			bottom: var(--space-7);
 			left: auto;
