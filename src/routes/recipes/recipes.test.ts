@@ -20,6 +20,7 @@ import { listMeals, saveMeal } from '#lib/server/meals/index.ts';
 import { findRecipe, listRecipes } from '#lib/server/recipes/index.ts';
 import { actions as addActions, load as loadAdd } from '../add/+page.server.ts';
 import { actions as recipeActions, load as loadRecipe } from './[id]/+page.server.ts';
+import RecipeEditor from './RecipeEditor.svelte';
 import RecipePage from './[id]/+page.svelte';
 import { actions as editActions, load as loadEdit } from './[id]/edit/+page.server.ts';
 import { actions as newActions } from './new/+page.server.ts';
@@ -199,6 +200,19 @@ describe('creating', () => {
 			])
 		).toEqual(['Kidney beans']);
 	});
+});
+
+test('an ingredient with a brand has it on the page and in the editor', async () => {
+	const id = await chilli();
+	db.update(offFoods).set({ brand: 'Butchers' }).run();
+	const recipe = findRecipe(db, ann, id)!;
+
+	const page = render(RecipePage, { props: { data: { recipe } as never } }).body;
+	const editor = render(RecipeEditor, { props: { title: 'Edit', recipe, back: '/' } }).body;
+
+	expect(page).toContain('>Butchers Beef mince<');
+	expect(editor).toContain('>Butchers Beef mince<');
+	expect(editor).toContain('aria-label="Remove Butchers Beef mince"');
 });
 
 describe('nutrition', () => {

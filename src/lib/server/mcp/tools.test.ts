@@ -259,6 +259,43 @@ describe('search_foods', () => {
 		expect(await seen(ben)).toMatchObject({ name: 'Oat bar', per100: { calories: 40 } });
 	});
 
+	test('a brand is in its own field, and in the name of what is logged', async () => {
+		const add = (barcode: string, brand: string | null) =>
+			db
+				.insert(offFoods)
+				.values({ barcode, brand, name: 'Sour crisps', per: 'g' })
+				.returning()
+				.get().id;
+		const [branded, none, older] = [add('1', 'Pringles'), add('2', ''), add('3', null)];
+		const items = [branded, none].map((foodId) => ({
+			kind: 'food' as const,
+			source: 'off' as const,
+			foodId,
+			amount: 30
+		}));
+		saveMeal(db, ann, { name: 'Crisps', items });
+
+		const { data } = await call('search_foods', { query: 'crisps' });
+
+		const brands = data.foods.map((food: object) => [
+			(food as { id: string }).id,
+			(food as { name: string }).name,
+			'brand' in food ? food.brand : 'left out'
+		]);
+		expect(brands.sort()).toEqual([
+			[`off-${branded}`, 'Sour crisps', 'Pringles'],
+			[`off-${none}`, 'Sour crisps', 'left out'],
+			[`off-${older}`, 'Sour crisps', 'left out']
+		]);
+		expect(data.savedMeals[0].items).toEqual([
+			{ name: 'Sour crisps', brand: 'Pringles', amount: '30 g' },
+			{ name: 'Sour crisps', amount: '30 g' }
+		]);
+
+		const logged = await call('log_food', riceCall({ id: `off-${branded}` }));
+		expect(logged.data.entries).toMatchObject([{ name: 'Pringles Sour crisps' }]);
+	});
+
 	test('credits Open Food Facts when a match is from there, and only then', async () => {
 		db.insert(offFoods).values({ barcode: '1', name: 'Oat bar', per: 'g', calories: 40 }).run();
 		const notes = async (query: string) =>

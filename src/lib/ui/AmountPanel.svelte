@@ -6,6 +6,7 @@
 	import type { FoodResult } from '#lib/server/foods/search.ts';
 	import { ask } from './ask.ts';
 	import Button from './Button.svelte';
+	import { foodName } from './food-name.ts';
 	import { editable, parseNumber, whole } from './format.ts';
 	import { MEAL_LABELS, type Meal } from './meals.ts';
 	import OffCredit from './OffCredit.svelte';
@@ -145,7 +146,7 @@
 
 <form class="panel" onsubmit={add} novalidate>
 	<div class="heading">
-		<h2>{food.name}</h2>
+		<h2>{foodName(food)}</h2>
 		<span class="quiet">
 			{food.calories === null ? 'Calories unknown' : `${whole(food.calories)} kcal`} per 100 {food.per}{SOURCES[
 				food.source

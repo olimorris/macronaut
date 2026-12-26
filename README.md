@@ -49,7 +49,7 @@ Press Scan on Today (or on Add food), point your phone at a packet, and press Ad
 
 If you've logged the food before, the amount starts at what you last had. Pick the meal at the top of the screen, and it stays picked for the next packets. The scan screen stays open after Add, so just point at the next packet. It lists what you've added, each with Undo, and Done takes you back to the day.
 
-The first time anyone on your install scans a product, Macronaut looks it up in Open Food Facts and saves it. After that it comes from your own database. If nobody has the product, you can create it with the barcode filled in.
+The first time anyone on your install scans a product, Macronaut looks it up in Open Food Facts and saves it. After that it comes from your own database. Products saved before Macronaut kept brands are looked up once more, to add the brand. If nobody has the product, you can create it with the barcode filled in.
 
 You can also press "Search Open Food Facts" under your search results. It's never searched while you type. Your whole install can look up 15 products and make 10 searches a minute, which are Open Food Facts' own limits.
 

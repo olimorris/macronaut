@@ -22,7 +22,13 @@ export const PRODUCT_FIELDS = [
 /** Anyone can edit the data, so nothing is assumed about its types. */
 export type RawProduct = Record<string, unknown>;
 
-export type Product = Nutrition & { name: string; per: 'g' | 'ml'; portions: Portion[] };
+export type Product = Nutrition & {
+	name: string;
+	/** Empty if Open Food Facts gives none. */
+	brand: string;
+	per: 'g' | 'ml';
+	portions: Portion[];
+};
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
@@ -119,6 +125,8 @@ export function readProduct(product: RawProduct): Product | null {
 	const per = readPer(product);
 	return {
 		name,
+		// Such as "Heinz, Kraft". The first is the one people know it by.
+		brand: text(product.brands).split(',')[0].trim(),
 		per,
 		calories: value('energy-kcal', 900),
 		protein: value('proteins'),

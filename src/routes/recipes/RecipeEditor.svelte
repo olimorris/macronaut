@@ -7,6 +7,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import ChevronIcon from '#lib/ui/ChevronIcon.svelte';
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
+	import { foodName } from '#lib/ui/food-name.ts';
 	import FoodSearch from '#lib/ui/FoodSearch.svelte';
 	import { editable } from '#lib/ui/format.ts';
 	import { sendForm } from '#lib/ui/forms.ts';
@@ -51,9 +52,10 @@
 	/** A food that's gone can't be saved again. */
 	let broken = $derived(ingredients.some(({ food }) => !food));
 
-	async function put(amount: number) {
+	/** `food` is the one that's open, with any newer values from refreshing it. */
+	async function put(amount: number, food: FoodResult) {
 		if (open?.view !== 'amount') return;
-		const { food, at } = open;
+		const { at } = open;
 		ingredients =
 			at === undefined
 				? [...ingredients, { key: made++, food, amount }]
@@ -107,7 +109,7 @@
 			{/if}
 			<div>
 				{#each ingredients as { key, food, amount } (key)}
-					{const what = $derived(food?.name ?? 'A food that no longer exists')}
+					{const what = $derived(food ? foodName(food) : 'A food that no longer exists')}
 					<ListRow
 						title={what}
 						detail={food

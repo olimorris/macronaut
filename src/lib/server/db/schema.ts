@@ -248,7 +248,15 @@ export const cofidFoods = sqliteTable(
 /** Open Food Facts data stays in its own `off_` tables, for licensing. */
 export const offFoods = sqliteTable(
 	'off_foods',
-	{ ...food(), barcode: text('barcode').notNull().unique() },
+	{
+		...food(),
+		barcode: text('barcode').notNull().unique(),
+		/**
+		 * Kept apart from the name (ADR 0027). Null means it was saved before brands were kept, and an
+		 * empty string that Open Food Facts gives none.
+		 */
+		brand: text('brand')
+	},
 	(t) => [isGramsOrMl('off_foods_per', t.per)]
 );
 

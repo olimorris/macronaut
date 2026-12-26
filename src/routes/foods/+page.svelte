@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { PageRouteId } from '$app/types';
 	import Button from '#lib/ui/Button.svelte';
+	import { foodName } from '#lib/ui/food-name.ts';
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import { kcal } from '#lib/ui/portion.ts';
@@ -41,12 +42,12 @@
 		{:else}
 			<div>
 				{#each list.foods as food (`${food.source}-${food.id}`)}
-					<ListRow title={food.name} detail="{kcal(food.calories)} per 100 {food.per}">
+					<ListRow title={foodName(food)} detail="{kcal(food.calories)} per 100 {food.per}">
 						{#snippet end()}
 							<Button
 								variant="outlined"
 								href={`/foods/${food.source}/${food.id}` as PageRouteId}
-								aria-label="Edit {food.name}"
+								aria-label="Edit {foodName(food)}"
 							>
 								Edit
 							</Button>

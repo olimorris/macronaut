@@ -107,6 +107,20 @@ describe('other sources', () => {
 		]);
 	});
 
+	test.each(['pringles', 'pringles onion', 'sour cream'])(
+		'%s finds a food by its brand, its name or both',
+		(query) => {
+			db.insert(offFoods)
+				.values({ barcode: '2', brand: 'Pringles', name: 'Sour Cream & Onion', per: 'g' })
+				.run();
+			addOatBar();
+
+			expect(searchFoods(db, 1, query)).toMatchObject([
+				{ brand: 'Pringles', name: 'Sour Cream & Onion' }
+			]);
+		}
+	);
+
 	test('a food named just as typed comes before an average one', () => {
 		const userId = addUser();
 		for (const name of ['Soup, average', 'Soup']) {

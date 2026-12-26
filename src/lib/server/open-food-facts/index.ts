@@ -4,7 +4,7 @@ import { readBarcode, writtenForms } from '../../ui/barcode.ts';
 import type { Db } from '../db/index.ts';
 import { createdFoods, offFoods, offServings } from '../db/schema.ts';
 import { foodFinder, type FoodResult } from '../foods/search.ts';
-import { fetchMatches, fetchProduct } from './client.ts';
+import { fetchMatches, fetchProduct, NoAnswer } from './client.ts';
 import { readProduct, type Product } from './product.ts';
 
 export { NoAnswer } from './client.ts';
@@ -38,6 +38,24 @@ function save(db: Db, barcode: string, { portions, ...values }: Product) {
 	});
 }
 
+/**
+ * Asks for the brand of a food saved before brands were kept, and changes nothing else about it.
+ * The food is still good without one, so no answer isn't a problem: the next scan asks again.
+ */
+async function fillInBrand(db: Db, id: number, barcode: string) {
+	try {
+		const product = await fetchFood(barcode);
+		if (!product) return;
+		db.update(offFoods)
+			.set({ brand: product.brand })
+			// Someone else can have refreshed it while this was waiting.
+			.where(and(eq(offFoods.id, id), isNull(offFoods.brand)))
+			.run();
+	} catch (error) {
+		if (!(error instanceof NoAnswer)) throw error;
+	}
+}
+
 /** A created food with this barcode: the person's own if there is one, and then the newest. */
 function createdWith(db: Db, userId: number, barcode: string) {
 	return db
@@ -53,10 +71,11 @@ function createdWith(db: Db, userId: number, barcode: string) {
 
 /**
  * The food with a barcode from `readBarcode`, as the person should see it, or null if nobody has
- * it. Open Food Facts is only asked when the install doesn't have the food. `offOnly` leaves out
- * created foods, for someone who picked the product from Open Food Facts' own list.
+ * it. Open Food Facts is only asked when the install doesn't have the food, or has it without knowing
+ * its brand. `offOnly` leaves out created foods, for someone who picked the product from Open Food
+ * Facts' own list.
  *
- * Throws `NoAnswer` if Open Food Facts was needed and didn't answer.
+ * Throws `NoAnswer` if the install doesn't have the food and Open Food Facts didn't answer.
  */
 export async function lookUp(
 	db: Db,
@@ -65,11 +84,14 @@ export async function lookUp(
 	{ offOnly = false } = {}
 ): Promise<FoodResult | null> {
 	const saved = db
-		.select({ id: offFoods.id })
+		.select({ id: offFoods.id, brand: offFoods.brand })
 		.from(offFoods)
 		.where(eq(offFoods.barcode, barcode))
 		.get();
-	if (saved) return foodFinder(db, userId)('off', saved.id) ?? null;
+	if (saved) {
+		if (saved.brand === null) await fillInBrand(db, saved.id, barcode);
+		return foodFinder(db, userId)('off', saved.id) ?? null;
+	}
 
 	const created = offOnly ? undefined : createdWith(db, userId, barcode);
 	if (created) return foodFinder(db, userId)('created', created.id) ?? null;
@@ -109,8 +131,7 @@ export async function searchOpenFoodFacts(words: string): Promise<Match[]> {
 		// Without a valid barcode it couldn't be looked up when it's picked.
 		const barcode = readBarcode(String(raw.code ?? ''));
 		if (!product || !barcode || matches.has(barcode)) continue;
-		const { name, per, calories } = product;
-		const brand = typeof raw.brands === 'string' ? raw.brands.split(',')[0].trim() : '';
+		const { name, brand, per, calories } = product;
 		matches.set(barcode, { barcode, name, brand, per, calories });
 	}
 	return [...matches.values()];

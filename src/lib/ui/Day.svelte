@@ -13,6 +13,7 @@
 	import DayHeader from './DayHeader.svelte';
 	import DaySummary from './DaySummary.svelte';
 	import { folding } from './folding.svelte.ts';
+	import { foodName } from './food-name.ts';
 	import FoodSearch from './FoodSearch.svelte';
 	import { fine, whole } from './format.ts';
 	import { addToLog } from './log.svelte.ts';
@@ -95,14 +96,14 @@
 		meal = mealAt(new Date());
 	});
 
-	async function addPicked(amount: number) {
-		const food = picked!;
+	/** `food` is the one that was picked, with any newer values from refreshing it. */
+	async function addPicked(amount: number, food: FoodResult) {
 		const added = await addToLog({
 			action: 'add',
 			account,
 			day: data.day,
 			meal: meal!,
-			what: food.name,
+			what: foodName(food),
 			fields: [
 				['source', food.source],
 				['foodId', String(food.id)],

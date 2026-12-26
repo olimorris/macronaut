@@ -3,6 +3,7 @@
  * use this and can't disagree.
  */
 import type { FoodResult } from '#lib/server/foods/search.ts';
+import { foodName } from './food-name.ts';
 import { fine, whole } from './format.ts';
 import { NUTRIENTS, type Nutrition } from './nutrition.ts';
 
@@ -12,7 +13,7 @@ export const forAmount = (per100: number | null, amount: number) =>
 
 /** The name, amount and values an entry gets for an amount of a food. */
 export const portionOf = (food: FoodResult, amount: number) => ({
-	name: food.name,
+	name: foodName(food),
 	amount,
 	amountUnit: food.per,
 	...(Object.fromEntries(

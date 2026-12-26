@@ -3,6 +3,7 @@
 	import type { PageRouteId } from '$app/types';
 	import Button from '#lib/ui/Button.svelte';
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
+	import { foodName } from '#lib/ui/food-name.ts';
 	import { fine, whole } from '#lib/ui/format.ts';
 	import { sendForm } from '#lib/ui/forms.ts';
 	import ListRow from '#lib/ui/ListRow.svelte';
@@ -66,7 +67,7 @@
 		<div>
 			{#each recipe.ingredients as { food, amount }, index (index)}
 				<ListRow
-					title={food?.name ?? 'A food that no longer exists'}
+					title={food ? foodName(food) : 'A food that no longer exists'}
 					detail={food
 						? `${quantity(amount, food.per)}, ${kcal(forAmount(food.calories, amount))}`
 						: fine(amount)}

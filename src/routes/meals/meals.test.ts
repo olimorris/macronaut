@@ -365,6 +365,19 @@ describe('making and changing a meal', () => {
 	});
 });
 
+test('a food with a brand has it in the editor, and in what the meal logs', async () => {
+	db.update(offFoods).set({ brand: 'Oaties' }).run();
+	const saved = await made([food('off', bar, 50)]);
+
+	await log(tap(saved));
+	expect(entries()).toMatchObject([{ name: 'Oaties Oat bar' }]);
+
+	const data = await loadNew(event(ann, `/meals/new?day=${TODAY}&meal=breakfast&from=today`));
+	const { body } = render(NewPage, { props: { data: data as never, form: null } });
+	expect(body).toContain('>Oaties Oat bar<');
+	expect(body).toContain('aria-label="Remove Oaties Oat bar"');
+});
+
 describe("another person's meal", () => {
 	test('is not listed, opened, logged, changed or deleted', async () => {
 		const saved = await made([typed()]);
