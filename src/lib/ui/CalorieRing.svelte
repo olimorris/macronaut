@@ -2,67 +2,99 @@
 	interface Props {
 		/** kcal eaten. */
 		eaten: number;
-		/** kcal aimed for. */
-		target: number;
+		/** kcal aimed for. Without one, the ring only shows calories eaten. */
+		target: number | null;
+		/** True when some calories are unknown, so `eaten` may be too low. */
+		incomplete?: boolean;
 		size?: 'phone' | 'desktop';
 		/** Shows calories eaten instead of calories left. Pressing the ring swaps it. */
 		showEaten?: boolean;
 	}
 
-	let { eaten, target, size = 'phone', showEaten = $bindable(false) }: Props = $props();
+	let {
+		eaten,
+		target,
+		incomplete = false,
+		size = 'phone',
+		showEaten = $bindable(false)
+	}: Props = $props();
 
 	const RADIUS = 78;
 	const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
 	const format = (kcal: number) => Math.round(kcal).toLocaleString('en-GB');
 
-	let left = $derived(Math.round(target) - Math.round(eaten));
+	let left = $derived(Math.round(target ?? 0) - Math.round(eaten));
 	let over = $derived(left < 0);
 	let remaining = $derived(format(Math.abs(left)));
+	let eatenShown = $derived(showEaten || target === null);
 
-	let number = $derived(showEaten ? format(eaten) : remaining);
-	let unit = $derived(showEaten ? 'kcal eaten' : over ? 'kcal over' : 'kcal left');
+	let number = $derived(eatenShown ? format(eaten) : remaining);
+	let unit = $derived(eatenShown ? 'kcal eaten' : over ? 'kcal over' : 'kcal left');
+	let spoken = $derived(`${number} ${unit}${incomplete ? ', incomplete' : ''}`);
 
-	let fraction = $derived(target > 0 ? Math.min(Math.max(eaten / target, 0), 1) : 0);
+	let fraction = $derived(target ? Math.min(Math.max(eaten / target, 0), 1) : 0);
 	let angle = $derived(fraction * 2 * Math.PI);
 
 	let pixels = $derived(size === 'desktop' ? 236 : 164);
 </script>
 
-<div class={['calories', size]}>
-	<button
-		type="button"
-		aria-label="{number} {unit}. Show calories {showEaten ? 'left' : 'eaten'}"
-		style:width="{pixels}px"
-		style:height="{pixels}px"
-		onclick={() => (showEaten = !showEaten)}
-	>
-		<svg width={pixels} height={pixels} viewBox="0 0 180 180" aria-hidden="true">
-			<circle class="track" cx="90" cy="90" r={RADIUS} />
-			{#if fraction > 0}
-				<circle
-					class="arc"
-					cx="90"
-					cy="90"
-					r={RADIUS}
-					stroke-dasharray="{(fraction * CIRCUMFERENCE).toFixed(1)} {CIRCUMFERENCE.toFixed(1)}"
-					transform="rotate(-90 90 90)"
-				/>
-			{/if}
+{#snippet face()}
+	<svg width={pixels} height={pixels} viewBox="0 0 180 180" aria-hidden="true">
+		<circle class="track" cx="90" cy="90" r={RADIUS} />
+		{#if fraction > 0}
+			<circle
+				class="arc"
+				cx="90"
+				cy="90"
+				r={RADIUS}
+				stroke-dasharray="{(fraction * CIRCUMFERENCE).toFixed(1)} {CIRCUMFERENCE.toFixed(1)}"
+				transform="rotate(-90 90 90)"
+			/>
+		{/if}
+		{#if target !== null}
 			<circle
 				class="dot"
 				cx={(90 + RADIUS * Math.sin(angle)).toFixed(1)}
 				cy={(90 - RADIUS * Math.cos(angle)).toFixed(1)}
 				r={size === 'desktop' ? 9 : 10}
 			/>
-		</svg>
-		<span class="words">
-			<span class="number">{number}</span>
-			<span class="unit">{unit}</span>
-		</span>
-	</button>
+		{/if}
+	</svg>
+	<span class="words">
+		<span class="number">{number}</span>
+		<span class="unit">{unit}</span>
+		{#if incomplete}
+			<span class="unit">incomplete</span>
+		{/if}
+	</span>
+{/snippet}
 
-	{#if size === 'desktop'}
+<div class={['calories', size]}>
+	{#if target === null}
+		<div
+			class="ring"
+			role="img"
+			aria-label={spoken}
+			style:width="{pixels}px"
+			style:height="{pixels}px"
+		>
+			{@render face()}
+		</div>
+	{:else}
+		<button
+			type="button"
+			class="ring"
+			aria-label="{spoken}. Show calories {showEaten ? 'left' : 'eaten'}"
+			style:width="{pixels}px"
+			style:height="{pixels}px"
+			onclick={() => (showEaten = !showEaten)}
+		>
+			{@render face()}
+		</button>
+	{/if}
+
+	{#if size === 'desktop' && target !== null}
 		<div class="summary">
 			{#if showEaten}
 				<strong>{remaining}</strong> {over ? 'over' : 'left of'} {format(target)}
@@ -82,7 +114,7 @@
 		gap: var(--space-7);
 	}
 
-	button {
+	.ring {
 		position: relative;
 		padding: 0;
 		border: 0;

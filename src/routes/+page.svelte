@@ -1,18 +1,490 @@
 <script lang="ts">
-	import Button from '#lib/ui/Button.svelte';
+	import { resolve } from '$app/paths';
+	import CalorieRing from '#lib/ui/CalorieRing.svelte';
+	import ChevronIcon from '#lib/ui/ChevronIcon.svelte';
+	import { dayTitle, fine, whole } from '#lib/ui/format.ts';
+	import MacroBar from '#lib/ui/MacroBar.svelte';
 	import { settingsLink } from '#lib/ui/navigation.ts';
-	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import SettingsIcon from '#lib/ui/SettingsIcon.svelte';
+	import TimeZone from '#lib/ui/TimeZone.svelte';
+	import WeekChart from '#lib/ui/WeekChart.svelte';
+
+	let { data } = $props();
+
+	type Entry = (typeof data.meals)[number]['entries'][number];
+
+	// Tapping the ring swaps it for now. It doesn't change the setting.
+	let showEaten = $derived(data.showEaten);
+
+	const MACROS = [
+		['protein', 'Protein'],
+		['carbs', 'Carbs'],
+		['fat', 'Fat']
+	] as const;
+
+	const OTHERS = [
+		['saturatedFat', 'Saturated fat'],
+		['sugar', 'Sugar'],
+		['fibre', 'Fibre'],
+		['salt', 'Salt']
+	] as const;
+
+	const COLUMNS = ['Food', 'Amount', 'kcal', 'Protein', 'Carbs', 'Fat'];
+
+	const name = (entry: Entry) => entry.name ?? 'Typed-in calories';
+	const amount = (entry: Entry) =>
+		entry.amount === null ? '' : `${fine(entry.amount)} ${entry.amountUnit}`;
+
+	let dayHref = $derived((day: string) => `${resolve('/')}?day=${day}`);
+	let firstWithEntries = $derived(data.meals.find((meal) => meal.entries.length > 0)?.meal);
 </script>
 
 <svelte:head>
 	<title>Macronaut</title>
 </svelte:head>
 
-<PageHeader title="Macronaut">
-	{#snippet actions()}
-		<Button variant="round" href={settingsLink.href} label={settingsLink.label} class="phone-only">
-			<SettingsIcon />
-		</Button>
-	{/snippet}
-</PageHeader>
+<TimeZone known={data.timeZone} />
+
+<!-- The links below are all built with `resolve`, then given their query. -->
+<!-- eslint-disable svelte/no-navigation-without-resolve -->
+<header>
+	<a class="step previous" href={dayHref(data.previous)} aria-label="Previous day">
+		<ChevronIcon direction="left" />
+	</a>
+	<h1>
+		<span class="phone-only">{dayTitle(data.day, 'short')}</span>
+		<span class="wide-only">{dayTitle(data.day, 'long')}</span>
+	</h1>
+	<a class="step next" href={dayHref(data.next)} aria-label="Next day">
+		<ChevronIcon direction="right" />
+	</a>
+	<a
+		class="step phone-only"
+		href={resolve(settingsLink.href as '/')}
+		aria-label={settingsLink.label}
+	>
+		<SettingsIcon />
+	</a>
+</header>
+
+<div class="day">
+	<aside aria-label="Day summary">
+		<div class="numbers">
+			<div class="phone-only">
+				<CalorieRing
+					eaten={data.totals.calories.value}
+					incomplete={data.totals.calories.incomplete}
+					target={data.targets.calories}
+					bind:showEaten
+				/>
+			</div>
+			<div class="wide-only">
+				<CalorieRing
+					size="desktop"
+					eaten={data.totals.calories.value}
+					incomplete={data.totals.calories.incomplete}
+					target={data.targets.calories}
+					bind:showEaten
+				/>
+			</div>
+			<div class="macros">
+				{#each MACROS as [macro, label] (macro)}
+					<MacroBar
+						name={label}
+						colour={macro}
+						amount={Math.round(data.totals[macro].value)}
+						incomplete={data.totals[macro].incomplete}
+						target={data.targets[macro]}
+					/>
+				{/each}
+			</div>
+		</div>
+
+		{#if !data.hasGoal}
+			<p class="quiet">
+				No targets for this day. <a href={resolve('/settings')}>Set your daily targets</a>
+			</p>
+		{/if}
+
+		<details class="others">
+			<summary>Saturated fat, sugar, fibre and salt</summary>
+			<dl>
+				{#each OTHERS as [nutrient, label] (nutrient)}
+					<div>
+						<dt>{label}</dt>
+						<dd>
+							{fine(data.totals[nutrient].value)} g{data.totals[nutrient].incomplete
+								? ', incomplete'
+								: ''}
+						</dd>
+					</div>
+				{/each}
+			</dl>
+		</details>
+
+		<div class="wide-only">
+			<WeekChart days={data.week} average={data.average} />
+		</div>
+	</aside>
+
+	<!-- Phones list each meal's foods, and open to the entries. -->
+	<div class="meals phone-only">
+		{#each data.meals as meal (meal.meal)}
+			{#if meal.entries.length === 0}
+				<div class="meal">
+					<h2>{meal.label}</h2>
+					<p class="quiet">Nothing logged yet</p>
+				</div>
+			{:else}
+				<details class="meal">
+					<summary>
+						<span class="title">
+							<span>{meal.label}</span>
+							<span>
+								{whole(meal.calories.value)}{meal.calories.incomplete ? ', incomplete' : ''}
+							</span>
+						</span>
+						<span class="quiet">{meal.entries.map(name).join(', ')}</span>
+					</summary>
+					<ul>
+						{#each meal.entries as entry (entry.id)}
+							<li>
+								<a href={resolve('/today/entry/[id]', { id: entry.id })}>
+									<span>{name(entry)} <span class="quiet">{amount(entry)}</span></span>
+									<span>
+										{entry.calories === null ? 'Unknown' : whole(entry.calories)} kcal
+									</span>
+								</a>
+							</li>
+						{/each}
+					</ul>
+				</details>
+			{/if}
+		{/each}
+	</div>
+
+	<div class="tables wide-only">
+		{#each data.meals as meal (meal.meal)}
+			<section>
+				<div class="title">
+					<h2>{meal.label}</h2>
+					{#if meal.entries.length > 0}
+						<span class="quiet">
+							{whole(meal.calories.value)} kcal{meal.calories.incomplete ? ', incomplete' : ''}
+						</span>
+					{/if}
+				</div>
+				{#if meal.entries.length === 0}
+					<p class="empty quiet">Nothing logged yet</p>
+				{:else}
+					<table>
+						<thead class={{ 'visually-hidden': meal.meal !== firstWithEntries }}>
+							<tr>
+								{#each COLUMNS as column (column)}
+									<th scope="col">{column}</th>
+								{/each}
+							</tr>
+						</thead>
+						<tbody>
+							{#each meal.entries as entry (entry.id)}
+								<tr>
+									<th scope="row">
+										<a href={resolve('/today/entry/[id]', { id: entry.id })}>{name(entry)}</a>
+									</th>
+									<td>{amount(entry)}</td>
+									{#each [entry.calories, entry.protein, entry.carbs, entry.fat] as value, column (column)}
+										<td>
+											{#if value === null}
+												<span aria-hidden="true">–</span>
+												<span class="visually-hidden">Unknown</span>
+											{:else}
+												{whole(value)}
+											{/if}
+										</td>
+									{/each}
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				{/if}
+			</section>
+		{/each}
+	</div>
+</div>
+
+<style>
+	header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+	}
+
+	h1,
+	h2 {
+		font-family: var(--font-display);
+		font-weight: 600;
+	}
+
+	h1 {
+		font-size: 1.375rem;
+		letter-spacing: -0.01em;
+		text-align: center;
+	}
+
+	.step {
+		display: grid;
+		flex: none;
+		place-items: center;
+		width: var(--tap);
+		height: var(--tap);
+		border-radius: var(--radius-pill);
+		background: var(--color-soft);
+		color: var(--color-text);
+	}
+
+	.day {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-6);
+	}
+
+	aside,
+	.numbers {
+		display: flex;
+		gap: var(--space-6);
+	}
+
+	aside {
+		flex-direction: column;
+		min-width: 0;
+	}
+
+	.numbers {
+		align-items: center;
+	}
+
+	.macros {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: 14px;
+		min-width: 0;
+	}
+
+	.quiet {
+		margin: 0;
+		color: var(--color-quiet);
+		font-size: var(--text-base);
+		font-weight: 400;
+		line-height: 1.4;
+	}
+
+	.others {
+		font-size: var(--text-base);
+	}
+
+	.others summary {
+		/* A list item, so it keeps the marker that shows it opens. */
+		display: list-item;
+		min-height: var(--tap);
+		padding: var(--space-3) 0;
+		color: var(--color-quiet);
+		cursor: pointer;
+	}
+
+	dl {
+		margin: 0;
+	}
+
+	dl div {
+		display: flex;
+		justify-content: space-between;
+		padding: var(--space-2) 0;
+		border-top: 1px solid var(--color-line);
+	}
+
+	dd {
+		margin: 0;
+	}
+
+	.meal {
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+		padding: var(--space-4) 0;
+		border-top: 1px solid var(--color-line);
+	}
+
+	details.meal {
+		display: block;
+	}
+
+	.meal summary {
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+		list-style: none;
+		cursor: pointer;
+	}
+
+	.meal summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.meal h2,
+	.meal .title {
+		font-family: var(--font-body);
+		font-size: var(--text-large);
+		font-weight: 600;
+	}
+
+	.title {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: var(--space-3);
+	}
+
+	ul {
+		margin: var(--space-3) 0 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	li a {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		min-height: var(--tap);
+		border-top: 1px solid var(--color-line);
+		color: var(--color-text);
+		text-decoration: none;
+	}
+
+	.tables {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-7);
+		min-width: 0;
+	}
+
+	.tables section {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+
+	.tables h2 {
+		font-size: var(--text-logo);
+	}
+
+	.empty {
+		padding: var(--space-4) 18px;
+		border-radius: var(--radius-medium);
+		background: var(--color-soft);
+	}
+
+	table {
+		width: 100%;
+		border-collapse: collapse;
+		table-layout: fixed;
+		font-size: var(--text-base);
+	}
+
+	th,
+	td {
+		padding: 11px 0;
+		border-top: 1px solid var(--color-line);
+		color: var(--color-quiet);
+		font-weight: 400;
+		text-align: right;
+		overflow-wrap: anywhere;
+	}
+
+	thead th {
+		padding: 0 0 var(--space-2);
+		border-top: 0;
+		font-size: var(--text-small);
+	}
+
+	/* Set on every row, because a hidden heading row doesn't size the columns. */
+	tr > :first-child {
+		width: 42%;
+		text-align: left;
+	}
+
+	tr > :nth-child(2) {
+		width: 16%;
+	}
+
+	tr > :nth-child(3) {
+		width: 12%;
+	}
+
+	th:first-child {
+		text-align: left;
+	}
+
+	td:nth-child(3) {
+		color: var(--color-text);
+		font-weight: 600;
+	}
+
+	tbody a {
+		color: var(--color-text);
+		text-decoration: none;
+	}
+
+	tbody a:hover {
+		text-decoration: underline;
+	}
+
+	@media (min-width: 768px) {
+		header {
+			justify-content: flex-start;
+		}
+
+		h1 {
+			order: -1;
+			margin-right: auto;
+			font-size: var(--text-title-wide);
+			letter-spacing: -0.02em;
+			text-align: left;
+		}
+
+		.step {
+			border: 1px solid var(--color-line);
+			border-radius: var(--radius-small);
+			background: var(--color-bg);
+		}
+
+		.day {
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: flex-start;
+			gap: 3rem;
+		}
+
+		.tables {
+			flex: 2 1 30rem;
+		}
+
+		aside {
+			flex: 1 1 17.5rem;
+			order: 1;
+			gap: 2.25rem;
+		}
+
+		.numbers {
+			flex-direction: column;
+			align-items: stretch;
+			gap: var(--space-7);
+		}
+
+		.macros {
+			gap: 18px;
+		}
+	}
+</style>

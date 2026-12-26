@@ -2,7 +2,7 @@
 
 A self-hosted nutrition and calorie tracker, to be installed with Docker.
 
-**In development.** So far you can create the admin account, sign in, invite people, and choose Light, Dark or Match device on the Settings page. The database holds generic foods. There's no search screen or tracking yet.
+**In development.** So far you can create the admin account, sign in, invite people, see each day's meals and totals, change or remove what's logged, set daily targets, and choose Light, Dark or Match device. The database holds generic foods. There's no way to add food yet.
 
 ## Install it
 

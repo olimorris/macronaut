@@ -1,0 +1,133 @@
+import { isHttpError } from '@sveltejs/kit';
+import { render } from 'svelte/server';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { Device, redirectOf } from '#lib/server/auth/testing.ts';
+import { openDatabase, type Db } from '#lib/server/db/index.ts';
+import { addUser } from '#lib/server/db/testing.ts';
+import { addLogEntry, findEntry } from '#lib/server/log/entries.ts';
+import type { PageData } from './entry/[id]/$types';
+import { actions, load } from './entry/[id]/+page.server.ts';
+import Page from './entry/[id]/+page.svelte';
+
+let db: Db;
+let ann: number;
+const id = 'entry-1';
+
+vi.mock(import('#lib/server/db/index.ts'), async (original) => ({
+	...(await original()),
+	getDb: () => db
+}));
+
+beforeEach(() => {
+	db = openDatabase(':memory:');
+	ann = addUser(db);
+	addLogEntry(db, {
+		id,
+		userId: ann,
+		day: '2026-12-01',
+		meal: 'lunch',
+		addedBy: 'person',
+		isEstimate: false,
+		name: 'Rice',
+		amount: 90,
+		amountUnit: 'g',
+		calories: 100,
+		protein: 10
+	});
+});
+
+afterEach(() => {
+	db.$client.close();
+});
+
+function event(userId: number, form?: Record<string, string>) {
+	const made = new Device().event(`/today/entry/${id}`, form);
+	made.locals.user = { id: userId, username: 'Ann', role: 'member' };
+	return Object.assign(made, { params: { id } }) as unknown as Parameters<typeof load>[0] &
+		Parameters<typeof actions.save>[0];
+}
+
+/** What the form sends when the given fields are typed over. */
+async function formWith(typed: Record<string, string>) {
+	const data = (await load(event(ann))) as PageData;
+	const { body } = render(Page, { props: { data, form: null } });
+	const shown: Record<string, string> = { meal: 'lunch' };
+	for (const [input] of body.matchAll(/<input[^>]*>/g)) {
+		const name = input.match(/ name="([^"]+)"/)![1];
+		if (name === 'meal') continue;
+		shown[name] = input.match(/ value="([^"]*)"/)?.[1] ?? '';
+	}
+	return { ...shown, ...typed };
+}
+
+test('saving a new amount alone scales the known values, then goes back to that day', async () => {
+	const form = await formWith({ amount: '30' });
+
+	const to = await redirectOf(() => actions.save(event(ann, form)));
+
+	expect(to).toBe('/?day=2026-12-01');
+	const saved = findEntry(db, ann, id)!;
+	expect(saved).toMatchObject({ amount: 30, carbs: null, meal: 'lunch' });
+	expect(saved.calories).toBeCloseTo(100 / 3);
+	expect(saved.protein).toBeCloseTo(10 / 3);
+});
+
+test('saving without typing anything leaves the exact values', async () => {
+	await redirectOf(async () => actions.save(event(ann, await formWith({ amount: '30' }))));
+	const before = findEntry(db, ann, id);
+
+	const form = await formWith({});
+	await redirectOf(() => actions.save(event(ann, form)));
+
+	expect(findEntry(db, ann, id)).toEqual(before);
+});
+
+test('typed values are saved as typed, a cleared one is unknown, and the meal moves', async () => {
+	const form = await formWith({ amount: '180', calories: '1,250', protein: '', meal: 'dinner' });
+
+	await redirectOf(() => actions.save(event(ann, form)));
+
+	expect(findEntry(db, ann, id)).toMatchObject({
+		amount: 180,
+		calories: 1250,
+		protein: null,
+		meal: 'dinner'
+	});
+});
+
+test.each([
+	['amount', '0'],
+	['calories', '2,5'],
+	['protein', '-1']
+])('%s of %s is refused and nothing changes', async (field, value) => {
+	const before = findEntry(db, ann, id);
+
+	const result = await actions.save(event(ann, await formWith({ [field]: value })));
+
+	expect(result).toMatchObject({
+		status: 400,
+		data: { problems: { [field]: expect.any(String) } }
+	});
+	expect(findEntry(db, ann, id)).toEqual(before);
+});
+
+test.each([
+	['opened', (ben: number) => load(event(ben))],
+	['changed', (ben: number) => actions.save(event(ben, { meal: 'dinner' }))],
+	['removed', (ben: number) => actions.remove(event(ben, {}))]
+])("another person's entry can't be %s", async (_, attempt) => {
+	const before = findEntry(db, ann, id);
+
+	const error = await Promise.resolve()
+		.then(() => attempt(addUser(db)))
+		.catch((error: unknown) => error);
+
+	expect(isHttpError(error, 404)).toBe(true);
+	expect(findEntry(db, ann, id)).toEqual(before);
+});
+
+test('an entry can be removed', async () => {
+	await redirectOf(() => actions.remove(event(ann, {})));
+
+	expect(findEntry(db, ann, id)).toBeUndefined();
+});

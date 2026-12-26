@@ -3,33 +3,40 @@
 		name: string;
 		/** Grams eaten. */
 		amount: number;
-		/** Grams aimed for. */
-		target: number;
+		/** Grams aimed for. Without one, only the amount eaten shows. */
+		target: number | null;
+		/** True when some amounts are unknown, so `amount` may be too low. */
+		incomplete?: boolean;
 		colour: 'protein' | 'carbs' | 'fat';
 	}
 
-	let { name, amount, target, colour }: Props = $props();
+	let { name, amount, target, incomplete = false, colour }: Props = $props();
 
-	let percent = $derived(target > 0 ? Math.round(Math.min(amount / target, 1) * 100) : 0);
+	let percent = $derived(target ? Math.round(Math.min(amount / target, 1) * 100) : 0);
 </script>
 
 <div class="macro">
-	<!-- Screen readers get the same words from the bar itself. -->
-	<div class="words" aria-hidden="true">
+	<!-- With a bar, screen readers get the same words from the bar itself. -->
+	<div class="words" aria-hidden={target === null ? undefined : 'true'}>
 		<span class="name">{name}</span>
-		<span class="amount">{amount} / {target} g</span>
+		<span class="amount">{amount}{target === null ? '' : ` / ${target}`} g</span>
 	</div>
-	<div
-		class="track"
-		role="progressbar"
-		aria-label={name}
-		aria-valuemin="0"
-		aria-valuemax={target}
-		aria-valuenow={Math.min(amount, target)}
-		aria-valuetext="{amount} of {target} g"
-	>
-		<div class="fill" style:width="{percent}%" style:background="var(--color-{colour})"></div>
-	</div>
+	{#if target !== null}
+		<div
+			class="track"
+			role="progressbar"
+			aria-label={name}
+			aria-valuemin="0"
+			aria-valuemax={target}
+			aria-valuenow={Math.min(amount, target)}
+			aria-valuetext="{amount} of {target} g{incomplete ? ', incomplete' : ''}"
+		>
+			<div class="fill" style:width="{percent}%" style:background="var(--color-{colour})"></div>
+		</div>
+	{/if}
+	{#if incomplete}
+		<span class="amount">Incomplete</span>
+	{/if}
 </div>
 
 <style>

@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { openDatabase, type Db } from '.';
-import { goalForDay } from './goals';
-import { addLogEntry } from './log';
+import { goalForDay } from '../goals/goals';
+import { addLogEntry } from '../log/entries';
 import { createdFoods, goals, logEntries, offFixes, offFoods } from './schema';
 import { addUser as addUserTo } from './testing';
 

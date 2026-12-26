@@ -12,7 +12,7 @@
 		value?: string;
 		/** Help shown under the label of a `form` field. */
 		hint?: string;
-		/** What's wrong with the value, shown under a `form` field and read out when it appears. */
+		/** What's wrong with the value, shown under a `form` or `row` field and read out. */
 		error?: string;
 	};
 
@@ -38,7 +38,7 @@
 		{id}
 		bind:value
 	/>
-	{#if variant === 'form'}
+	{#if variant !== 'search'}
 		<!-- Always here, because screen readers only announce changes to an alert they know about. -->
 		<div id="{id}-error" class="error" role="alert">{error}</div>
 	{/if}
@@ -74,7 +74,8 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: var(--space-3);
+		flex-wrap: wrap;
+		column-gap: var(--space-3);
 		border-bottom: 1px solid var(--color-line);
 		font-size: var(--text-large);
 	}
@@ -128,7 +129,14 @@
 		line-height: 1.4;
 	}
 
-	.error:empty {
+	.row .error {
+		width: 100%;
+		padding-bottom: var(--space-2);
+		text-align: right;
+	}
+
+	.form .error:empty,
+	.row .error:empty {
 		display: none;
 	}
 
