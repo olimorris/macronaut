@@ -20,4 +20,11 @@ export const links: NavLink[] = [
 ];
 
 /** Pages whose mockup has no bottom bar. */
-export const pagesWithoutBottomBar: PageRouteId[] = ['/add', '/settings', '/today/entry/[id]'];
+export const pagesWithoutBottomBar: PageRouteId[] = [
+	'/add',
+	'/meals',
+	'/meals/new',
+	'/meals/[id]',
+	'/settings',
+	'/today/entry/[id]'
+];

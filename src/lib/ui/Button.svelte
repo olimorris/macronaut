@@ -27,6 +27,8 @@
 			/** Put after a link's address, such as `?day=2026-12-26`. */
 			query?: string;
 			type?: HTMLButtonAttributes['type'];
+			/** The ID of the form a button outside it sends. */
+			form?: string;
 			disabled?: boolean;
 			children: Snippet;
 		};

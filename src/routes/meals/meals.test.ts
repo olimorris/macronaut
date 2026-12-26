@@ -1,0 +1,364 @@
+import { isHttpError, isRedirect } from '@sveltejs/kit';
+import { eq } from 'drizzle-orm';
+import { render } from 'svelte/server';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { Device } from '#lib/server/auth/testing.ts';
+import { openDatabase, type Db } from '#lib/server/db/index.ts';
+import {
+	cofidFoods,
+	createdFoods,
+	offFixes,
+	offFoods,
+	savedMealItems,
+	savedMeals,
+	users
+} from '#lib/server/db/schema.ts';
+import { addUser } from '#lib/server/db/testing.ts';
+import { foodSources } from '#lib/server/foods/sources.ts';
+import { addLogEntry, entriesForDay, updateEntry } from '#lib/server/log/entries.ts';
+import { listMeals, type SavedMeal } from '#lib/server/meals/index.ts';
+import { actions as addActions } from '../add/+page.server.ts';
+import { actions as editActions, load as loadEdit } from './[id]/+page.server.ts';
+import { load as loadList } from './+page.server.ts';
+import { actions as newActions, load as loadNew } from './new/+page.server.ts';
+import NewPage from './new/+page.svelte';
+import { typedFrom } from './typed.ts';
+
+let db: Db;
+let ann: number;
+let ben: number;
+let rice: number;
+let bar: number;
+let milk: number;
+
+vi.mock(import('#lib/server/db/index.ts'), async (original) => ({
+	...(await original()),
+	getDb: () => db
+}));
+
+const TODAY = '2026-12-26';
+
+beforeEach(() => {
+	db = openDatabase(':memory:');
+	ann = addUser(db);
+	ben = addUser(db);
+	vi.useFakeTimers({ now: new Date('2026-12-26T08:00:00Z') });
+	rice = db
+		.insert(cofidFoods)
+		.values({ code: '1', name: 'Rice, boiled', per: 'g', calories: 130, protein: 3 })
+		.returning()
+		.get().id;
+	bar = db
+		.insert(offFoods)
+		.values({ barcode: '1', name: 'Oat bar', per: 'g', calories: 400 })
+		.returning()
+		.get().id;
+	milk = db
+		.insert(createdFoods)
+		.values({ name: 'Oat milk', per: 'ml', calories: 46, fat: 2 })
+		.returning()
+		.get().id;
+});
+
+afterEach(() => {
+	vi.restoreAllMocks();
+	vi.useRealTimers();
+	db.$client.close();
+});
+
+function event(userId: number, path: string, params = {}, form?: [string, string][]) {
+	const made = new Device().event(path);
+	made.locals.user = { id: userId, username: 'Ann', role: 'member' };
+	Object.assign(made, { params });
+	if (form) {
+		const body = new URLSearchParams(form);
+		Object.assign(made, { request: new Request(made.url, { method: 'POST', body }) });
+	}
+	return made as never;
+}
+
+/** What an action or load threw: a redirect's location, or an error's status. */
+async function thrown(run: () => unknown) {
+	try {
+		return await run();
+	} catch (error) {
+		if (isRedirect(error)) return error.location;
+		if (isHttpError(error)) return error.status;
+		throw error;
+	}
+}
+
+const food = (source: 'cofid' | 'off' | 'created', foodId: number, amount: number) => ({
+	kind: 'food' as const,
+	source,
+	foodId,
+	amount
+});
+
+const typed = (values: Record<string, unknown> = {}) => ({
+	kind: 'typed' as const,
+	name: 'Coffee',
+	amount: null,
+	amountUnit: null,
+	calories: 30,
+	protein: null,
+	carbs: null,
+	fat: null,
+	saturatedFat: null,
+	sugar: null,
+	fibre: null,
+	salt: null,
+	isEstimate: false,
+	entered: true,
+	...values
+});
+
+const form = (name: string, items: unknown[]): [string, string][] => [
+	['name', name],
+	['items', JSON.stringify(items)]
+];
+
+const create = (items: unknown[], name = 'Usual breakfast', userId = ann) =>
+	thrown(() =>
+		newActions.default(event(userId, '/meals/new?meal=breakfast', {}, form(name, items)))
+	);
+
+const change = (id: number, items: unknown[], name = 'Usual', userId = ann) =>
+	thrown(() => editActions.save(event(userId, `/meals/${id}`, { id: `${id}` }, form(name, items))));
+
+const remove = (id: number, userId = ann) =>
+	thrown(() => editActions.delete(event(userId, `/meals/${id}`, { id: `${id}` }, [])));
+
+async function made(items: unknown[], userId = ann) {
+	await create(items, 'Usual breakfast', userId);
+	return listMeals(db, userId).at(-1)!;
+}
+
+/** The fields the list sends for one tap. */
+const tap = (saved: SavedMeal): [string, string][] => [
+	['day', TODAY],
+	['meal', 'breakfast'],
+	['saved', `${saved.id}`],
+	...saved.items.map((item): [string, string] => ['from', `${item.id}`]),
+	...saved.items.map((): [string, string] => ['id', crypto.randomUUID()])
+];
+
+const log = (fields: [string, string][], userId = ann) =>
+	addActions.saved(event(userId, '/add', {}, fields));
+
+const entries = (userId = ann) => entriesForDay(db, userId, TODAY);
+
+describe('logging a saved meal', () => {
+	test('adds an entry for each item, in order, and undo removes them all', async () => {
+		const saved = await made([
+			food('created', milk, 200),
+			typed({ protein: 1 }),
+			food('cofid', rice, 100)
+		]);
+		const fields = tap(saved);
+
+		expect(await log(fields)).toBeUndefined();
+
+		expect(entries()).toMatchObject([
+			{ name: 'Oat milk', amount: 200, amountUnit: 'ml', calories: 92, protein: null, fat: 4 },
+			{ name: 'Coffee', amount: null, calories: 30, protein: 1, carbs: null },
+			{ name: 'Rice, boiled', calories: 130, cofidFoodId: rice, addedBy: 'person' }
+		]);
+		expect(entries()[1]).toMatchObject({
+			cofidFoodId: null,
+			offFoodId: null,
+			createdFoodId: null
+		});
+
+		const ids = fields.filter(([name]) => name === 'id');
+		await addActions.undo(event(ann, '/add', {}, ids));
+		expect(entries()).toEqual([]);
+	});
+
+	test("uses the food as it is now, with the person's own fix and nobody else's", async () => {
+		const hers = await made([food('off', bar, 50)]);
+		const his = await made([food('off', bar, 50)], ben);
+		db.insert(offFixes).values({ userId: ann, foodId: bar, name: 'My bar', calories: 300 }).run();
+
+		await log(tap(hers));
+		await log(tap(his), ben);
+
+		expect(entries()).toMatchObject([{ name: 'My bar', calories: 150, offFoodId: bar }]);
+		expect(entries(ben)).toMatchObject([{ name: 'Oat bar', calories: 200 }]);
+	});
+
+	test('changing the food or the meal leaves what was logged', async () => {
+		const saved = await made([food('created', milk, 100)]);
+		await log(tap(saved));
+		const before = entries();
+
+		db.update(createdFoods).set({ name: 'New', calories: 1 }).run();
+		await change(saved.id, [typed()]);
+		await remove(saved.id);
+
+		expect(entries()).toEqual(before);
+	});
+
+	test('the same request twice stores each entry once, even once the meal is gone', async () => {
+		const saved = await made([food('cofid', rice, 100), typed()]);
+		const fields = tap(saved);
+
+		expect(await log(fields)).toBeUndefined();
+		await change(saved.id, [typed()]);
+		expect(await log(fields)).toBeUndefined();
+		await remove(saved.id);
+		expect(await log(fields)).toBeUndefined();
+
+		expect(entries()).toHaveLength(2);
+	});
+
+	test('saves nothing if one item cannot be logged, and says why', async () => {
+		const saved = await made([typed(), food('cofid', rice, 100)]);
+		db.delete(cofidFoods).where(eq(cofidFoods.id, rice)).run();
+
+		expect(await log(tap(saved))).toMatchObject({
+			status: 400,
+			data: { message: 'A food in this meal no longer exists. Edit the meal to remove it.' }
+		});
+		expect(entries()).toEqual([]);
+	});
+
+	test('is refused when the meal has changed since the list was read', async () => {
+		const saved = await made([typed()]);
+		const stale = tap(saved);
+		await change(saved.id, [typed(), typed()]);
+
+		expect(await log(stale)).toMatchObject({ status: 400 });
+		expect(entries()).toEqual([]);
+	});
+
+	test('still logs a created food that search no longer returns', async () => {
+		const saved = await made([food('created', milk, 200)]);
+		const created = foodSources.find((source) => source.name === 'created')!;
+		vi.spyOn(created, 'foods').mockReturnValue([]);
+
+		await log(tap(saved));
+
+		expect(entries()).toMatchObject([
+			{ name: 'Oat milk', calories: 92, fat: 4, createdFoodId: milk }
+		]);
+	});
+});
+
+describe('making and changing a meal', () => {
+	test.each([
+		['no name', ' ', [typed()]],
+		['no items', 'Usual', []],
+		['typed values without calories', 'Usual', [typed({ calories: null })]],
+		['a food that does not exist', 'Usual', [food('cofid', 999, 1)]],
+		['an amount of zero', 'Usual', [food('created', 1, 0)]]
+	])('%s is refused', async (_, name, items) => {
+		expect(await create(items, name)).toMatchObject({ status: 400 });
+		expect(listMeals(db, ann)).toEqual([]);
+	});
+
+	test('can be renamed, have its items changed, and be deleted', async () => {
+		const saved = await made([food('cofid', rice, 100), typed()]);
+
+		expect(await change(saved.id, [food('cofid', rice, 250)], 'Rice')).toMatch(/^\/meals\?/);
+		expect(listMeals(db, ann)).toMatchObject([
+			{ name: 'Rice', items: [{ kind: 'food', amount: 250 }] }
+		]);
+
+		await remove(saved.id);
+		expect(listMeals(db, ann)).toEqual([]);
+		expect(db.select().from(savedMealItems).all()).toEqual([]);
+	});
+
+	test('from Today it is filled with the entries, which do not change', async () => {
+		const lunch = {
+			userId: ann,
+			day: TODAY,
+			meal: 'lunch',
+			addedBy: 'ai',
+			isEstimate: true,
+			amount: 80,
+			amountUnit: 'g',
+			calories: 200
+		} as const;
+		addLogEntry(db, { ...lunch, id: 'a', name: 'Rice, edited', cofidFoodId: rice });
+		addLogEntry(db, { ...lunch, id: 'b', name: 'Stew', calories: null, sugar: 3, salt: 1 });
+		updateEntry(db, ann, 'a', { nutrition: { calories: 999 } });
+		const before = entries();
+
+		const data = await loadNew(event(ann, `/meals/new?day=${TODAY}&meal=lunch&from=today`));
+		const items = (data as { items: unknown[] }).items;
+		const { body } = render(NewPage, { props: { data: data as never, form: null } });
+		expect(body).toContain('Stew');
+
+		expect(items).toMatchObject([
+			{ kind: 'food', amount: 80, food: { name: 'Rice, boiled' } },
+			{
+				kind: 'typed',
+				name: 'Stew',
+				amount: 80,
+				amountUnit: 'g',
+				calories: null,
+				sugar: 3,
+				salt: 1,
+				isEstimate: true
+			}
+		]);
+		const [first, second] = items as { food?: { id: number } }[];
+		await create([food('cofid', first.food!.id, 80), second], 'Lunch');
+		expect(entries()).toEqual(before);
+
+		await log(tap(listMeals(db, ann)[0]));
+		expect(entries().at(-1)).toMatchObject({
+			name: 'Stew',
+			calories: null,
+			salt: 1,
+			isEstimate: true
+		});
+	});
+
+	test('a new amount for a typed item scales only the values that were not typed', () => {
+		const old = typed({
+			amount: 100,
+			amountUnit: 'g',
+			calories: 200,
+			protein: 10,
+			salt: 1.234,
+			entered: undefined
+		});
+		const fields = { name: 'Coffee', amount: '200', calories: '250', protein: '10' };
+
+		expect(typedFrom({ ...fields, carbs: '', fat: '' }, old)).toMatchObject({
+			amount: 200,
+			calories: 250,
+			protein: 20,
+			carbs: null,
+			salt: 2.468
+		});
+	});
+});
+
+describe("another person's meal", () => {
+	test('is not listed, opened, logged, changed or deleted', async () => {
+		const saved = await made([typed()]);
+		const before = listMeals(db, ann);
+
+		expect(await loadList(event(ben, '/meals'))).toMatchObject({ meals: [] });
+		expect(await thrown(() => loadEdit(event(ben, '/meals/1', { id: `${saved.id}` })))).toBe(404);
+		expect(await log(tap(saved), ben)).toMatchObject({ status: 400 });
+		expect(await change(saved.id, [typed()], 'Mine', ben)).toBe(404);
+		expect(await remove(saved.id, ben)).toBe(404);
+
+		expect(entries(ben)).toEqual([]);
+		expect(listMeals(db, ann)).toEqual(before);
+	});
+});
+
+test('removing a person deletes their saved meals', async () => {
+	await made([food('created', milk, 100)]);
+
+	db.delete(users).where(eq(users.id, ann)).run();
+
+	expect(db.select().from(savedMeals).all()).toEqual([]);
+	expect(db.select().from(savedMealItems).all()).toEqual([]);
+});
