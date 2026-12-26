@@ -29,9 +29,14 @@
 	let typed = $derived(parseNumber(text));
 	let amount = $derived(typed !== null && typed > 0 ? typed : null);
 
+	let hundred = $derived({ name: quantity(100, food.per), amount: 100 });
 	let portions = $derived([
-		{ name: quantity(100, food.per), amount: 100 },
-		...food.portions.map(({ name, multiplier }) => ({ name, amount: multiplier * 100 }))
+		hundred,
+		...food.portions
+			// Some foods come with their own "100 g".
+			.filter(({ name }) => name !== hundred.name)
+			// Rounded as the field rounds it, so a chosen portion equals the amount: 1.1 * 100 isn't 110.
+			.map(({ name, multiplier }) => ({ name, amount: parseNumber(editable(multiplier * 100)) }))
 	]);
 
 	let numbers = $derived(

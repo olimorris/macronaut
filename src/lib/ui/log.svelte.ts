@@ -41,6 +41,8 @@ export async function addToLog({ action, day, meal, what, fields = [], count = 1
 	const sent = await send(action, [['day', day], ['meal', meal], ...fields], count);
 	if (!sent.ok) {
 		notice.problem = sent.message;
+		// Otherwise the problem would show with an Undo for the add before it.
+		notice.added = null;
 		// Signed out. The location comes from the server, so it's already resolved.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		if (sent.redirect) await goto(sent.redirect);
@@ -68,6 +70,8 @@ export async function undoLastAdd() {
 
 	if (result?.type !== 'success') {
 		notice.problem = "Couldn't undo. Check your connection, then try again.";
+		// Undo tries this one again, even if something else was added meanwhile.
+		notice.added = added;
 		return;
 	}
 	if (notice.added === added) notice.added = null;

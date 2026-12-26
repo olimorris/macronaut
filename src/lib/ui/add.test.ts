@@ -3,8 +3,14 @@ import { render } from 'svelte/server';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import AmountPanel from './AmountPanel.svelte';
 import { latestOnly } from './latest.ts';
+import { addToLog, notice, undoLastAdd } from './log.svelte.ts';
+import Notice from './Notice.svelte';
 import { less, more } from './portion.ts';
 import { makeSender, type Post } from './sender.ts';
+
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidateAll: vi.fn() }));
+// The real one needs a running app to read an answer's data.
+vi.mock('$app/forms', () => ({ deserialize: JSON.parse }));
 
 const success = { type: 'success', status: 204, location: '/add' } as ActionResult;
 
@@ -84,23 +90,87 @@ describe('searching as text is typed', () => {
 	});
 });
 
-test('the amount panel shows the values for the amount, and unknown ones as unknown', () => {
-	const food = {
-		source: 'off',
-		id: 1,
-		name: 'Baked beans',
-		per: 'g' as const,
-		calories: 74,
-		protein: 4.5,
-		carbs: 13,
-		fat: null,
-		saturatedFat: null,
-		sugar: null,
-		fibre: null,
-		salt: null,
-		portions: [{ name: 'Half can', multiplier: 2 }]
-	};
+describe('the notice after an add', () => {
+	const day = '2026-12-26';
+	const add = () => addToLog({ action: 'add', day, meal: 'dinner', what: 'Rice' });
+	const answer = (result: object) =>
+		vi.stubGlobal('fetch', async () => new Response(JSON.stringify(result)));
+	const saved = { type: 'success', status: 204 };
+	const refused = { type: 'failure', status: 400, data: { message: 'Not saved' } };
+	const shown = () => render(Notice, { props: { day } }).body;
 
+	beforeEach(() => {
+		notice.added = null;
+		notice.problem = null;
+	});
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	test("a failed add doesn't offer to undo the one before it", async () => {
+		answer(saved);
+		await add();
+		expect(shown()).toContain('Undo');
+
+		answer(refused);
+		await add();
+
+		expect(shown()).toContain('Not saved');
+		expect(shown()).not.toContain('Undo');
+	});
+
+	test('a failed undo can be tried again', async () => {
+		answer(saved);
+		await add();
+		answer(refused);
+		await undoLastAdd();
+
+		expect(shown()).toContain("Couldn't undo");
+		expect(shown()).toContain('>Undo</button>');
+	});
+});
+
+const food = {
+	source: 'off',
+	id: 1,
+	name: 'Baked beans',
+	per: 'g' as const,
+	calories: 74,
+	protein: 4.5,
+	carbs: 13,
+	fat: null,
+	saturatedFat: null,
+	sugar: null,
+	fibre: null,
+	salt: null,
+	portions: [{ name: 'Half can', multiplier: 2 }]
+};
+
+test.each([1.1, 0.58])('a portion of %f times 100 g shows as chosen', (multiplier) => {
+	const { body } = render(AmountPanel, {
+		props: {
+			food: { ...food, portions: [{ name: '1 medium', multiplier }] },
+			meal: 'dinner',
+			onadd: async () => {}
+		}
+	});
+
+	expect(body).toMatch(/aria-pressed="true"[^>]*>1 medium</);
+});
+
+test("a food's own 100 g portion isn't listed twice", () => {
+	const { body } = render(AmountPanel, {
+		props: {
+			food: { ...food, portions: [{ name: '100 g', multiplier: 1 }] },
+			meal: 'dinner',
+			onadd: async () => {}
+		}
+	});
+
+	expect(body.match(/>100 g</g)).toHaveLength(1);
+});
+
+test('the amount panel shows the values for the amount, and unknown ones as unknown', () => {
 	const { body } = render(AmountPanel, {
 		props: { food, meal: 'dinner', onadd: async () => {} }
 	});
