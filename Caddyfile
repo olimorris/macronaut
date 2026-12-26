@@ -1,0 +1,7 @@
+{$DOMAIN} {
+	# Empty unless compose.origin-cert.yaml adds a file. Without one, Caddy gets the certificate
+	# from Let's Encrypt.
+	import /etc/caddy/tls/*.caddy
+
+	reverse_proxy app:3000
+}

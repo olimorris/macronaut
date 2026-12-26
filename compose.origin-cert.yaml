@@ -1,0 +1,19 @@
+# Caddy with a Cloudflare Origin Certificate. Turn it on in .env:
+#   COMPOSE_FILE=compose.yaml:compose.origin-cert.yaml
+services:
+  caddy:
+    volumes:
+      - ./docker/origin-cert.caddy:/etc/caddy/tls/origin-cert.caddy:ro
+      # A missing file is an error, rather than Docker making a folder with its name.
+      - type: bind
+        source: ./certs/origin.pem
+        target: /certs/origin.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./certs/origin.key
+        target: /certs/origin.key
+        read_only: true
+        bind:
+          create_host_path: false

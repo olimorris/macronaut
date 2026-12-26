@@ -1,0 +1,147 @@
+# Install Macronaut
+
+Macronaut runs on your own Linux box with Docker. There's no published image, so you clone the repo and Docker builds it there.
+
+It's early days: so far you get a home page showing its name, a Settings page where you choose Light, Dark or Match device, and an empty database. There are no backups yet either.
+
+## Before you start
+
+- A Linux box, x64 or arm64
+- [Docker Engine](https://docs.docker.com/engine/install/) 28 or later, with the Compose plugin. Older versions can let other machines on the same network reach a port that's meant to be local
+- git
+- A domain you control
+
+## Get it
+
+```sh
+git clone <the repo's URL> macronaut
+cd macronaut
+cp .env.example .env
+```
+
+Then pick one of these four and follow it:
+
+| Setup                                                           | Use it when                                                |
+| --------------------------------------------------------------- | ---------------------------------------------------------- |
+| [Caddy with Let's Encrypt](#caddy-with-lets-encrypt)            | Ports 80 and 443 on your box are open to the internet      |
+| [Cloudflare Origin Certificate](#cloudflare-origin-certificate) | Your domain is proxied through Cloudflare                  |
+| [Cloudflare Tunnel](#cloudflare-tunnel)                         | You don't want to open any ports                           |
+| [Your own proxy](#your-own-proxy)                               | You already run nginx, Traefik or another proxy on the box |
+
+To switch from one to another later, run `docker compose down` before you edit `.env`. Your data stays.
+
+## Caddy with Let's Encrypt
+
+1. Point your domain's DNS at the box
+2. Open ports 80 and 443 to it
+3. In `.env`, set:
+
+   ```sh
+   DOMAIN=macronaut.example.com
+   ADDRESS_HEADER=x-forwarded-for
+   XFF_DEPTH=1
+   ```
+
+4. Run `docker compose up -d`
+5. Open `https://macronaut.example.com`
+
+Caddy gets the certificate and renews it. If the page doesn't load, `docker compose logs caddy` says why.
+
+`ADDRESS_HEADER` tells the app to take the visitor's address from Caddy. Without it, every visitor looks like Caddy. It's safe here because the app's port isn't published, so Caddy is the only way in.
+
+If you use Cloudflare for DNS, leave the record on "DNS only". To proxy it through Cloudflare, use the next section.
+
+## Cloudflare Origin Certificate
+
+Cloudflare sits in front of your box and can read all the traffic that passes through it. If you're not happy with that, use [Caddy with Let's Encrypt](#caddy-with-lets-encrypt).
+
+1. In Cloudflare, point your domain at the box and turn the proxy on
+2. Set the SSL/TLS encryption mode to "Full (strict)"
+3. Under SSL/TLS, Origin Server, create an Origin Certificate for your domain
+4. In the repo on your box, make a `certs` folder. Save the certificate as `certs/origin.pem` and the private key as `certs/origin.key`, then run `chmod 600 certs/origin.key`
+5. Allow ports 80 and 443 only from [Cloudflare's addresses](https://www.cloudflare.com/ips/). Ports that Docker publishes can bypass `ufw`, so a `ufw` rule may do nothing. Use a firewall that Docker's ports obey, such as your hosting provider's
+6. In `.env`, set:
+
+   ```sh
+   DOMAIN=macronaut.example.com
+   COMPOSE_FILE=compose.yaml:compose.origin-cert.yaml
+   ADDRESS_HEADER=cf-connecting-ip
+   ```
+
+7. Run `docker compose up -d`
+8. Open `https://macronaut.example.com`
+
+The visitor's address comes from `cf-connecting-ip` here. `x-forwarded-for` would give you Cloudflare's address, because Caddy replaces what Cloudflare put there.
+
+Set `ADDRESS_HEADER` only when visitors can't reach the app except through Cloudflare, because otherwise they can fake their address. That's what the firewall rule in step 5 is for. `XFF_DEPTH` doesn't apply.
+
+## Cloudflare Tunnel
+
+Cloudflare sits in front of your box and can read all the traffic that passes through it.
+
+1. In `.env`, set:
+
+   ```sh
+   COMPOSE_FILE=compose.yaml:compose.no-caddy.yaml
+   ADDRESS_HEADER=cf-connecting-ip
+   ```
+
+2. Run `docker compose up -d`. The app is now on `127.0.0.1:3000`, which only the box itself can reach
+3. [Create a tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) and run `cloudflared` on the box itself, not in a container
+4. Give the tunnel a public hostname, your domain, with the service `http://localhost:3000`
+5. Open your domain
+
+Set `ADDRESS_HEADER` only when visitors can't reach the app except through the tunnel, because otherwise they can fake their address. That's true with the setup above. `XFF_DEPTH` doesn't apply, and you don't need `DOMAIN`.
+
+## Your own proxy
+
+This is for a proxy running directly on the box. A proxy in a container, or on another machine, can't reach the app's port.
+
+1. In `.env`, set:
+
+   ```sh
+   COMPOSE_FILE=compose.yaml:compose.no-caddy.yaml
+   ADDRESS_HEADER=x-forwarded-for
+   XFF_DEPTH=1
+   ```
+
+2. Run `docker compose up -d`. The app is now on `127.0.0.1:3000`
+3. Point your proxy at `http://127.0.0.1:3000`. It has to serve HTTPS, pass the `Host` header on and add the visitor's address to `X-Forwarded-For`. In nginx:
+
+   ```nginx
+   location / {
+       proxy_pass http://127.0.0.1:3000;
+       proxy_set_header Host $http_host;
+       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+   }
+   ```
+
+4. Open your domain
+
+Set `ADDRESS_HEADER` only when visitors can't reach the app except through your proxy, because otherwise they can fake their address. `XFF_DEPTH` is the number of proxies a request goes through: 2 if there's a CDN or load balancer in front of yours. You don't need `DOMAIN`.
+
+## Settings
+
+All of these go in `.env`. After changing it, run `docker compose up -d` again.
+
+| Setting          | What it does                                                                                        |
+| ---------------- | --------------------------------------------------------------------------------------------------- |
+| `DOMAIN`         | The domain Caddy serves                                                                             |
+| `COMPOSE_FILE`   | Which compose files to use. Unset means Caddy with Let's Encrypt                                    |
+| `ADDRESS_HEADER` | The header your proxy puts the visitor's address in. Unset, the app ignores these headers           |
+| `XFF_DEPTH`      | With `x-forwarded-for`, how many proxies you trust. Unset means 1                                   |
+| `ORIGIN`         | The address people open, with `https://`. Only needed if your proxy can't pass the `Host` header on |
+| `DATABASE_PATH`  | For running from source. Docker ignores it and keeps the database on a volume                       |
+
+## Upgrade
+
+```sh
+git pull
+docker compose up -d --build
+```
+
+The app updates the database itself when it starts. Your data is on a volume, so it survives the rebuild. `docker compose down -v` deletes it, so leave off the `-v`.
+
+## Check it's running
+
+`docker compose ps` shows the app as `healthy` once it's answering. `docker compose logs app` shows what it's doing.

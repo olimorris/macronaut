@@ -2,7 +2,13 @@
 
 A self-hosted nutrition and calorie tracker, to be installed with Docker.
 
-**In development.** So far it has a home page showing its name, a Settings page where you choose Light, Dark or Match device, and an empty database. There's no tracking or Docker image yet.
+**In development.** So far it has a home page showing its name, a Settings page where you choose Light, Dark or Match device, and an empty database. There's no tracking yet.
+
+## Install it
+
+You need a Linux box with Docker. Caddy gets the certificate and serves the app over HTTPS, or you can use a Cloudflare Tunnel or your own proxy.
+
+Follow the [install guide](docs/guide/install.md). There's no published image, so Docker builds it on your box.
 
 ## Run it locally
 

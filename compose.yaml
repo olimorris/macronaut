@@ -1,0 +1,38 @@
+# Settings go in .env. See .env.example and docs/guide/install.md.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      DATABASE_PATH: /data/macronaut.db
+      ADDRESS_HEADER: ${ADDRESS_HEADER:-}
+      XFF_DEPTH: ${XFF_DEPTH:-}
+      ORIGIN: ${ORIGIN:-}
+    volumes:
+      - data:/data
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      DOMAIN: ${DOMAIN:-}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+networks:
+  default:
+    # Without this, Docker hides the address of anyone connecting over IPv6.
+    enable_ipv6: true
+
+volumes:
+  data:
+  caddy_data:
+  caddy_config:
