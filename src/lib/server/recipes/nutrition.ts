@@ -1,4 +1,4 @@
-/** A recipe's nutrition, worked out from what went into it. See ADR 0013. */
+/** A recipe's nutrition, worked out from what went into it. See ADR 0019. */
 import { NUTRIENTS, total, type Nutrient, type Nutrition } from '../log/nutrition.ts';
 
 export interface Ingredient {

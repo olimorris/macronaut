@@ -4,7 +4,7 @@ import { users } from '../db/schema.ts';
 
 /**
  * A person's today, as YYYY-MM-DD, and the time zone it's in. See
- * docs/adr/0007-log-entries-go-through-one-module-and-today-follows-the-persons-time-zone.md.
+ * docs/adr/0010-log-entries-go-through-one-module-and-today-follows-the-persons-time-zone.md.
  *
  * `reported` is the time zone their browser says it's in, if there's a browser. It's saved, so that
  * callers without one get the same day. Without either, the day is UTC's.

@@ -1,4 +1,4 @@
-/** Adding to the log: a known food, a saved meal or an estimate. See ADR 0015. */
+/** Adding to the log: a known food, a saved meal or an estimate. See ADR 0022. */
 import { z } from 'zod';
 import type { Db } from '../db/index.ts';
 import { foodFinder } from '../foods/search.ts';

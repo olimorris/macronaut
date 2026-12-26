@@ -1,7 +1,7 @@
 /**
  * The only code that keeps entries waiting to be sent. They're in a database of their own, because
  * nothing else has them: the saved days in `store.ts` can be thrown away, and these can't. See
- * docs/adr/0014-added-food-waits-on-the-device-until-the-account-that-logged-it-can-send-it.md.
+ * docs/adr/0023-added-food-waits-on-the-device-until-the-account-that-logged-it-can-send-it.md.
  *
  * `send.svelte.ts` calls these, and tells the open pages about each change.
  */

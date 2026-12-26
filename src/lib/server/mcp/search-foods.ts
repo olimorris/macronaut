@@ -54,7 +54,7 @@ export function findMatches(db: Db, userId: number, query: string) {
 	};
 }
 
-/** The credit Open Food Facts asks for wherever its data is shown. See ADR 0014 on barcodes. */
+/** The credit Open Food Facts asks for wherever its data is shown. See ADR 0021 on barcodes. */
 export const creditFor = ({ foods }: ReturnType<typeof findMatches>) =>
 	foods.some(({ id }) => id.startsWith('off-'))
 		? [

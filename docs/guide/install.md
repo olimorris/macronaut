@@ -2,7 +2,14 @@
 
 Macronaut runs on your own Linux box with Docker. There's no published image, so you clone the repo and Docker builds it there.
 
-Macronaut is a calorie and nutrition tracker, still in development. You log what you eat and see each day's meals and totals against your targets. Add food by searching or scanning a barcode, create your own foods and recipes, save meals, and invite other people.
+Macronaut is a calorie and nutrition tracker. You log what you eat and see each day's meals and totals against your targets. Add food by searching or scanning a barcode, create your own foods and recipes, save meals, and invite other people.
+
+Go from here to your first logged food:
+
+1. [Get the code](#get-it)
+2. Follow one of the five [ways to serve it](#get-it)
+3. [Create the admin account](#create-the-admin-account)
+4. [Log your first food](#log-your-first-food)
 
 ## Before you start
 
@@ -14,7 +21,7 @@ Macronaut is a calorie and nutrition tracker, still in development. You log what
 ## Get it
 
 ```sh
-git clone <the repo's URL> macronaut
+git clone https://github.com/olimorris/macronaut.git macronaut
 cd macronaut
 cp .env.example .env
 ```
@@ -28,6 +35,8 @@ Then pick one of these five and follow it:
 | [Cloudflare Tunnel](#cloudflare-tunnel)                         | You don't want to open any ports                           |
 | [Your own proxy](#your-own-proxy)                               | You already run nginx, Traefik or another proxy on the box |
 | [Your own proxy in Docker](#your-own-proxy-in-docker)           | You already run Caddy or another proxy in a container      |
+
+Once it's running, [create the admin account](#create-the-admin-account).
 
 To switch from one to another later, run `docker compose down` before you edit `.env`. Your data stays.
 
@@ -187,16 +196,6 @@ In Cloudflare, set the SSL/TLS encryption mode to "Full (strict)". Caddy may log
 
 This is only safe when nothing but Cloudflare can reach your proxy. Otherwise anyone who finds your box's address can send that header themselves and fake their own. Allow your proxy's ports only from [Cloudflare's addresses](https://www.cloudflare.com/ips/), with a firewall that Docker's ports obey, such as your hosting provider's. `ufw` may do nothing. Then [test it](#test-your-firewall). If your proxy also has to take visitors directly, for another site, leave `ADDRESS_HEADER` unset. The app then sees every visitor as your proxy.
 
-## Create the admin account
-
-The first time you open Macronaut, it asks for a setup code. Find it with:
-
-```sh
-docker compose logs app
-```
-
-A new code is made each time the app starts until the first account exists, so use the latest one. Enter it with a username and a password of at least 15 characters. The email is optional. That account is the admin, and nobody else can sign up without an invite from it.
-
 ## Test your firewall
 
 If you've allowed ports 80 and 443 only from Cloudflare, run this from another computer, with your domain and your server's IP address:
@@ -208,6 +207,44 @@ curl -kI --connect-timeout 5 --resolve <domain>:443:<server IP> https://<domain>
 It should fail to connect. If you get headers back, the port is open. Running it on the server proves nothing, because that traffic doesn't pass through your hosting provider's firewall.
 
 A failure only covers the network you ran it from, so also check your provider's rules for both IPv4 and IPv6. Look at UDP port 443 as well as TCP: Macronaut's Caddy publishes both.
+
+## Create the admin account
+
+While there are no accounts, Macronaut prints a setup code in its log each time it starts. Whoever enters it becomes the admin, so nobody else can claim your install.
+
+1. In the folder you cloned into, run:
+
+   ```sh
+   docker compose logs app
+   ```
+
+   Look for:
+
+   ```
+   Macronaut has no accounts yet. Open it in a browser and enter this setup code:
+
+       5AE16F-3BPC32-P1J0HT-3HBE7W
+   ```
+
+   If there's more than one, use the last. A restart makes a new code, and the old one stops working
+
+2. Open your domain in a browser. It takes you to the setup page
+3. Enter the code, a username and a password of at least 15 characters. The email is optional. It's only another way to sign in, because Macronaut never sends email
+4. Press **Create account**
+
+You're signed in as the admin, and sign-up closes. To let others in, [invite them](people.md).
+
+## Log your first food
+
+1. On Today, press **Add food**
+2. The meal is at the top of the screen. Change it if it's wrong
+3. Type a food in **Search foods**, such as `banana`, and tap a result
+4. Set the amount, or tap a portion such as **1 medium banana**
+5. Press **Add to breakfast** (it names the meal you picked)
+
+It's now on Today, and counts in the day's totals. Set your daily targets in Settings to see how much you have left.
+
+Next, [put Macronaut on your phone](phone.md). The [guide index](README.md) lists the rest.
 
 ## Change the port
 
@@ -251,6 +288,8 @@ All of these go in `.env`. After changing it, run `docker compose up -d` again.
 
 ## Upgrade
 
+In the folder you cloned into:
+
 ```sh
 git pull
 docker compose up -d --build
@@ -258,7 +297,7 @@ docker compose up -d --build
 
 The app updates the database itself when it starts. It [saves a backup](backups.md) first, and if that fails it stops without changing anything. `docker compose logs app` says why.
 
-Your data and backups are on volumes, so they survive the rebuild. `docker compose down -v` deletes both, so leave off the `-v`.
+Your data and backups are on volumes, so they survive the rebuild. `docker compose down -v` deletes the database, and the backups too unless you [keep them in your own folder](backups.md#keep-backups-in-another-folder), so leave off the `-v`. To go back to the old version, see [Undo an upgrade](backups.md#undo-an-upgrade).
 
 ## Check it's running
 

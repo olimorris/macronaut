@@ -13,6 +13,10 @@
 
 	let { data, form } = $props();
 
+	const COFID =
+		'https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid';
+	const OGL = 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/';
+
 	let mainNumberForm: HTMLFormElement;
 	let mainNumber = $derived(data.mainNumber);
 
@@ -123,6 +127,31 @@
 	</div>
 </section>
 
+<!-- What the licences of the food data ask for. See ADR 0021 for Open Food Facts'. -->
+<!-- eslint-disable svelte/no-navigation-without-resolve -->
+<section>
+	<h2>Food data</h2>
+	<p>
+		Generic foods come from McCance and Widdowson's
+		<a href={COFID} target="_blank" rel="noreferrer">
+			Composition of Foods Integrated Dataset (CoFID) 2021
+		</a>. Crown copyright. Contains public sector information licensed under the
+		<a href={OGL} target="_blank" rel="noreferrer">Open Government Licence v3.0</a>.
+	</p>
+	<p>
+		Scanned and searched products contain information from
+		<a href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer">Open Food Facts</a>.
+		Its database is available under the
+		<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">
+			Open Database License (ODbL)
+		</a>, and its contents under the
+		<a href="https://opendatacommons.org/licenses/dbcl/1-0/" target="_blank" rel="noreferrer">
+			Database Contents License
+		</a>.
+	</p>
+</section>
+<!-- eslint-enable svelte/no-navigation-without-resolve -->
+
 <Notice />
 
 <style>
@@ -143,6 +172,10 @@
 		color: var(--color-quiet);
 		font-size: var(--text-base);
 		overflow-wrap: anywhere;
+	}
+
+	a {
+		color: var(--color-text);
 	}
 
 	.buttons {

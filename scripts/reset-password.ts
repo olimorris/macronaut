@@ -1,4 +1,4 @@
-// Sets a new password for an account. See "Reset a password" in the README.
+// Sets a new password for an account. See docs/guide/locked-out.md.
 //
 //     node scripts/reset-password.ts <email or username>
 import { createInterface } from 'node:readline';

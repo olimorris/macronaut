@@ -73,7 +73,7 @@ export function editEntry(
 	return { entry: describeLogged(findEntry(db, userId, entryId)!) };
 }
 
-/** Removing one that's already gone is a success, as it is in the app (ADR 0008). */
+/** Removing one that's already gone is a success, as it is in the app (ADR 0013). */
 export const removeEntryFor = (
 	db: Db,
 	userId: number,

@@ -15,7 +15,7 @@ paths:
 
 ## Context
 
-Sign-up closes once the admin exists (see [0005](0005-people-sign-in-with-a-password-and-every-route-is-closed-unless-listed.md)). The admin needs a way to let a few more people in, and to remove them. Macronaut has no mail server. People share the foods they create, and a log entry can link to a food that someone else created (see [0002](0002-data-lives-in-one-sqlite-database-accessed-through-drizzle.md)).
+Sign-up closes once the admin exists (see [0006](0006-people-sign-in-with-a-password-and-every-route-is-closed-unless-listed.md)). The admin needs a way to let a few more people in, and to remove them. Macronaut has no mail server. People share the foods they create, and a log entry can link to a food that someone else created (see [0002](0002-data-lives-in-one-sqlite-database-accessed-through-drizzle.md)).
 
 ## Decision
 
@@ -27,7 +27,7 @@ Sign-up closes once the admin exists (see [0005](0005-people-sign-in-with-a-pass
 - The token is 256 random bits, and the database has only its SHA-256 hash. So the full link is shown once, when it's made
 - Used, cancelled and expired invites stay in the database, so that the page can say which one a link is. An invite doesn't record who used it
 - The state of the link is checked before anything else in the form, so a dead link can't be used to find out which usernames are taken
-- `/invite` joins the public list from 0005. It's matched exactly, so the token is in the query, not the path. The page sends `Referrer-Policy: no-referrer`, and the app never logs the token
+- `/invite` joins the public list from 0006. It's matched exactly, so the token is in the query, not the path. The page sends `Referrer-Policy: no-referrer`, and the app never logs the token
 
 **Removing a person**
 

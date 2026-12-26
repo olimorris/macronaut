@@ -52,11 +52,27 @@ test('Settings has its sections, and a close button that goes home', async () =>
 		'Daily targets',
 		'Connections',
 		'Account',
-		'Two-factor sign-in'
+		'Two-factor sign-in',
+		'Food data'
 	]);
 	expect(body).toMatch(/role="radiogroup" aria-label="Appearance"/);
 	expect(close).toContain('href="/"');
 	expect(body).toContain('href="/settings/connections"');
+});
+
+test('credits the food data, with the links its licences ask for', async () => {
+	const body = page(await open());
+
+	expect(body).toContain('Contains public sector information licensed under the');
+	for (const link of [
+		'www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid',
+		'www.nationalarchives.gov.uk/doc/open-government-licence/version/3/',
+		'world.openfoodfacts.org',
+		'opendatacommons.org/licenses/odbl/1-0/',
+		'opendatacommons.org/licenses/dbcl/1-0/'
+	]) {
+		expect(body).toContain(`href="https://${link}"`);
+	}
 });
 
 test('shows what the macros add up to, leaving a different calorie goal as typed', async () => {

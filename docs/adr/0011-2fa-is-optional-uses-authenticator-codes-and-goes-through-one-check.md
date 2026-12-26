@@ -15,7 +15,7 @@ paths:
 
 ## Context
 
-A Macronaut install can be open to the internet, where a stolen or guessed password is enough to sign in (see 0005). Macronaut never sends email, and has no outside service to send a text. The sign-in page isn't the only place that needs a code: settings does too, and sign-in for the Claude app will later.
+A Macronaut install can be open to the internet, where a stolen or guessed password is enough to sign in (see 0006). Macronaut never sends email, and has no outside service to send a text. The sign-in page isn't the only place that needs a code: settings does too, and sign-in for the Claude app will later.
 
 ## Decision
 

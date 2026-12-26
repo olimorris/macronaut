@@ -17,7 +17,7 @@ paths:
 
 ## Context
 
-People look at their log where there's no signal, and a home server is sometimes down. What they eat is private, a device can be shared, and every route needs sign-in (see [0005](0005-people-sign-in-with-a-password-and-every-route-is-closed-unless-listed.md)). Adding food offline comes later.
+People look at their log where there's no signal, and a home server is sometimes down. What they eat is private, a device can be shared, and every route needs sign-in (see [0006](0006-people-sign-in-with-a-password-and-every-route-is-closed-unless-listed.md)). Adding food offline comes later.
 
 ## Decision
 
@@ -47,9 +47,9 @@ People look at their log where there's no signal, and a home server is sometimes
 
 **Where the queue will go**
 
-- In `src/lib/offline/`, beside `store.ts` and in its own database. Saved days can be thrown away at any time, and queued entries can't. It has to record whose entries they are, and decide what signing out does with them. Entry IDs are already made on the device (see [0008](0008-log-entry-ids-are-made-on-the-device-and-a-repeated-send-is-stored-once.md))
+- In `src/lib/offline/`, beside `store.ts` and in its own database. Saved days can be thrown away at any time, and queued entries can't. It has to record whose entries they are, and decide what signing out does with them. Entry IDs are already made on the device (see [0013](0013-log-entry-ids-are-made-on-the-device-and-a-repeated-send-is-stored-once.md))
 
-**Changes to 0005**
+**Changes to 0006**
 
 - The public list gains `/offline`, the empty page. It's the only prerendered page. It's built with nobody signed in, so it holds nothing personal
 

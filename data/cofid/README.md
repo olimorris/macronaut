@@ -13,7 +13,7 @@ Contains public sector information licensed under the [Open Government Licence v
 
 `foods.json` is adapted from CoFID:
 
-- Only the name, energy, protein, carbohydrate, fat, saturated fat, total sugars, AOAC fibre and sodium are kept.
+- Only the code, name, unit (from the food group), energy, protein, carbohydrate, fat, saturated fat, total sugars, AOAC fibre and sodium are kept.
 - Sodium is turned into salt (mg × 2.5 ÷ 1000, in grams).
 - `Tr` (a trace) is kept. `N` and blank cells are both `null`, meaning unknown.
 - Alcoholic drinks are marked as per 100ml, and everything else as per 100g.
@@ -36,4 +36,4 @@ Don't commit the spreadsheet. The same spreadsheet always gives the same file. T
 
 ## Add a portion
 
-Add an entry to `portions.json` with the food's `code` and name, the weight in grams, a `source` link and a `quote` of what it says there. The weight has to be of the food as CoFID describes it: a banana without its skin, an egg without its shell. The app picks it up the next time it starts.
+Add an entry to `portions.json` with the food's `code` and name, the weight in grams, a `source` link and a `quote` of what it says there. The weight has to be of the food as CoFID describes it: a banana without its skin, an egg without its shell. The data is built into the app, so it's picked up when you next restart `bun run dev`, or rebuild.
