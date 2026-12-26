@@ -1,6 +1,7 @@
 <!-- How much of a picked food was eaten, what that comes to, and the button that logs it. -->
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { resolve } from '$app/paths';
 	import type { FoodResult } from '#lib/server/foods/search.ts';
 	import Button from './Button.svelte';
 	import { editable, parseNumber, whole } from './format.ts';
@@ -14,11 +15,13 @@
 		/** The meal it's added to, which the button names unless there's a `label`. */
 		meal?: Meal;
 		label?: string;
+		/** The day and meal to come back to after editing the food, such as `?meal=lunch`. */
+		back?: `?${string}`;
 		/** Resolves once the add has been tried. */
 		onadd: (amount: number) => Promise<unknown>;
 	}
 
-	let { food, start, meal, label, onadd }: Props = $props();
+	let { food, start, meal, label, back, onadd }: Props = $props();
 
 	const uid = $props.id();
 
@@ -56,6 +59,16 @@
 		})
 	);
 
+	/**
+	 * Only someone's own created foods, and Open Food Facts foods, can be changed. Without a `meal`
+	 * the panel is part of a form, such as a saved meal's, and leaving would lose what's in it.
+	 */
+	let change = $derived.by(() => {
+		if (!meal) return null;
+		if (food.source === 'off') return 'Fix these values';
+		return food.mine ? 'Edit this food' : null;
+	});
+
 	async function add(event: SubmitEvent) {
 		event.preventDefault();
 		if (amount === null) return;
@@ -73,8 +86,19 @@
 				food.source
 			]
 				? `, from ${SOURCES[food.source]}`
-				: ''}
+				: ''}{food.fixed ? ', with your fix' : ''}
 		</span>
+		{#if change}
+			<!-- Built with `resolve`, then given its query. -->
+			<!-- eslint-disable svelte/no-navigation-without-resolve -->
+			<a
+				href={resolve('/foods/[source]/[id]', { source: food.source, id: String(food.id) }) +
+					(back ?? '')}
+			>
+				{change}
+			</a>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		{/if}
 	</div>
 
 	<div class="amount">
@@ -157,6 +181,15 @@
 	.quiet {
 		color: var(--color-quiet);
 		font-size: var(--text-base);
+	}
+
+	a {
+		display: flex;
+		align-items: center;
+		align-self: flex-start;
+		min-height: var(--tap);
+		font-size: var(--text-base);
+		font-weight: 600;
 	}
 
 	.amount {

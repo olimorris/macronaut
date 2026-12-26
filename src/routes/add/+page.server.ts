@@ -1,5 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import { getDb } from '#lib/server/db/index.ts';
+import { readFood } from '#lib/server/foods/form.ts';
+import { createFood } from '#lib/server/foods/manage.ts';
 import { foodFinder, searchFoods } from '#lib/server/foods/search.ts';
 import { isDay } from '#lib/server/goals/days.ts';
 import { todayFor } from '#lib/server/goals/today.ts';
@@ -31,7 +33,11 @@ export const load: PageServerLoad = ({ locals, cookies, url }) => {
 			})
 			.slice(0, OFTEN);
 
+	// A food to open the amount panel on, such as "created-5", after editing or fixing it.
+	const [source, foodId] = (url.searchParams.get('food') ?? '').split('-');
+
 	return {
+		picked: find(source, Number(foodId)) ?? null,
 		timeZone,
 		today,
 		day: day && isDay(day) ? day : today,
@@ -64,6 +70,17 @@ export const actions: Actions = {
 	async search({ locals, request }) {
 		const query = reader(await request.formData())('q');
 		return { foods: searchFoods(getDb(), locals.user!.id, query) };
+	},
+
+	/** Creates a food, and returns it so that an amount of it can be chosen. */
+	async create({ locals, request }) {
+		const db = getDb();
+		const userId = locals.user!.id;
+		const read = readFood(await request.formData());
+		if ('problems' in read) return fail(400, { problems: read.problems });
+
+		const id = createFood(db, userId, read.values);
+		return { food: foodFinder(db, userId)('created', id)! };
 	},
 
 	/** Adds a food, or typed-in values. Its ID comes from the device. */

@@ -11,6 +11,7 @@ import {
 	unique,
 	type AnySQLiteColumn
 } from 'drizzle-orm/sqlite-core';
+import type { Nutrient } from '../log/nutrition.ts';
 
 // These build new columns on each call, because a Drizzle column belongs to one table.
 
@@ -252,7 +253,11 @@ export const createdFoods = sqliteTable(
 	{
 		...food(),
 		/** Null once that person's account is removed. The food stays, and nobody can edit it. */
-		createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' })
+		createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
+		/** As printed on the packet. Two foods can have the same one. */
+		barcode: text('barcode'),
+		/** Set when its creator deletes it, which hides it. The row and its portions stay (ADR 0012). */
+		deletedAt: integer('deleted_at', { mode: 'timestamp_ms' })
 	},
 	(t) => [isGramsOrMl('created_foods_per', t.per)]
 );
@@ -281,7 +286,10 @@ export const createdServings = sqliteTable(
 	]
 );
 
-/** One person's corrections to an Open Food Facts food. Null here means "not corrected". */
+/**
+ * One person's corrections to an Open Food Facts food. Null here means "not corrected". A value
+ * they've made unknown is listed in `madeUnknown` (ADR 0012).
+ */
 export const offFixes = sqliteTable(
 	'off_fixes',
 	{
@@ -291,7 +299,8 @@ export const offFixes = sqliteTable(
 			.references(() => offFoods.id, { onDelete: 'cascade' }),
 		name: text('name'),
 		per: text('per', { enum: ['g', 'ml'] }),
-		...nutrition()
+		...nutrition(),
+		madeUnknown: text('made_unknown', { mode: 'json' }).$type<Nutrient[]>().notNull().default([])
 	},
 	(t) => [primaryKey({ columns: [t.userId, t.foodId] }), isGramsOrMl('off_fixes_per', t.per)]
 );

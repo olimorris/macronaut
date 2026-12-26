@@ -57,6 +57,13 @@
       "when": 1798307878364,
       "tag": "0007_add_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798308162664,
+      "tag": "0008_add_food_editing",
+      "breakpoints": true
     }
   ]
 }
