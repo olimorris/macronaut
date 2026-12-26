@@ -1,7 +1,10 @@
 /** Which food an entry came from, and the foods a person logs most. */
 import type { Meal } from '../../ui/meals.ts';
+import { forAmount } from '../../ui/portion.ts';
 import type { Db } from '../db/index.ts';
+import type { FoodResult } from '../foods/search.ts';
 import { entriesForMeal, type LogEntry } from './entries.ts';
+import { NUTRIENTS, type Nutrition } from './nutrition.ts';
 
 /** A food's ID is only unique within its source. */
 export interface FoodRef {
@@ -18,11 +21,26 @@ export const isFoodSource = (value: string): value is FoodRef['source'] =>
 export const linkTo = ({ source, foodId }: FoodRef) => ({ [LINKS[source]]: foodId });
 
 /** Undefined for typed-in values, and once the food has been deleted. */
-function foodOf(entry: LogEntry): FoodRef | undefined {
+export function foodOf(
+	entry: Pick<LogEntry, (typeof LINKS)[FoodRef['source']]>
+): FoodRef | undefined {
 	for (const source of Object.keys(LINKS) as FoodRef['source'][]) {
 		const foodId = entry[LINKS[source]];
 		if (foodId !== null) return { source, foodId };
 	}
+}
+
+/** A new entry's name, amount, values and link, for an amount of a food as it is now. */
+export function eaten(food: FoodResult, amount: number) {
+	return {
+		...linkTo({ source: food.source as FoodRef['source'], foodId: food.id }),
+		name: food.name,
+		amount,
+		amountUnit: food.per,
+		...(Object.fromEntries(
+			NUTRIENTS.map((nutrient) => [nutrient, forAmount(food[nutrient], amount)])
+		) as Nutrition)
+	};
 }
 
 export interface OftenLogged extends FoodRef {

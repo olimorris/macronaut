@@ -334,3 +334,54 @@ export const goals = sqliteTable(
 	},
 	(t) => [primaryKey({ columns: [t.userId, t.startsOn] }), isDay('goals_starts_on', t.startsOn)]
 );
+
+/** Meals a person has saved, to log again in one go. Theirs alone. */
+export const savedMeals = sqliteTable(
+	'saved_meals',
+	{ id: id(), userId: userId(), name: text('name').notNull(), createdAt: createdAt() },
+	(t) => [index('saved_meals_user').on(t.userId)]
+);
+
+/**
+ * What a saved meal is made of (ADR 0010). A `food` item is a link and an amount, and takes the
+ * food's name and values when it's logged. A `typed` item has its own, as the total eaten.
+ */
+export const savedMealItems = sqliteTable(
+	'saved_meal_items',
+	{
+		id: id(),
+		mealId: integer('meal_id')
+			.notNull()
+			.references(() => savedMeals.id, { onDelete: 'cascade' }),
+		/** The order in the meal, from 0. */
+		position: integer('position').notNull(),
+		kind: text('kind', { enum: ['food', 'typed'] }).notNull(),
+		/** A food's amount is in whatever unit the food has when it's read, so it has no unit here. */
+		amount: real('amount'),
+		amountUnit: text('amount_unit', { enum: ['g', 'ml'] }),
+		/** The rest is only for a typed item. */
+		name: text('name'),
+		...nutrition(),
+		isEstimate: integer('is_estimate', { mode: 'boolean' }).notNull().default(false),
+		// A food item's link. All are null once the food is gone, and it can't be logged.
+		cofidFoodId: integer('cofid_food_id').references(() => cofidFoods.id, { onDelete: 'set null' }),
+		offFoodId: integer('off_food_id').references(() => offFoods.id, { onDelete: 'set null' }),
+		createdFoodId: integer('created_food_id').references(() => createdFoods.id, {
+			onDelete: 'set null'
+		})
+	},
+	(t) => [
+		index('saved_meal_items_meal').on(t.mealId),
+		check('saved_meal_items_kind', sql`${t.kind} in ('food', 'typed')`),
+		isGramsOrMl('saved_meal_items_amount_unit', t.amountUnit),
+		check('saved_meal_items_food_amount', sql`${t.kind} <> 'food' or ${t.amount} is not null`),
+		check(
+			'saved_meal_items_typed_unit',
+			sql`${t.kind} <> 'typed' or (${t.amount} is null) = (${t.amountUnit} is null)`
+		),
+		check(
+			'saved_meal_items_one_food',
+			sql`(${t.cofidFoodId} is not null) + (${t.offFoodId} is not null) + (${t.createdFoodId} is not null) <= 1`
+		)
+	]
+);

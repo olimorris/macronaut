@@ -43,6 +43,13 @@
       "when": 1798300867136,
       "tag": "0005_add_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798307177475,
+      "tag": "0006_add_saved_meals",
+      "breakpoints": true
     }
   ]
 }

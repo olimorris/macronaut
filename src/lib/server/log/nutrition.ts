@@ -22,7 +22,7 @@ export interface Total {
 	incomplete: boolean;
 }
 
-export function total(entries: Nutrition[], nutrient: Nutrient): Total {
+export function total<N extends Nutrient>(entries: Pick<Nutrition, N>[], nutrient: N): Total {
 	let value = 0;
 	let incomplete = false;
 	for (const entry of entries) {

@@ -11,12 +11,14 @@
 		food: FoodResult;
 		/** The amount to start at. Without one it's the first portion, or 100. */
 		start?: number;
-		meal: Meal;
+		/** The meal it's added to, which the button names unless there's a `label`. */
+		meal?: Meal;
+		label?: string;
 		/** Resolves once the add has been tried. */
 		onadd: (amount: number) => Promise<unknown>;
 	}
 
-	let { food, start, meal, onadd }: Props = $props();
+	let { food, start, meal, label, onadd }: Props = $props();
 
 	const uid = $props.id();
 
@@ -128,7 +130,7 @@
 	</dl>
 
 	<Button type="submit" size="large" disabled={amount === null || sending}>
-		Add to {MEAL_LABELS[meal].toLowerCase()}
+		{label ?? `Add to ${MEAL_LABELS[meal!].toLowerCase()}`}
 	</Button>
 </form>
 

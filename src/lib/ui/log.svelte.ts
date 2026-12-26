@@ -25,7 +25,7 @@ export const notice = $state<{
 }>({ added: null, problem: null });
 
 interface Add {
-	action: 'add' | 'copy';
+	action: 'add' | 'copy' | 'saved';
 	day: string;
 	meal: Meal;
 	/** What was added, such as "Lentil dal". */

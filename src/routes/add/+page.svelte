@@ -7,15 +7,16 @@
 	import Button from '#lib/ui/Button.svelte';
 	import ChevronIcon from '#lib/ui/ChevronIcon.svelte';
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
+	import DirectEntry from '#lib/ui/DirectEntry.svelte';
 	import FoodSearch from '#lib/ui/FoodSearch.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import { addToLog } from '#lib/ui/log.svelte.ts';
 	import { isMeal, MEAL_LABELS, mealAt, MEALS, type Meal } from '#lib/ui/meals.ts';
 	import Notice from '#lib/ui/Notice.svelte';
+	import PlusIcon from '#lib/ui/PlusIcon.svelte';
 	import { forAmount, kcal, quantity } from '#lib/ui/portion.ts';
 	import type { Fields } from '#lib/ui/sender.ts';
 	import TimeZone from '#lib/ui/TimeZone.svelte';
-	import DirectEntry from './DirectEntry.svelte';
 
 	let { data } = $props();
 
@@ -116,15 +117,7 @@
 											disabled={adding !== null}
 											onclick={() => addUsual(food, amount)}
 										>
-											<svg
-												width="20"
-												height="20"
-												viewBox="0 0 20 20"
-												fill="none"
-												aria-hidden="true"
-											>
-												<path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="2.2" />
-											</svg>
+											<PlusIcon />
 										</Button>
 									{/snippet}
 								</ListRow>
@@ -144,6 +137,14 @@
 				onclick={() => (open = 'direct')}
 			>
 				Type in calories
+			</Button>
+			<Button
+				variant="outlined"
+				size="large"
+				href="/meals"
+				query="?day={data.day}{meal ? `&meal=${meal}` : ''}"
+			>
+				Saved meals
 			</Button>
 		</div>
 	{:else if meal}

@@ -92,6 +92,9 @@
 		copying = null;
 	}
 
+	/** Opens the saved meal editor, filled with what's logged at this meal. */
+	const saveQuery = (meal: Meal) => `?day=${data.day}&meal=${meal}&from=today`;
+
 	let dayHref = $derived((day: string) => `${resolve('/')}?day=${day}`);
 	let firstWithEntries = $derived(data.meals.find((meal) => meal.entries.length > 0)?.meal);
 </script>
@@ -240,6 +243,11 @@
 							</li>
 						{/each}
 					</ul>
+					<div class="save">
+						<Button variant="outlined" href="/meals/new" query={saveQuery(meal.meal)}>
+							Save as a meal
+						</Button>
+					</div>
 				</details>
 			{/if}
 		{/each}
@@ -309,6 +317,11 @@
 							{/each}
 						</tbody>
 					</table>
+					<div class="save">
+						<Button variant="outlined" href="/meals/new" query={saveQuery(meal.meal)}>
+							Save as a meal
+						</Button>
+					</div>
 				{/if}
 			</section>
 		{/each}
@@ -466,6 +479,12 @@
 		border-top: 1px solid var(--color-line);
 		color: var(--color-text);
 		text-decoration: none;
+	}
+
+	.save {
+		display: flex;
+		justify-content: flex-end;
+		padding-top: var(--space-3);
 	}
 
 	.tables {

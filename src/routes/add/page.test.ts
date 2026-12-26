@@ -146,7 +146,9 @@ describe('the often-logged list', () => {
 		expect(text).toContain('Often at dinner');
 		expect(text).toContain('180 g, 234 kcal');
 		expect(body).toContain('aria-label="Add Rice, boiled"');
-		expect(text).not.toMatch(/scan|barcode|recipe|create|saved meal/i);
+		expect(text).not.toMatch(/scan|barcode|recipe|create/i);
+		expect(text).toContain('Saved meals');
+		expect(body).toContain('href="/meals?day=2026-12-26&amp;meal=dinner"');
 	});
 });
 

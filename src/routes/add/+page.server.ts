@@ -4,11 +4,10 @@ import { foodFinder, searchFoods } from '#lib/server/foods/search.ts';
 import { isDay } from '#lib/server/goals/days.ts';
 import { todayFor } from '#lib/server/goals/today.ts';
 import { addLogEntry, copyEntries, removeEntry } from '#lib/server/log/entries.ts';
-import { isFoodSource, linkTo, oftenLogged } from '#lib/server/log/foods.ts';
-import { NUTRIENTS, type Nutrition } from '#lib/server/log/nutrition.ts';
+import { eaten, isFoodSource, oftenLogged } from '#lib/server/log/foods.ts';
+import { logMeal } from '#lib/server/meals/index.ts';
 import { parseNumber } from '#lib/ui/format.ts';
 import { isMeal, MEALS, type Meal } from '#lib/ui/meals.ts';
-import { forAmount } from '#lib/ui/portion.ts';
 import { TIME_ZONE_COOKIE } from '#lib/ui/time-zone.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -87,16 +86,7 @@ export const actions: Actions = {
 			if (!isFoodSource(source) || !food) return refuse("That food doesn't exist any more.");
 			if (!(amount > 0 && Number.isFinite(amount))) return refuse('Enter an amount above 0.');
 
-			addLogEntry(db, {
-				...entry,
-				...linkTo({ source, foodId }),
-				name: food.name,
-				amount,
-				amountUnit: food.per,
-				...(Object.fromEntries(
-					NUTRIENTS.map((nutrient) => [nutrient, forAmount(food[nutrient], amount)])
-				) as Nutrition)
-			});
+			addLogEntry(db, { ...entry, ...eaten(food, amount) });
 		} else {
 			const [calories, protein, carbs, fat] = ['calories', 'protein', 'carbs', 'fat'].map((name) =>
 				parseNumber(field(name))
@@ -134,6 +124,27 @@ export const actions: Actions = {
 		if (!copyEntries(getDb(), locals.user!.id, { ...to, copies })) {
 			return refuse('Those entries have changed. Reload the page and try again.');
 		}
+	},
+
+	/** `from` and `id` come in pairs: each item of the saved meal `saved`, and its entry's ID. */
+	async saved({ locals, request }) {
+		const form = await request.formData();
+		const to = target(form);
+		const ids = form.getAll('id').map(String);
+		const from = form.getAll('from').map(Number);
+		if (
+			!to ||
+			ids.length === 0 ||
+			ids.length !== from.length ||
+			!ids.every((id) => UUID.test(id))
+		) {
+			return refuse("That couldn't be added.");
+		}
+
+		const entries = ids.map((id, index) => ({ id, from: from[index] }));
+		const savedId = Number(reader(form)('saved'));
+		const problem = logMeal(getDb(), locals.user!.id, { ...to, savedId, entries });
+		if (problem) return refuse(problem);
 	},
 
 	/** Removing one that's already gone is fine, so this can be sent again. */
