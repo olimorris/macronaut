@@ -35,7 +35,7 @@ bun run build
 DATABASE_PATH=macronaut.db ORIGIN=http://localhost:6227 bun run start
 ```
 
-It serves on <http://localhost:6227>. Set `PORT` to use another port, and change `ORIGIN` to match. Without `ORIGIN` it expects HTTPS, and refuses every form sent over plain HTTP. Use Chrome or Firefox, because Safari doesn't keep the sign-in cookie without HTTPS. `bun run start` also reads `.env`, so you can set these there instead. Run it from the root of the repo, because it reads the migrations from `drizzle/`.
+It serves on <http://localhost:6227>. Set `PORT` to use another port, and change `ORIGIN` to match. Without `ORIGIN` it expects HTTPS, and refuses every form sent over plain HTTP. Use Chrome or Firefox, because Safari doesn't keep the sign-in cookie without HTTPS. Unlike `bun run dev`, `bun run start` doesn't read `.env`, so set these on the command line as above. Run it from the root of the repo, because it reads the migrations from `drizzle/`.
 
 ## Create the first account
 

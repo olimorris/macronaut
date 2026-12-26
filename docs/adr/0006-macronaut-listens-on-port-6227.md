@@ -18,7 +18,7 @@ Self-hosters point tunnels and proxies at Macronaut's port. So many self-hosted 
 ## Alternatives rejected
 
 - **Keeping 3000, the adapter's default**: too many other apps use it
-- **`PORT` as the Docker setting**: `.env` is also read when running from source, where `PORT` means the port the app listens on
+- **`PORT` as the Docker setting**: `PORT` is already the port the app listens on when it runs from source, so one name would mean two things
 
 ## Consequences
 
