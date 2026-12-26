@@ -1,0 +1,257 @@
+<!-- How much of a picked food was eaten, what that comes to, and the button that logs it. -->
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import type { FoodResult } from '#lib/server/foods/search.ts';
+	import Button from './Button.svelte';
+	import { editable, parseNumber, whole } from './format.ts';
+	import { MEAL_LABELS, type Meal } from './meals.ts';
+	import { forAmount, less, more, quantity } from './portion.ts';
+
+	interface Props {
+		food: FoodResult;
+		/** The amount to start at. Without one it's the first portion, or 100. */
+		start?: number;
+		meal: Meal;
+		/** Resolves once the add has been tried. */
+		onadd: (amount: number) => Promise<unknown>;
+	}
+
+	let { food, start, meal, onadd }: Props = $props();
+
+	const uid = $props.id();
+
+	const SOURCES: Record<string, string> = { cofid: 'CoFID', off: 'Open Food Facts' };
+
+	// The panel is made again for each food, so these only need the first values.
+	let text = $state(untrack(() => editable(start ?? (food.portions[0]?.multiplier ?? 1) * 100)));
+	let sending = $state(false);
+
+	let typed = $derived(parseNumber(text));
+	let amount = $derived(typed !== null && typed > 0 ? typed : null);
+
+	let portions = $derived([
+		{ name: quantity(100, food.per), amount: 100 },
+		...food.portions.map(({ name, multiplier }) => ({ name, amount: multiplier * 100 }))
+	]);
+
+	let numbers = $derived(
+		(
+			[
+				['calories', 'kcal', ''],
+				['protein', 'Protein', ' g'],
+				['carbs', 'Carbs', ' g'],
+				['fat', 'Fat', ' g']
+			] as const
+		).map(([nutrient, label, unit]) => {
+			const value = amount === null ? null : forAmount(food[nutrient], amount);
+			const shown = amount === null ? '–' : value === null ? 'Unknown' : whole(value) + unit;
+			return { label, shown, unknown: amount !== null && value === null };
+		})
+	);
+
+	async function add(event: SubmitEvent) {
+		event.preventDefault();
+		if (amount === null) return;
+		sending = true;
+		await onadd(amount);
+		sending = false;
+	}
+</script>
+
+<form class="panel" onsubmit={add} novalidate>
+	<div class="heading">
+		<h2>{food.name}</h2>
+		<span class="quiet">
+			{food.calories === null ? 'Calories unknown' : `${whole(food.calories)} kcal`} per 100 {food.per}{SOURCES[
+				food.source
+			]
+				? `, from ${SOURCES[food.source]}`
+				: ''}
+		</span>
+	</div>
+
+	<div class="amount">
+		<button
+			type="button"
+			aria-label="Less"
+			disabled={amount === null}
+			onclick={() => (text = editable(less(amount!)))}
+		>
+			<svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+				<path d="M3 10h14" stroke="currentColor" stroke-width="2.2" />
+			</svg>
+		</button>
+		<div class="typed">
+			<label class="visually-hidden" for="{uid}-amount">Amount in {food.per}</label>
+			<input
+				id="{uid}-amount"
+				type="text"
+				inputmode="decimal"
+				autocomplete="off"
+				size={Math.max(text.length, 1)}
+				aria-invalid={amount === null ? 'true' : undefined}
+				bind:value={text}
+			/>
+			<span aria-hidden="true">{food.per}</span>
+		</div>
+		<button type="button" aria-label="More" onclick={() => (text = editable(more(amount ?? 0)))}>
+			<svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+				<path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="2.2" />
+			</svg>
+		</button>
+	</div>
+
+	<div class="portions" role="group" aria-label="Common portions">
+		{#each portions as portion (portion.name)}
+			<button
+				type="button"
+				aria-pressed={amount === portion.amount}
+				onclick={() => (text = editable(portion.amount))}
+			>
+				{portion.name}
+			</button>
+		{/each}
+	</div>
+
+	<dl aria-live="polite">
+		{#each numbers as number (number.label)}
+			<div>
+				<dt>{number.label}</dt>
+				<dd class={{ unknown: number.unknown }}>{number.shown}</dd>
+			</div>
+		{/each}
+	</dl>
+
+	<Button type="submit" size="large" disabled={amount === null || sending}>
+		Add to {MEAL_LABELS[meal].toLowerCase()}
+	</Button>
+</form>
+
+<style>
+	.panel {
+		display: flex;
+		flex-direction: column;
+		gap: 22px;
+	}
+
+	.heading {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
+
+	h2 {
+		font-family: var(--font-display);
+		font-weight: 600;
+		font-size: 1.625rem;
+		letter-spacing: -0.02em;
+	}
+
+	.quiet {
+		color: var(--color-quiet);
+		font-size: var(--text-base);
+	}
+
+	.amount {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: var(--space-2);
+		border-radius: 16px;
+		background: var(--color-soft);
+	}
+
+	.amount button {
+		display: grid;
+		flex: none;
+		place-items: center;
+		width: 3.25rem;
+		height: 3.25rem;
+		border: 0;
+		border-radius: var(--radius-medium);
+		background: var(--color-bg);
+		color: var(--color-text);
+	}
+
+	.typed {
+		display: flex;
+		align-items: baseline;
+		justify-content: center;
+		gap: 0.3ch;
+		min-width: 0;
+		font-family: var(--font-display);
+		font-weight: 600;
+		font-size: 1.875rem;
+	}
+
+	input {
+		min-width: 2ch;
+		max-width: 7ch;
+		field-sizing: content;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(--color-text);
+		font-weight: 600;
+		text-align: right;
+	}
+
+	input[aria-invalid] {
+		text-decoration: underline wavy;
+	}
+
+	.portions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+
+	.portions button {
+		flex: 1 0 auto;
+		white-space: nowrap;
+		min-height: var(--tap);
+		padding: 0 var(--space-3);
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-pill);
+		background: var(--color-bg);
+		color: var(--color-text);
+		font-size: var(--text-base);
+		font-weight: 500;
+	}
+
+	.portions button[aria-pressed='true'] {
+		border: 2px solid var(--color-accent);
+		background: var(--color-tint);
+		color: var(--color-accent);
+		font-weight: 600;
+	}
+
+	dl {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: var(--space-2);
+		margin: 0;
+		color: var(--color-quiet);
+		font-size: var(--text-small);
+	}
+
+	/* The number sits above its name. */
+	dl div {
+		display: flex;
+		flex-direction: column-reverse;
+		justify-content: flex-end;
+		gap: 3px;
+	}
+
+	dd {
+		margin: 0;
+		color: var(--color-text);
+		font-weight: 600;
+		font-size: var(--text-logo);
+	}
+
+	dd.unknown {
+		font-size: var(--text-medium);
+		line-height: 1.5;
+	}
+</style>

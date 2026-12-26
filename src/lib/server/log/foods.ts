@@ -1,0 +1,65 @@
+/** Which food an entry came from, and the foods a person logs most. */
+import type { Meal } from '../../ui/meals.ts';
+import type { Db } from '../db/index.ts';
+import { entriesForMeal, type LogEntry } from './entries.ts';
+
+/** A food's ID is only unique within its source. */
+export interface FoodRef {
+	source: 'cofid' | 'off' | 'created';
+	foodId: number;
+}
+
+const LINKS = { cofid: 'cofidFoodId', off: 'offFoodId', created: 'createdFoodId' } as const;
+
+export const isFoodSource = (value: string): value is FoodRef['source'] =>
+	Object.hasOwn(LINKS, value);
+
+/** The columns that link a new entry to its food. */
+export const linkTo = ({ source, foodId }: FoodRef) => ({ [LINKS[source]]: foodId });
+
+/** Undefined for typed-in values, and once the food has been deleted. */
+function foodOf(entry: LogEntry): FoodRef | undefined {
+	for (const source of Object.keys(LINKS) as FoodRef['source'][]) {
+		const foodId = entry[LINKS[source]];
+		if (foodId !== null) return { source, foodId };
+	}
+}
+
+export interface OftenLogged extends FoodRef {
+	/** The amount logged most often at this meal, or the latest of those tied. */
+	amount: number;
+	amountUnit: 'g' | 'ml';
+}
+
+/**
+ * The foods a person has logged at a meal, most often first, and newest first on a tie. Entries
+ * with no food aren't counted.
+ */
+export function oftenLogged(db: Db, userId: number, meal: Meal): OftenLogged[] {
+	const foods = new Map<string, { ref: FoodRef; entries: LogEntry[]; latest: number }>();
+
+	entriesForMeal(db, userId, meal).forEach((entry, order) => {
+		const ref = foodOf(entry);
+		if (!ref || entry.amount === null) return;
+		const key = `${ref.source}-${ref.foodId}`;
+		const food = foods.get(key) ?? { ref, entries: [], latest: order };
+		food.entries.push(entry);
+		food.latest = order;
+		foods.set(key, food);
+	});
+
+	return [...foods.values()]
+		.sort((a, b) => b.entries.length - a.entries.length || b.latest - a.latest)
+		.map(({ ref, entries }) => ({ ...ref, ...usual(entries) }));
+}
+
+/** The entries are in the order they were added. */
+function usual(entries: LogEntry[]) {
+	const counts = new Map<string, number>();
+	const key = (entry: LogEntry) => `${entry.amount} ${entry.amountUnit}`;
+	for (const entry of entries) counts.set(key(entry), (counts.get(key(entry)) ?? 0) + 1);
+
+	const most = Math.max(...counts.values());
+	const entry = entries.findLast((entry) => counts.get(key(entry)) === most)!;
+	return { amount: entry.amount!, amountUnit: entry.amountUnit! };
+}

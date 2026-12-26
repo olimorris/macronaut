@@ -40,6 +40,55 @@ export function entriesBetween(db: Db, userId: number, from: string, to: string)
 export const entriesForDay = (db: Db, userId: number, day: string) =>
 	entriesBetween(db, userId, day, day);
 
+/** Every entry a person has logged at a meal, on any day, in the order they were added. */
+export function entriesForMeal(db: Db, userId: number, meal: Meal): LogEntry[] {
+	return db
+		.select()
+		.from(logEntries)
+		.where(and(eq(logEntries.userId, userId), eq(logEntries.meal, meal)))
+		.orderBy(asc(logEntries.createdAt), sql`rowid`)
+		.all();
+}
+
+export interface Copy {
+	/** The new entry's ID, made by whoever asks for the copy. */
+	id: string;
+	/** The ID of the entry to copy. */
+	from: string;
+}
+
+/**
+ * Copies a person's entries to a day and meal, with the same amounts and nutrition. The originals
+ * don't change. A copy that's already saved is left as it is, so sending one twice is harmless.
+ * Returns false, and saves nothing, if one to be made has no original.
+ */
+export function copyEntries(
+	db: Db,
+	userId: number,
+	{ day, meal, copies }: { day: string; meal: Meal; copies: Copy[] }
+): boolean {
+	return db.transaction(
+		() => {
+			const missing = copies.filter(({ id }) => !findEntry(db, userId, id));
+			const found = missing.map(({ id, from }) => ({ id, original: findEntry(db, userId, from) }));
+			if (found.some(({ original }) => !original)) return false;
+
+			for (const { id, original } of found) {
+				addLogEntry(db, {
+					...original!,
+					id,
+					day,
+					meal,
+					addedBy: 'person',
+					createdAt: new Date()
+				});
+			}
+			return true;
+		},
+		{ behavior: 'immediate' }
+	);
+}
+
 export function findEntry(db: Db, userId: number, id: string): LogEntry | undefined {
 	return db.select().from(logEntries).where(owned(userId, id)).get();
 }

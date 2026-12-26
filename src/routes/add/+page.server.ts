@@ -1,0 +1,144 @@
+import { fail } from '@sveltejs/kit';
+import { getDb } from '#lib/server/db/index.ts';
+import { foodFinder, searchFoods } from '#lib/server/foods/search.ts';
+import { isDay } from '#lib/server/goals/days.ts';
+import { todayFor } from '#lib/server/goals/today.ts';
+import { addLogEntry, copyEntries, removeEntry } from '#lib/server/log/entries.ts';
+import { isFoodSource, linkTo, oftenLogged } from '#lib/server/log/foods.ts';
+import { NUTRIENTS, type Nutrition } from '#lib/server/log/nutrition.ts';
+import { parseNumber } from '#lib/ui/format.ts';
+import { isMeal, MEALS, type Meal } from '#lib/ui/meals.ts';
+import { forAmount } from '#lib/ui/portion.ts';
+import { TIME_ZONE_COOKIE } from '#lib/ui/time-zone.ts';
+import type { Actions, PageServerLoad } from './$types';
+
+/** How many often-logged foods the screen lists. */
+const OFTEN = 5;
+
+export const load: PageServerLoad = ({ locals, cookies, url }) => {
+	const db = getDb();
+	const userId = locals.user!.id;
+	const { today, timeZone } = todayFor(db, userId, cookies.get(TIME_ZONE_COOKIE));
+	const day = url.searchParams.get('day');
+	const meal = url.searchParams.get('meal');
+
+	const find = foodFinder(db, userId);
+	const often = (meal: Meal) =>
+		oftenLogged(db, userId, meal)
+			.flatMap(({ source, foodId, amount, amountUnit }) => {
+				const food = find(source, foodId);
+				// Someone's fix can change a food between grams and millilitres.
+				return food && food.per === amountUnit ? [{ food, amount }] : [];
+			})
+			.slice(0, OFTEN);
+
+	return {
+		timeZone,
+		today,
+		day: day && isDay(day) ? day : today,
+		/** Null to have the device pick one from its own clock. */
+		meal: isMeal(meal) ? meal : null,
+		// Every meal's, so that changing the meal doesn't wait for the server.
+		often: Object.fromEntries(MEALS.map((meal) => [meal, often(meal)])) as Record<
+			Meal,
+			ReturnType<typeof often>
+		>
+	};
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const refuse = (message: string) => fail(400, { message });
+
+/** A form field as trimmed text. */
+const reader = (form: FormData) => (name: string) => String(form.get(name) ?? '').trim();
+
+/** The day and meal that entries are added to. */
+function target(form: FormData) {
+	const field = reader(form);
+	const day = field('day');
+	const meal = field('meal');
+	return isDay(day) && isMeal(meal) ? { day, meal } : undefined;
+}
+
+export const actions: Actions = {
+	async search({ locals, request }) {
+		const query = reader(await request.formData())('q');
+		return { foods: searchFoods(getDb(), locals.user!.id, query) };
+	},
+
+	/** Adds a food, or typed-in values. Its ID comes from the device. */
+	async add({ locals, request }) {
+		const db = getDb();
+		const userId = locals.user!.id;
+		const form = await request.formData();
+		const field = reader(form);
+
+		const to = target(form);
+		const id = field('id');
+		if (!to || !UUID.test(id)) return refuse("That couldn't be added.");
+		const entry = { id, userId, ...to, addedBy: 'person', isEstimate: false } as const;
+
+		if (form.has('source')) {
+			const source = field('source');
+			const foodId = Number(field('foodId'));
+			const amount = Number(field('amount'));
+			const food = isFoodSource(source) ? foodFinder(db, userId)(source, foodId) : undefined;
+			if (!isFoodSource(source) || !food) return refuse("That food doesn't exist any more.");
+			if (!(amount > 0 && Number.isFinite(amount))) return refuse('Enter an amount above 0.');
+
+			addLogEntry(db, {
+				...entry,
+				...linkTo({ source, foodId }),
+				name: food.name,
+				amount,
+				amountUnit: food.per,
+				...(Object.fromEntries(
+					NUTRIENTS.map((nutrient) => [nutrient, forAmount(food[nutrient], amount)])
+				) as Nutrition)
+			});
+		} else {
+			const [calories, protein, carbs, fat] = ['calories', 'protein', 'carbs', 'fat'].map((name) =>
+				parseNumber(field(name))
+			);
+			if (calories === null || [calories, protein, carbs, fat].some(Number.isNaN)) {
+				return refuse('Enter calories, and numbers only.');
+			}
+			addLogEntry(db, {
+				...entry,
+				name: field('name') || null,
+				calories,
+				protein,
+				carbs,
+				fat
+			});
+		}
+	},
+
+	/** `from` and `id` come in pairs: each entry to copy, and the copy's ID. */
+	async copy({ locals, request }) {
+		const form = await request.formData();
+		const to = target(form);
+		const ids = form.getAll('id').map(String);
+		const from = form.getAll('from').map(String);
+		if (
+			!to ||
+			ids.length === 0 ||
+			ids.length !== from.length ||
+			!ids.every((id) => UUID.test(id))
+		) {
+			return refuse("That couldn't be copied.");
+		}
+
+		const copies = ids.map((id, index) => ({ id, from: from[index] }));
+		if (!copyEntries(getDb(), locals.user!.id, { ...to, copies })) {
+			return refuse('Those entries have changed. Reload the page and try again.');
+		}
+	},
+
+	/** Removing one that's already gone is fine, so this can be sent again. */
+	async undo({ locals, request }) {
+		const form = await request.formData();
+		for (const id of form.getAll('id')) removeEntry(getDb(), locals.user!.id, String(id));
+	}
+};
