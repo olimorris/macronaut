@@ -2,7 +2,7 @@
 
 A self-hosted nutrition and calorie tracker, to be installed with Docker.
 
-**In development.** So far it has a home page showing its name, a Settings page where you choose Light, Dark or Match device, and an empty database. There's no tracking yet.
+**In development.** So far it has a home page showing its name, a Settings page where you choose Light, Dark or Match device, and a database holding generic foods. There's no search screen or tracking yet.
 
 ## Install it
 
@@ -53,3 +53,9 @@ bun run lint    # formatting and lint rules (`bun run format` fixes formatting)
 bun run test
 bun run build
 ```
+
+## Food data
+
+Generic foods come from McCance and Widdowson's [Composition of Foods Integrated Dataset (CoFID) 2021](https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid). Crown copyright. They ship with the app, so there's nothing to download or set up. See [`data/cofid/`](data/cofid/README.md) for what was changed.
+
+Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).

@@ -19,7 +19,8 @@
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
 		"test": "vitest run",
-		"db:generate": "drizzle-kit generate"
+		"db:generate": "drizzle-kit generate",
+		"data:cofid": "bun scripts/build-cofid.ts"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
@@ -37,6 +38,7 @@
 		"globals": "^17.15.1",
 		"prettier": "^3.10.3",
 		"prettier-plugin-svelte": "^4.2.0",
+		"read-excel-file": "^9.3.32",
 		"svelte": "^5.63.0",
 		"svelte-check": "^4.8.2",
 		"typescript": "~6.0.3",
