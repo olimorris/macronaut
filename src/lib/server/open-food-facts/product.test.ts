@@ -20,6 +20,8 @@ test('a real product becomes a food', () => {
 		sugar: 4.3,
 		fibre: 3.9,
 		salt: 0.6,
+		alcohol: null,
+		caffeine: null,
 		portions: [
 			{ name: '1 portion', multiplier: 2 },
 			{ name: 'Half pack', multiplier: 1 }
@@ -139,5 +141,33 @@ describe('portions', () => {
 		['the 100 g every food has', { serving_size: '100 g', serving_quantity: 100 }]
 	])('%s gives none', (_, fields) => {
 		expect(read(fields).portions).toEqual([]);
+	});
+});
+
+describe('alcohol and caffeine', () => {
+	const drink = (nutriments: object, per = '100ml') => {
+		const { alcohol, caffeine } = read({ nutriments, nutrition_data_per: per });
+		return { alcohol, caffeine };
+	};
+
+	test('for a drink in ml, percent by volume becomes grams, and grams of caffeine become mg', () => {
+		expect(drink({ alcohol_100g: 5 })).toEqual({ alcohol: 3.945, caffeine: null });
+		expect(drink({ caffeine_100g: 0.032 })).toEqual({ alcohol: null, caffeine: 32 });
+		expect(drink({ alcohol_100g: 0, caffeine_100g: '0' })).toEqual({ alcohol: 0, caffeine: 0 });
+	});
+
+	test('for one in grams, only no alcohol is known, and caffeine is converted all the same', () => {
+		expect(drink({ alcohol_100g: 5, caffeine_100g: 0.032 }, '100g')).toEqual({
+			alcohol: null,
+			caffeine: 32
+		});
+		expect(drink({ alcohol_100g: 0 }, '100g').alcohol).toBe(0);
+	});
+
+	test.each([-1, 100.1, 'strong', null])('%j is unknown', (wrong) => {
+		expect(drink({ alcohol_100g: wrong, caffeine_100g: wrong })).toEqual({
+			alcohol: null,
+			caffeine: null
+		});
 	});
 });

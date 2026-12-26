@@ -13,7 +13,6 @@ import {
 	press,
 	remove,
 	reopen,
-	saved,
 	see,
 	site,
 	startApp,
@@ -171,37 +170,52 @@ test('only files, the empty page, the saved days and what can be added are store
 	expect(Object.keys(await kept()).sort()).toEqual(['days', 'lists', 'owner']);
 });
 
-test('days saved in a format this version does not know are thrown away', async () => {
+// 4 and 1 are from before alcohol and caffeine.
+test.each([
+	['does not know', 99, 99],
+	['has replaced', 4, 1]
+])('days and lists saved in a format this version %s are never used', async (_, days, lists) => {
+	eatOften(ann, 'Flat white');
 	await use();
 	await page.evaluate(
-		() =>
+		(days, lists) =>
 			new Promise<void>((done) => {
 				const opening = indexedDB.open('macronaut-offline');
 				opening.onsuccess = () => {
 					const store = opening.result.transaction('offline', 'readwrite').objectStore('offline');
-					store.put({ format: 99, days: 'something else' }, 'days');
+					store.put({ format: days, days: 'something else' }, 'days');
+					const saved = store.get('lists');
+					saved.onsuccess = () => store.put({ ...saved.result, format: lists }, 'lists');
 					store.transaction.oncomplete = () => {
 						opening.result.close();
 						done();
 					};
 				};
-			})
+			}),
+		days,
+		lists
 	);
 	await site.set('stopped');
 	await reopen();
 	await see('No days are saved on this device.');
 	expect((await kept()).days).toBeUndefined();
+	await open('/add?meal=breakfast');
+	await page.waitForSelector('select[aria-label="Meal"]');
+	expect(await page.$('button[aria-label="Add Flat white"]')).toBeNull();
 
 	await site.set('up');
-	await saved();
-	expect((await kept()).days?.format).toBe(4);
+	await reopen();
+	await vi.waitFor(
+		async () => expect(await kept()).toMatchObject({ days: { format: 5 }, lists: { format: 2 } }),
+		20_000
+	);
 });
 
 // Last, because it leaves the new version running.
 test('a new version is used straight away, and takes over once the old one is closed', async () => {
 	const second = buildCopy([
 		['src/lib/ui/Day.svelte', 'Nothing logged yet', 'Nothing eaten yet'],
-		['src/lib/offline/format.ts', 'FORMAT = 4', 'FORMAT = 5']
+		['src/lib/offline/format.ts', 'export const FORMAT = 5', 'export const FORMAT = 6']
 	]);
 	const cacheNames = () => page.evaluate(() => caches.keys());
 	eatOften(ann, 'Flat white');
@@ -231,7 +245,7 @@ test('a new version is used straight away, and takes over once the old one is cl
 		await vi.waitFor(async () => expect(await cacheNames()).toHaveLength(2), 20_000);
 		expect(await cacheNames()).toContain(oldCache);
 		// The old service worker leaves the new server's days alone.
-		expect((await kept()).days?.format).toBe(4);
+		expect((await kept()).days?.format).toBe(5);
 
 		await vi.waitFor(
 			async () => {
@@ -243,7 +257,7 @@ test('a new version is used straight away, and takes over once the old one is cl
 			{ timeout: 20_000, interval: 500 }
 		);
 		expect(await cacheNames()).not.toContain(oldCache);
-		await vi.waitFor(async () => expect((await kept()).days?.format).toBe(5), 20_000);
+		await vi.waitFor(async () => expect((await kept()).days?.format).toBe(6), 20_000);
 
 		await site.set('stopped');
 		await reopen();

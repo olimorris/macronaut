@@ -9,16 +9,20 @@ import { readProduct, type Product } from './product.ts';
 
 export { NoAnswer } from './client.ts';
 
-/** Asks Open Food Facts for a product, and gives null if it doesn't have one we can use. */
-async function fetchFood(barcode: string) {
+/**
+ * Asks Open Food Facts for a product, and gives null if it doesn't have one we can use. `per` is the
+ * unit of a food that keeps the one it has.
+ */
+async function fetchFood(barcode: string, per?: 'g' | 'ml') {
 	// It adds a missing leading zero itself, but keeps UPC-E barcodes as eight digits.
 	const forms = writtenForms(barcode).filter((form) => form === barcode || form.length === 8);
 	const answer = await fetchProduct(forms);
-	return answer && readProduct(answer);
+	return answer && readProduct(answer, per);
 }
 
 /** Returns the food's ID. One that's already there is updated in place, so its ID stays. */
-function save(db: Db, barcode: string, { portions, ...values }: Product) {
+function save(db: Db, barcode: string, { portions, ...product }: Product) {
+	const values = { ...product, askedAlcoholCaffeine: true };
 	return db.transaction((tx) => {
 		const { id } = tx
 			.insert(offFoods)
@@ -38,19 +42,31 @@ function save(db: Db, barcode: string, { portions, ...values }: Product) {
 	});
 }
 
+/** What a food saved by an older version may never have been asked about. */
+const needsAsking = (food: { brand: string | null; askedAlcoholCaffeine: boolean }) =>
+	food.brand === null || !food.askedAlcoholCaffeine;
+
 /**
- * Asks for the brand of a food saved before brands were kept, and changes nothing else about it.
- * The food is still good without one, so no answer isn't a problem: the next scan asks again.
+ * Asks for what a food was saved without, because it was saved before Macronaut kept it: its brand,
+ * or its alcohol and caffeine. Nothing else about it changes. The food is still good without them,
+ * so no answer isn't a problem: the next scan asks again.
  */
-async function fillInBrand(db: Db, id: number, barcode: string) {
+async function fillIn(db: Db, { id, barcode, per }: typeof offFoods.$inferSelect) {
 	try {
-		const product = await fetchFood(barcode);
+		const product = await fetchFood(barcode, per);
 		if (!product) return;
-		db.update(offFoods)
-			.set({ brand: product.brand })
-			// Someone else can have refreshed it while this was waiting.
-			.where(and(eq(offFoods.id, id), isNull(offFoods.brand)))
-			.run();
+		const { brand, alcohol, caffeine } = product;
+		// Someone else can have refreshed it while this was waiting, so it only fills in what's missing.
+		db.transaction((tx) => {
+			tx.update(offFoods)
+				.set({ brand })
+				.where(and(eq(offFoods.id, id), isNull(offFoods.brand)))
+				.run();
+			tx.update(offFoods)
+				.set({ alcohol, caffeine, askedAlcoholCaffeine: true })
+				.where(and(eq(offFoods.id, id), eq(offFoods.askedAlcoholCaffeine, false)))
+				.run();
+		});
 	} catch (error) {
 		if (!(error instanceof NoAnswer)) throw error;
 	}
@@ -71,9 +87,9 @@ function createdWith(db: Db, userId: number, barcode: string) {
 
 /**
  * The food with a barcode from `readBarcode`, as the person should see it, or null if nobody has
- * it. Open Food Facts is only asked when the install doesn't have the food, or has it without knowing
- * its brand. `offOnly` leaves out created foods, for someone who picked the product from Open Food
- * Facts' own list.
+ * it. Open Food Facts is only asked when the install doesn't have the food, or has never asked for
+ * its brand, alcohol and caffeine. `offOnly` leaves out created foods, for someone who picked the
+ * product from Open Food Facts' own list.
  *
  * Throws `NoAnswer` if the install doesn't have the food and Open Food Facts didn't answer.
  */
@@ -83,13 +99,9 @@ export async function lookUp(
 	barcode: string,
 	{ offOnly = false } = {}
 ): Promise<FoodResult | null> {
-	const saved = db
-		.select({ id: offFoods.id, brand: offFoods.brand })
-		.from(offFoods)
-		.where(eq(offFoods.barcode, barcode))
-		.get();
+	const saved = db.select().from(offFoods).where(eq(offFoods.barcode, barcode)).get();
 	if (saved) {
-		if (saved.brand === null) await fillInBrand(db, saved.id, barcode);
+		if (needsAsking(saved)) await fillIn(db, saved);
 		return foodFinder(db, userId)('off', saved.id) ?? null;
 	}
 

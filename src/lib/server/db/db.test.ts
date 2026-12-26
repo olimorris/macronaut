@@ -4,9 +4,10 @@ import { join } from 'node:path';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { openDatabase, type Db } from '.';
+import { loadCofidFoods } from '../foods/cofid';
 import { goalForDay } from '../goals/goals';
 import { addLogEntry } from '../log/entries';
-import { createdFoods, goals, logEntries, offFixes, offFoods } from './schema';
+import { cofidFoods, createdFoods, goals, logEntries, offFixes, offFoods } from './schema';
 import { addUser as addUserTo } from './testing';
 
 let db: Db;
@@ -149,6 +150,9 @@ describe('opening the database', () => {
 		writeFileSync(join(dir, 'meta/_journal.json'), JSON.stringify({ entries }));
 	}
 
+	/** What a later migration adds to every table with nutrition. */
+	const newer = { alcohol: null, caffeine: null };
+
 	const statements = (...sql: string[]) => sql.join('\n--> statement-breakpoint\n');
 
 	test.each([undefined, ''])('fails when the path is %j', (path) => {
@@ -193,10 +197,10 @@ describe('opening the database', () => {
 		after.close();
 
 		expect(has).toEqual([
-			[{ ...(had[0][0] as object), barcode: null, deleted_at: null }],
+			[{ ...(had[0][0] as object), barcode: null, deleted_at: null, ...newer }],
 			had[1],
-			[{ ...(had[2][0] as object), brand: null }],
-			[{ ...(had[3][0] as object), made_unknown: '[]' }]
+			[{ ...(had[2][0] as object), brand: null, ...newer, asked_alcohol_caffeine: 0 }],
+			[{ ...(had[3][0] as object), made_unknown: '[]', ...newer }]
 		]);
 	});
 
@@ -240,7 +244,7 @@ describe('opening the database', () => {
 		after.close();
 
 		const linked = (list: unknown[]) =>
-			list.map((row) => ({ ...(row as object), recipe_id: null }));
+			list.map((row) => ({ ...(row as object), recipe_id: null, ...newer }));
 		expect(has).toEqual([linked(had[0]), had[1], linked(had[2])]);
 	});
 
@@ -273,7 +277,67 @@ describe('opening the database', () => {
 		const has = [rows(after, 'users'), rows(after, 'log_entries')];
 		after.close();
 
-		expect(has).toEqual([users.map((user) => ({ ...user, weight_unit: 'kg' })), logged]);
+		expect(has).toEqual([
+			users.map((user) => ({ ...user, weight_unit: 'kg' })),
+			logged.map((entry) => ({ ...entry, ...newer }))
+		]);
+	});
+
+	test('adding alcohol and caffeine keeps every row, and CoFID foods get their alcohol', () => {
+		// A migrations folder that stops before the one that adds them.
+		cpSync('drizzle', dir, { recursive: true });
+		const journal = join(dir, 'meta/_journal.json');
+		const { entries, ...rest } = JSON.parse(readFileSync(journal, 'utf8'));
+		const earlier = entries.slice(
+			0,
+			entries.findIndex((entry: { tag: string }) => entry.tag === '0014_add_alcohol_and_caffeine')
+		);
+		writeFileSync(journal, JSON.stringify({ ...rest, entries: earlier }));
+		const path = join(dir, 'test.db');
+		const before = openDatabase(path, dir).$client;
+		before.exec(`
+			INSERT INTO users (id, username, username_key, role, password_hash, created_at)
+				VALUES (1, 'Ann', 'ann', 'member', '', 0);
+			INSERT INTO cofid_foods (id, code, name, per, calories)
+				VALUES (41, '17-506', 'An old name', 'ml', 1), (42, 'gone', 'Left CoFID', 'g', 5);
+			INSERT INTO off_foods (id, barcode, name, brand, per, calories)
+				VALUES (1, '1', 'Lager', 'Brewer', 'ml', 41);
+			INSERT INTO off_fixes (user_id, food_id, calories, made_unknown) VALUES (1, 1, 40, '["salt"]');
+			INSERT INTO created_foods (id, name, per, calories, created_by) VALUES (1, 'Cider', 'ml', 45, 1);
+			INSERT INTO log_entries (id, user_id, day, meal, name, calories, added_by, is_estimate,
+					created_at, cofid_food_id)
+				VALUES ('a', 1, '2026-12-26', 'dinner', 'Bitter', 170, 'person', 0, 1, 41);
+			INSERT INTO saved_meals (id, user_id, name, created_at) VALUES (1, 1, 'Pub', 0);
+			INSERT INTO saved_meal_items (meal_id, position, kind, name, calories)
+				VALUES (1, 0, 'typed', 'Crisps', 130);
+		`);
+		const tables = [
+			...['cofid_foods', 'off_foods', 'off_fixes', 'created_foods', 'log_entries'],
+			...['saved_meals', 'saved_meal_items']
+		];
+		const rows = (client: typeof before) =>
+			tables.map((table) => client.prepare(`SELECT * FROM ${table}`).all() as object[]);
+		const had = rows(before);
+		before.close();
+
+		const upgraded = openDatabase(path);
+		const has = rows(upgraded.$client);
+		const [cofid, off, fixes, made, logged, meals, items] = had;
+		const added = (list: object[]) => list.map((row) => ({ ...row, ...newer }));
+		expect(has).toEqual([
+			added(cofid),
+			added(off).map((row) => ({ ...row, asked_alcohol_caffeine: 0 })),
+			...[added(fixes), added(made), added(logged), meals, added(items)]
+		]);
+
+		loadCofidFoods(upgraded);
+		const bitter = upgraded.select().from(cofidFoods).where(eq(cofidFoods.code, '17-506')).get();
+		const entry = upgraded.select().from(logEntries).get();
+		upgraded.$client.close();
+
+		expect(bitter).toMatchObject({ id: 41, caffeine: null });
+		expect(bitter!.alcohol).toBeGreaterThan(0);
+		expect(entry).toMatchObject({ calories: 170, cofidFoodId: 41, ...newer });
 	});
 
 	test('adding weight codes keeps existing accounts, keys and weights as they were', () => {

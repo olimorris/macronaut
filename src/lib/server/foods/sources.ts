@@ -32,6 +32,9 @@ export type SourceFood = {
 	sugar: number | null;
 	fibre: number | null;
 	salt: number | null;
+	alcohol: number | null;
+	/** In milligrams. */
+	caffeine: number | null;
 	/** True when the person created this food, so they can edit it. */
 	mine?: boolean;
 	/** True when the person has fixed this food for themselves. */
@@ -72,7 +75,9 @@ const columns = (table: FoodTable) => ({
 	saturatedFat: table.saturatedFat,
 	sugar: table.sugar,
 	fibre: table.fibre,
-	salt: table.salt
+	salt: table.salt,
+	alcohol: table.alcohol,
+	caffeine: table.caffeine
 });
 
 const portionsFrom =
@@ -119,6 +124,8 @@ const openFoodFacts: FoodSource = {
 				sugar: fixedNutrient('sugar'),
 				fibre: fixedNutrient('fibre'),
 				salt: fixedNutrient('salt'),
+				alcohol: fixedNutrient('alcohol'),
+				caffeine: fixedNutrient('caffeine'),
 				fixed: sql`${offFixes.userId} is not null`.mapWith(Boolean),
 				barcode: offFoods.barcode
 			})

@@ -120,6 +120,7 @@ test('values that were never recorded are unknown, not zero', () => {
 		proteinPercent: 'unknown',
 		carbsPercent: 'unknown',
 		fatPercent: 'unknown',
+		alcoholPercent: 'unknown',
 		incomplete: true
 	});
 });
@@ -127,12 +128,37 @@ test('values that were never recorded are unknown, not zero', () => {
 test('the macro split is by calories, and leaves out entries with a gap', () => {
 	// 100, 200 and 90 kcal.
 	eat('2026-12-01', { protein: 25, carbs: 50, fat: 10 });
-	const split = { proteinPercent: 25.6, carbsPercent: 51.3, fatPercent: 23.1 };
+	const split = {
+		proteinPercent: 25.6,
+		carbsPercent: 51.3,
+		fatPercent: 23.1,
+		alcoholPercent: 'unknown'
+	};
 	expect(sum('2026-12-01', '2026-12-01').macroSplit).toEqual({ ...split, incomplete: false });
 
 	eat('2026-12-01', { protein: 500, carbs: null, fat: 0 });
 
 	expect(sum('2026-12-01', '2026-12-01').macroSplit).toEqual({ ...split, incomplete: true });
+});
+
+test("alcohol has a share of the split, and an entry that doesn't give it still counts", () => {
+	// 100, 200 and 90 kcal, and 110 from alcohol.
+	eat('2026-12-01', { protein: 25, carbs: 50, fat: 10 });
+	eat('2026-12-01', { protein: 0, carbs: 0, fat: 0, alcohol: 110 / 7 });
+
+	expect(sum('2026-12-01', '2026-12-01').macroSplit).toEqual({
+		...{ proteinPercent: 20, carbsPercent: 40, fatPercent: 18, alcoholPercent: 22 },
+		incomplete: false
+	});
+});
+
+test('no alcohol is a share of zero, and one only in an entry left out is unknown', () => {
+	eat('2026-12-01', { alcohol: 0 });
+	eat('2026-12-02', {});
+	eat('2026-12-02', { protein: null, alcohol: 20 });
+
+	expect(sum('2026-12-01', '2026-12-01').macroSplit.alcoholPercent).toBe(0);
+	expect(sum('2026-12-02', '2026-12-02').macroSplit.alcoholPercent).toBe('unknown');
 });
 
 test('today is given apart, and later days are left out', () => {

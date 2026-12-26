@@ -13,9 +13,11 @@ Contains public sector information licensed under the [Open Government Licence v
 
 `foods.json` is adapted from CoFID:
 
-- Only the code, name, unit (from the food group), energy, protein, carbohydrate, fat, saturated fat, total sugars, AOAC fibre and sodium are kept.
+- Only the code, name, unit (from the food group), energy, protein, carbohydrate, fat, saturated fat, total sugars, AOAC fibre, sodium and alcohol are kept.
 - Sodium is turned into salt (mg × 2.5 ÷ 1000, in grams).
 - `Tr` (a trace) is kept. `N` and blank cells are both `null`, meaning unknown.
+- Alcohol is CoFID's own figure in grams, per 100g, or per 100ml for alcoholic drinks. A trace is `Tr`, and the 992 foods with a blank cell are `null`.
+- CoFID has no figures for caffeine, so `foods.json` has none, and it's unknown for every CoFID food.
 - Alcoholic drinks are marked as per 100ml, and everything else as per 100g.
 - Floating-point noise is removed, so `4.5999999999999996` is `4.6`.
 - CoFID gives the code `13-669` to two foods. They're `13-669-aubergine` and `13-669-watercress`.

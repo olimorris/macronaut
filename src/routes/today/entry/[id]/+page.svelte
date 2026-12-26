@@ -21,7 +21,9 @@
 		['saturatedFat', 'Saturated fat (g)'],
 		['sugar', 'Sugar (g)'],
 		['fibre', 'Fibre (g)'],
-		['salt', 'Salt (g)']
+		['salt', 'Salt (g)'],
+		['alcohol', 'Alcohol (g)'],
+		['caffeine', 'Caffeine (mg)']
 	] as const;
 
 	let entry = $derived(data.entry);

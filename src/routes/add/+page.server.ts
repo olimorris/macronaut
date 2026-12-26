@@ -20,6 +20,7 @@ import { loadDay } from '#lib/server/offline/days.ts';
 import { readBarcode } from '#lib/ui/barcode.ts';
 import { parseNumber } from '#lib/ui/format.ts';
 import { isMeal } from '#lib/ui/meals.ts';
+import { TYPED_IN, type Nutrition } from '#lib/ui/nutrition.ts';
 import { TIME_ZONE_COOKIE } from '#lib/ui/time-zone.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -168,20 +169,13 @@ export const actions: Actions = {
 
 			addLogEntry(db, { ...entry, ...eaten(food, amount) });
 		} else {
-			const [calories, protein, carbs, fat] = ['calories', 'protein', 'carbs', 'fat'].map((name) =>
-				parseNumber(field(name))
-			);
-			if (calories === null || [calories, protein, carbs, fat].some(Number.isNaN)) {
+			const typed = Object.fromEntries(
+				TYPED_IN.map((nutrient) => [nutrient, parseNumber(field(nutrient))])
+			) as Pick<Nutrition, (typeof TYPED_IN)[number]>;
+			if (typed.calories === null || Object.values(typed).some(Number.isNaN)) {
 				return refuse('Enter calories, and numbers only.');
 			}
-			addLogEntry(db, {
-				...entry,
-				name: field('name') || null,
-				calories,
-				protein,
-				carbs,
-				fat
-			});
+			addLogEntry(db, { ...entry, name: field('name') || null, ...typed });
 		}
 	},
 

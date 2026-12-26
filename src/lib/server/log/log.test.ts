@@ -78,7 +78,9 @@ test('each total adds the known values, and says when one of them is unknown', (
 		saturatedFat: { value: 4, incomplete: true },
 		sugar: { value: 0, incomplete: true },
 		fibre: { value: 3, incomplete: true },
-		salt: { value: 1, incomplete: true }
+		salt: { value: 1, incomplete: true },
+		alcohol: { value: 0, incomplete: true },
+		caffeine: { value: 0, incomplete: true }
 	});
 });
 

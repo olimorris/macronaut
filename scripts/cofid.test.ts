@@ -13,7 +13,8 @@ const proximateTitles = [
 	'Satd FA /100g fd (g)',
 	'Total sugars (g)',
 	'NSP (g)',
-	'AOAC fibre (g)'
+	'AOAC fibre (g)',
+	'Alcohol (g)'
 ];
 // The second sheet has no title over its codes.
 const inorganicTitles = [null, 'Food Name', 'Sodium (mg)'];
@@ -28,7 +29,7 @@ function convert(...rows: Row[]) {
 		code: `1-${i}`,
 		name: `Food ${i}`,
 		group: 'A',
-		values: ['1', '2', '3', '4', '50', '5', '6', '7', '8'] as Cell[],
+		values: ['1', '2', '3', '4', '50', '5', '6', '7', '8', '9'] as Cell[],
 		sodium: '0' as Cell,
 		...row
 	}));
@@ -52,12 +53,13 @@ test('takes each figure from its column', () => {
 		saturatedFat: 5,
 		sugar: 6,
 		fibre: 8,
-		salt: 0.6
+		salt: 0.6,
+		alcohol: 9
 	});
 });
 
 test('keeps a trace apart from N and a blank, and drops floating-point noise', () => {
-	const values = ['4.5999999999999996', 'Tr', 'N', '', '50', null, '0', '7', 'N'];
+	const values = ['4.5999999999999996', 'Tr', 'N', '', '50', null, '0', '7', 'N', 'Tr'];
 
 	const [food] = convert({ values, sodium: 'Tr' });
 
@@ -69,7 +71,8 @@ test('keeps a trace apart from N and a blank, and drops floating-point noise', (
 		saturatedFat: null,
 		sugar: 0,
 		fibre: null,
-		salt: 'Tr'
+		salt: 'Tr',
+		alcohol: 'Tr'
 	});
 });
 
@@ -112,4 +115,10 @@ test('writes JSON that reads back as the same foods', () => {
 	const foods = convert({}, {});
 
 	expect(JSON.parse(toJson(foods))).toEqual(foods);
+});
+
+test('alcohol is unknown when its cell is blank', () => {
+	const values = ['1', '2', '3', '4', '50', '5', '6', '7', '8', null];
+
+	expect(convert({ values })[0].alcohol).toBeNull();
 });

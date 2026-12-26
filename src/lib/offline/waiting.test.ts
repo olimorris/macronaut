@@ -16,7 +16,7 @@ const waiting = (id: string, changes: Partial<Waiting> = {}, calories: number | 
 		values: {
 			...{ name: id, amount: null, amountUnit: null, isEstimate: false },
 			...{ calories, protein: 1, carbs: 2, fat: 3 },
-			...{ saturatedFat: null, sugar: 5, fibre: 0, salt: 0.5 }
+			...{ saturatedFat: null, sugar: 5, fibre: 0, salt: 0.5, alcohol: 2, caffeine: null }
 		},
 		...changes
 	}) satisfies Waiting;
@@ -115,4 +115,31 @@ test("on the chart's other days, one that may be in the total already isn't adde
 	expect(day.week[5]).toMatchObject({ calories: 100, logged: true });
 	expect(day.average).toEqual({ calories: 100, incomplete: false });
 	expect(names(day)).toEqual(['stew']);
+});
+
+/** As a version of the app from before alcohol and caffeine saved it. */
+function older(id: string, changes: Partial<Waiting> = {}): Waiting {
+	const entry: Waiting = { ...waiting(id), ...changes };
+	const { values } = entry as { values: Partial<Waiting['values']> };
+	delete values.alcohol;
+	delete values.caffeine;
+	return entry;
+}
+
+test('one saved by an older version counts its alcohol and caffeine as unknown, not as NaN', () => {
+	const day = withWaiting(loaded(), [older('soup'), waiting('beer')], LOADED);
+
+	expect(day.totals.alcohol).toEqual({ value: 2, incomplete: true });
+	expect(day.totals.caffeine).toEqual({ value: 0, incomplete: true });
+	expect(day.totals.sugar).toEqual({ value: 14, incomplete: false });
+	expect(day.totals.calories).toEqual({ value: 400, incomplete: false });
+});
+
+test('a day with nothing left on it is missing nothing', () => {
+	const today = loaded();
+	today.totals.alcohol = { value: 0, incomplete: true };
+
+	const day = withWaiting(today, [older('stew', { state: 'removing' })], LOADED);
+
+	expect(day.totals.alcohol).toEqual({ value: 0, incomplete: false });
 });

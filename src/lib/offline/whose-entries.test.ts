@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { createdFoods, sessions } from '#lib/server/db/schema.ts';
+import { saveMeal } from '#lib/server/meals/index.ts';
 import {
 	ago,
 	ann,
@@ -73,6 +74,73 @@ test('a refused entry stays with the reason, others send, and it can be saved as
 		],
 		ago(1)
 	);
+	await gone("Couldn't be saved.");
+});
+
+/** Rewrites what's waiting as a version of the app from before alcohol and caffeine saved it. */
+const asOlderVersion = () =>
+	page.evaluate(
+		() =>
+			new Promise<void>((done) => {
+				const opening = indexedDB.open('macronaut-waiting');
+				opening.onsuccess = () => {
+					const transaction = opening.result.transaction('entries', 'readwrite');
+					const store = transaction.objectStore('entries');
+					const all = store.getAll();
+					all.onsuccess = () => {
+						for (const entry of all.result) {
+							delete entry.values.alcohol;
+							delete entry.values.caffeine;
+							store.put(entry);
+						}
+					};
+					transaction.oncomplete = () => {
+						opening.result.close();
+						done();
+					};
+				};
+			})
+	);
+
+test('entries an older version left waiting show, can be changed if refused, and send', async () => {
+	const secret = eatOften(ann, 'Flat white');
+	saveMeal(db, ann, {
+		name: 'Usual',
+		items: [
+			{
+				...{ kind: 'typed', name: 'Muffin', amount: null, amountUnit: null, isEstimate: false },
+				...{ calories: 300, protein: 4, carbs: null, fat: null, saturatedFat: null },
+				...{ sugar: null, fibre: null, salt: null, alcohol: null, caffeine: null }
+			}
+		]
+	});
+	await waitWith(['Flat white']);
+	await open('/meals?meal=breakfast');
+	await press('button[aria-label="Add Usual"]');
+	await see('2 waiting to send');
+	await asOlderVersion();
+	expect((await queued()).every(({ values }) => !('alcohol' in values))).toBe(true);
+	await reopen();
+	await see('2 waiting to send');
+	await page.$eval('details.others', (details) => ((details as HTMLDetailsElement).open = true));
+	await see('Unknown');
+	expect(await text()).not.toContain('NaN');
+
+	hide(secret);
+	await site.set('up');
+	await reopen();
+	await see("This food doesn't exist any more.");
+	await stored([{ name: 'Muffin', calories: 300, alcohol: null, caffeine: null }]);
+	await page.$eval('details form input[inputmode="decimal"]', (input) => {
+		(input as HTMLInputElement).value = '100';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+	});
+	await press('details form button[type="submit"]');
+
+	await stored([
+		{ name: 'Muffin' },
+		{ name: 'Flat white', amount: 100, calories: 50, alcohol: null, caffeine: null }
+	]);
 	await gone("Couldn't be saved.");
 });
 

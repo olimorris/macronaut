@@ -44,15 +44,21 @@ export function describeGoals(goal: Targets | undefined): z.infer<typeof goalsOu
 
 export const date = z.string().refine(isDay, 'Use a real date written as YYYY-MM-DD');
 
-export const UNITS = 'Calories are kcal. Everything else is grams.';
+export const UNITS = 'Calories are kcal. Caffeine is milligrams. Everything else is grams.';
 
 /** More than anyone eats, so that a slip can't put a day's totals out of reach. */
 const MOST = 100_000;
 
 export const amount = z.number().positive().max(MOST);
 
+const given = z.number().nonnegative().max(MOST);
+
 /** Nutrition an AI gives. One that's left out is unknown. */
-export const givenNutrition = eachNutrient(() => z.number().nonnegative().max(MOST).optional());
+export const givenNutrition = {
+	...eachNutrient(() => given.optional()),
+	alcohol: given.describe('Pure alcohol in grams. Not percent by volume, or units.').optional(),
+	caffeine: given.describe('In milligrams').optional()
+};
 
 export const withUnknowns = (given: Partial<Nutrition>): Nutrition =>
 	eachNutrient((nutrient) => given[nutrient] ?? null);
@@ -80,6 +86,7 @@ export const entryOutput = z.object({
 	name: z.string(),
 	amount: z.string(),
 	...eachNutrient(() => known),
+	caffeine: known.describe('In milligrams'),
 	isEstimate: z.boolean().describe('True when its values are a guess'),
 	addedByAi: z.boolean()
 });

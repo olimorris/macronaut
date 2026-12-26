@@ -12,7 +12,10 @@ import { dayAfter } from './moment.ts';
 export interface ToLog {
 	/** Null for typed-in values. `kept` is for one from a saved meal: see `src/lib/server/log/sent.ts`. */
 	food: (FoodRef & { kept: boolean }) | null;
-	/** What shows until it's sent. For a food, the server works them out again. */
+	/**
+	 * What shows until it's sent. For a food, the server works them out again. One saved by an older
+	 * version of the app has no alcohol or caffeine here, which is the same as unknown.
+	 */
 	values: Nutrition & {
 		name: string | null;
 		amount: number | null;
@@ -112,7 +115,8 @@ export function withWaiting(data: DayData, mine: Waiting[], loadedAt: number): S
 		);
 		totals[nutrient] = {
 			value: Math.max(value + more.value - less.value, 0),
-			incomplete: incomplete || more.incomplete
+			// With nothing left on the day, nothing is missing.
+			incomplete: everything.length > 0 && (incomplete || more.incomplete)
 		};
 	}
 

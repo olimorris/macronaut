@@ -70,6 +70,8 @@ describe('CoFID', () => {
 			sugar: 18.1,
 			fibre: 1.4,
 			salt: 0,
+			alcohol: 0,
+			caffeine: null,
 			portions: expect.arrayContaining([{ name: '1 medium banana', multiplier: 1.18 }])
 		});
 		expect(searchFoods(db, 1, 'ackee canned')[0]).toMatchObject({ fibre: null, portions: [] });
@@ -155,7 +157,9 @@ describe('other sources', () => {
 			saturatedFat: null,
 			sugar: null,
 			fibre: null,
-			salt: null
+			salt: null,
+			alcohol: null,
+			caffeine: null
 		};
 		const recipes: FoodSource = {
 			name: 'recipe',

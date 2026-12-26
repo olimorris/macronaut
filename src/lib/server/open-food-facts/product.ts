@@ -110,8 +110,26 @@ function readPer(product: RawProduct): 'g' | 'ml' {
 	);
 }
 
-/** Null if the product has no name, because there'd be nothing to show or search for. */
-export function readProduct(product: RawProduct): Product | null {
+/** What a millilitre of alcohol weighs, in grams. */
+const ALCOHOL_DENSITY = 0.789;
+
+/** Drops floating-point noise, such as 3.9450000000000003. */
+const tidy = (value: number) => Number(value.toPrecision(12));
+
+/**
+ * Grams of alcohol per 100 from percent by volume. For a food measured in grams that needs its
+ * density, which nobody gives, so only a zero is known.
+ */
+function alcoholFrom(percent: number | null, per: 'g' | 'ml') {
+	if (percent === null || percent === 0) return percent;
+	return per === 'ml' ? tidy(percent * ALCOHOL_DENSITY) : null;
+}
+
+/**
+ * Null if the product has no name, because there'd be nothing to show or search for. `per` is for a
+ * food that already has a unit, which Open Food Facts may have changed since.
+ */
+export function readProduct(product: RawProduct, per = readPer(product)): Product | null {
 	const name = text(product.product_name_en) || text(product.product_name);
 	if (!name) return null;
 
@@ -122,7 +140,8 @@ export function readProduct(product: RawProduct): Product | null {
 		return given === null || given < 0 || given > most ? null : given;
 	};
 
-	const per = readPer(product);
+	// Open Food Facts gives this in grams, as it does everything that's weighed.
+	const caffeine = value('caffeine');
 	return {
 		name,
 		// Such as "Heinz, Kraft". The first is the one people know it by.
@@ -136,6 +155,8 @@ export function readProduct(product: RawProduct): Product | null {
 		sugar: value('sugars'),
 		fibre: value('fiber'),
 		salt: value('salt'),
+		alcohol: alcoholFrom(value('alcohol'), per),
+		caffeine: caffeine === null ? null : tidy(caffeine * 1000),
 		portions: readPortions(product, per)
 	};
 }

@@ -278,6 +278,18 @@ describe('fixing an Open Food Facts food', () => {
 		expect(found('oat')).toMatchObject({ protein: 7 });
 	});
 
+	test('alcohol and caffeine can be fixed, and made unknown', async () => {
+		db.update(offFoods).set({ alcohol: 3.945, caffeine: 32 }).run();
+		// As shown, the alcohol is rounded.
+		const shown = { ...asShown, alcohol: '3.95', caffeine: '32' };
+		await send('save', 'off', bar, { ...shown, caffeine: '' });
+		expect(found('oat')).toMatchObject({ alcohol: 3.945, caffeine: null });
+
+		await send('save', 'off', bar, { ...shown, alcohol: '4', caffeine: '30' });
+		expect(found('oat')).toMatchObject({ alcohol: 4, caffeine: 30 });
+		expect(found('oat', ben)).toMatchObject({ alcohol: 3.945, caffeine: 32 });
+	});
+
 	test('takes values per serving', async () => {
 		// Untouched fields show the food's values for the serving.
 		await send('save', 'off', bar, {
