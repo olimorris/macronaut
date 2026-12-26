@@ -6,7 +6,8 @@ import { finishSignIn } from '../auth/sign-in.ts';
 import { addAccount, Device, openTestDatabase, PASSWORD, redirectOf } from '../auth/testing.ts';
 import { authenticators, connections, connectionTokens, users } from '../db/schema.ts';
 import { addLogEntry } from '../log/entries.ts';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
+import Provider from 'oidc-provider';
 import { endConnection } from './connections.ts';
 import { appFetch, ORIGIN, TestApp, visit } from './testing.ts';
 
@@ -322,6 +323,99 @@ describe('the approval page', () => {
 		const { to } = await visit(device, asked, 'allow');
 
 		expect(new URL(to!).searchParams.get('error')).toBe('invalid_target');
+	});
+});
+
+describe('the permissions an app asks for', () => {
+	const askFor = async (changes: Record<string, string>) => {
+		const asked = await ask();
+		for (const [name, value] of Object.entries(changes)) asked.searchParams.set(name, value);
+		return asked;
+	};
+
+	test.each([
+		['openid', { scope: 'openid log:read' }],
+		['openid and what goes with it', { scope: 'openid log:read', nonce: 'n', max_age: '60' }],
+		['offline_access', { scope: 'log:read offline_access', prompt: 'consent' }],
+		['a made-up one', { scope: 'log:write log:read' }],
+		['the name of something every object has', { scope: 'constructor log:read' }]
+	])('with %s as well, it gets only the one Macronaut has', async (_, changes) => {
+		const { device } = await signedIn();
+		const asked = await askFor(changes);
+
+		const { page } = await visit(device, asked);
+		expect(page).toMatchObject({ allows: ['Read your food log and your goals'] });
+		const { to } = await visit(device, asked, 'allow');
+
+		const tokens = await (await swapCode(codeIn(to!))).json();
+		expect(tokens.scope).toBe('log:read');
+		expect(tokens).not.toHaveProperty('id_token');
+		expect(await opens(tokens.access_token)).toBe(200);
+		const next = await (await refresh(tokens.refresh_token)).json();
+		expect(next.scope).toBe('log:read');
+		expect(await opens(next.access_token)).toBe(200);
+		expect(db.select().from(connections).all()).toMatchObject([{ scope: 'log:read' }]);
+	});
+
+	test.each(['openid', 'log:write', 'constructor'])(
+		'asking only for %s is refused with invalid_scope',
+		async (scope) => {
+			const { device } = await signedIn();
+			const asked = await askFor({ scope });
+
+			for (const press of [undefined, 'allow'] as const) {
+				const { to } = await visit(device, asked, press);
+				const { origin, pathname, searchParams } = new URL(to!);
+				expect(origin + pathname).toBe(app.redirectUrl);
+				expect(searchParams.get('error')).toBe('invalid_scope');
+				expect(searchParams.get('state')).toBe('the-state');
+			}
+			expect(db.select().from(connections).all()).toEqual([]);
+		}
+	);
+
+	test('leaving the permission out asks for the only one there is', async () => {
+		const { device } = await signedIn();
+		const asked = await ask();
+		asked.searchParams.delete('scope');
+
+		const { to } = await visit(device, asked, 'allow');
+
+		expect(await (await swapCode(codeIn(to!))).json()).toMatchObject({ scope: 'log:read' });
+	});
+});
+
+describe('when Allow ends without a code, no connection is left', () => {
+	test.each([
+		[
+			'the code cannot be saved',
+			sql`CREATE TRIGGER broken BEFORE INSERT ON connection_tokens
+				BEGIN SELECT RAISE(ABORT, 'broken'); END`
+		],
+		[
+			'the library wants to ask again',
+			sql`CREATE TRIGGER broken AFTER INSERT ON connections
+				BEGIN UPDATE connections SET scope = 'other' WHERE id = NEW.id; END`
+		]
+	])('because %s', async (_, trigger) => {
+		const { device } = await signedIn();
+		const asked = await ask();
+		db.run(trigger);
+
+		const { to } = await visit(device, asked, 'allow');
+
+		expect(to && new URL(to, ORIGIN).searchParams.has('code')).toBeFalsy();
+		expect(db.select().from(connections).all()).toEqual([]);
+	});
+
+	test('because something throws', async () => {
+		const { device } = await signedIn();
+		const asked = await ask();
+		vi.spyOn(Provider.prototype, 'interactionResult').mockRejectedValue(new Error('broken'));
+
+		await expect(visit(device, asked, 'allow')).rejects.toThrow('broken');
+
+		expect(db.select().from(connections).all()).toEqual([]);
 	});
 });
 

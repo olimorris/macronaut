@@ -10,7 +10,9 @@ import { READ_LOG } from './scopes.ts';
 
 export type Approval =
 	/** Someone has to decide. */
-	| { request: AppRequest }
+	{ request: AppRequest } | Outcome;
+
+type Outcome =
 	/** Send the browser back to the app, with a code or an error. The library checked the address. */
 	| { redirect: string }
 	/** Show this here. The app or its address can't be trusted, so nobody is sent to it. */
@@ -27,7 +29,7 @@ export async function answerApproval(
 	query: URLSearchParams,
 	userId: number,
 	answer: 'allow' | 'refuse'
-): Promise<Exclude<Approval, { request: AppRequest }>> {
+): Promise<Outcome> {
 	const { approval, exchange } = await start(addresses, query);
 	if (!('request' in approval)) return approval;
 
@@ -40,13 +42,23 @@ export async function answerApproval(
 
 	const { appId, appName, scope } = approval.request;
 	const { id } = startConnection(getDb(), { userId, appId, appName, scope });
-	const result = await finish(addresses, exchange, {
-		login: { accountId: String(userId) },
-		consent: { grantId: id }
-	});
-	if ('problem' in result) endConnection(getDb(), id);
-	return result;
+	let hasCode = false;
+	try {
+		const result = await finish(addresses, exchange, {
+			login: { accountId: String(userId) },
+			consent: { grantId: id }
+		});
+		hasCode = 'redirect' in result && givesCode(addresses, result.redirect);
+		return result;
+	} finally {
+		// Without a code the app can't use the connection.
+		if (!hasCode) endConnection(getDb(), id);
+	}
 }
+
+/** Whether an address takes a code to the app. The library's own addresses are only paths. */
+const givesCode = ({ origin }: Addresses, address: string) =>
+	new URL(address, origin).searchParams.has('code');
 
 async function start(
 	addresses: Addresses,
@@ -74,12 +86,12 @@ async function finish(
 	addresses: Addresses,
 	exchange: Exchange,
 	result: Parameters<typeof decide>[2]
-) {
+): Promise<Outcome> {
 	const path = await decide(addresses, exchange, result);
 	return outcome(exchange, await askProvider(addresses, { method: 'GET', path }, exchange));
 }
 
-function outcome({ problem }: Exchange, response: Response) {
+function outcome({ problem }: Exchange, response: Response): Outcome {
 	const redirect = response.headers.get('location');
 	if (redirect && !problem) return { redirect };
 	return { problem: explain(problem?.error) };

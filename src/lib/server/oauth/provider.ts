@@ -133,7 +133,7 @@ function createProvider({ origin, mcp }: Addresses) {
 		},
 		interactions: {
 			// The library calls this when the request is sound and a person has to decide.
-			url(ctx) {
+			async url(ctx, interaction) {
 				const { client, params } = ctx.oidc;
 				const redirectUri = String(params?.redirect_uri);
 				// The library lets some apps use another port on their own computer.
@@ -141,6 +141,11 @@ function createProvider({ origin, mcp }: Addresses) {
 				const scope = knownScopes(String(params?.scope ?? '')).join(' ');
 				if (!scope)
 					throw new errors.InvalidScope('no scope that this server has was asked for', '');
+
+				// The rest are dropped here, once the library has checked the whole request. Otherwise it
+				// would look for them in the connection after Allow, and ask again instead of giving a code.
+				interaction.params.scope = scope;
+				await interaction.persist();
 
 				exchanges.getStore()!.request = {
 					appId: client.clientId,
