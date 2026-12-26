@@ -42,6 +42,16 @@
 	/>
 </section>
 
+{#if data.isAdmin}
+	<section>
+		<h2>People</h2>
+		<p>Invite people, or remove someone's account.</p>
+		<div class="buttons">
+			<Button variant="outlined" href="/settings/people">Manage people</Button>
+		</div>
+	</section>
+{/if}
+
 <section>
 	<h2>Account</h2>
 	<p>Signed in as {data.username}.</p>

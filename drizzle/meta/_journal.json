@@ -15,6 +15,13 @@
       "when": 1798298227925,
       "tag": "0001_add_sign_in",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798299616589,
+      "tag": "0002_add_invites",
+      "breakpoints": true
     }
   ]
 }

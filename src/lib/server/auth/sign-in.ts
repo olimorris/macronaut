@@ -40,7 +40,7 @@ export async function checkPassword(
 	return { user };
 }
 
-/** Signs someone in once their password, or the setup code, has been accepted. */
+/** Signs someone in once their password, setup code or invite has been accepted. */
 export function finishSignIn(db: Db, cookies: Cookies, user: User) {
 	// === SECOND STEP (2FA) GOES HERE ===
 	// Nothing is signed in yet. To ask for a code, return from here before the lines below, and run
