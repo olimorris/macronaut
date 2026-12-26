@@ -23,6 +23,11 @@
 
 <PermissionChoice legend="What it can do" permissions={data.permissions} form="allow" />
 
+<p>
+	What {data.appName} reads, your weight included, is sent to the company that runs its AI. That company
+	sees anything it adds too.
+</p>
+
 <div class="facts">
 	<ListRow title={data.username} detail="The account you're signed in to" />
 	<ListRow title={data.returnsTo} detail="Where you go next, whichever you choose" />

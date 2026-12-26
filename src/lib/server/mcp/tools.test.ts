@@ -10,6 +10,7 @@ import { addLogEntry, entriesBetween, entriesForDay, findEntry } from '../log/en
 import { deleteMeal, findMeal, saveMeal } from '../meals/index.ts';
 import { appFetch, ORIGIN } from '../oauth/testing.ts';
 import { saveRecipe } from '../recipes/index.ts';
+import { addWeight } from '../weight/weights.ts';
 
 /** The tools as an app calls them: over HTTP, with a key. */
 
@@ -165,6 +166,22 @@ describe('permission', () => {
 		}
 	});
 
+	test.each(['log:read', READ_AND_ADD])(
+		"a key with %s reads its owner's weight, and nobody else's",
+		async (scope) => {
+			addWeight(db, { userId: ann, kg: 80.5, day: TODAY, time: '07:00', source: 'typed' });
+			addWeight(db, { userId: ben, kg: 60.5, day: TODAY, time: '08:00', source: 'typed' });
+			const client = await connect(ann, scope);
+			const read = async (args: Record<string, string>) =>
+				(await client.callTool({ name: 'read_weight', arguments: args })).structuredContent;
+
+			expect(await read({})).toMatchObject({ latest: { weight: '80.5 kg' } });
+			expect(await read({ from: TODAY, to: TODAY })).toMatchObject({
+				period: { weights: [{ weight: '80.5 kg' }] }
+			});
+		}
+	);
+
 	test('each tool says whether it reads, adds or changes', async () => {
 		const { tools } = await (await connect()).listTools();
 		const hints = tools.map(({ name, annotations: a }) => [
@@ -177,6 +194,7 @@ describe('permission', () => {
 		expect(Object.fromEntries(hints)).toEqual({
 			read_day: 'read,repeats',
 			read_summary: 'read,repeats',
+			read_weight: 'read,repeats',
 			search_foods: 'read,repeats',
 			log_food: 'repeats',
 			log_estimate: 'repeats',

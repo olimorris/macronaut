@@ -13,6 +13,7 @@ import {
 	users
 } from '../db/schema.ts';
 import { addLogEntry, entriesForDay } from '../log/entries.ts';
+import { addWeight } from '../weight/weights.ts';
 import { eq, sql } from 'drizzle-orm';
 import Provider from 'oidc-provider';
 import { endConnection } from './connections.ts';
@@ -475,6 +476,25 @@ describe('the permissions an app asks for', () => {
 			expect(saved(), name).not.toEqual(last);
 		}
 	});
+
+	test.each(['log:read', 'log:read log:add'])(
+		"with %s an app reads the person's weight, and nobody else's",
+		async (scope) => {
+			const { device, user } = await signedIn();
+			const other = await addAccount(db, 'Ben');
+			const weigh = (userId: number, kg: number, time: string) =>
+				addWeight(db, { userId, kg, day: '2026-12-26', time, source: 'typed' });
+			weigh(user.id, 80.5, '07:00');
+			weigh(other.id, 60.5, '08:00');
+			const { access_token } = await connect(device, app, scope);
+
+			for (const args of [{}, { from: '2026-12-01', to: '2026-12-31' }]) {
+				const reply = await (await callTool(access_token, {}, 'read_weight', args)).text();
+				expect(reply).toContain('80.5 kg');
+				expect(reply).not.toContain('60.5');
+			}
+		}
+	);
 
 	test('approving again lets a read-only app add', async () => {
 		const { device, user } = await signedIn();

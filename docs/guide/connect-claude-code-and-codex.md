@@ -10,16 +10,16 @@ For Claude on the web, on the desktop or on your phone, follow [Connect Claude](
 
 - The computer you run the tool on has to be able to reach Macronaut. The internet doesn't. An address that only works at home or over a VPN is fine
 - `ORIGIN` doesn't have to be set
-- What the tool reads is sent to the company that runs its model: Anthropic for Claude Code, OpenAI for Codex. That's the days you ask about, with what you ate, the totals and your goals. When it searches, it's also the foods, recipes and saved meals it finds. The same company sees what the tool logs
+- What the tool reads is sent to the company that runs its model: Anthropic for Claude Code, OpenAI for Codex. That's the days you ask about, with what you ate, the totals and your goals. If you ask about your weight, it's your weights and their dates too. When it searches, it's also the foods, recipes and saved meals it finds. The same company sees what the tool logs
 
 ## What you can allow
 
 You pick one when you make a key:
 
-- **Read only**: the tool can read your log, goals and saved meals, and search the foods in Macronaut. It can't add, change or remove anything
+- **Read only**: the tool can read your log, goals, saved meals and weight, and search the foods in Macronaut. It can't add, change or remove anything
 - **Read and add**: the tool can also add to your log, change and remove entries, and create foods. That includes entries you added yourself. Everyone on your Macronaut can find the foods it creates
 
-It can't change your goals, delete foods or touch your account with either.
+It can't add or change your weight, change your goals, delete foods or touch your account with either.
 
 ## Make a key
 
@@ -33,7 +33,7 @@ The page shows the key, and the setup for each tool with your address and key fi
 
 Make one key for each tool and computer. Then you can end one without breaking the others.
 
-Anyone who has a key can use it until you end it. With Read and add, they can change your log too. So treat it like a password. Pasting a command that contains it can leave it in your shell's history.
+Anyone who has a key can read your log and weight until you end it. With Read and add, they can change your log too. So treat it like a password. Pasting a command that contains it can leave it in your shell's history.
 
 ## Set up Claude Code
 
@@ -102,10 +102,14 @@ To look back:
 - "How am I doing this month?"
 - "How often did I go over my calories last week?"
 - "What do I eat most?"
+- "How is my weight going this month?"
+- "Is what I'm eating showing in my weight?"
 
 The tool looks for what you ate in Macronaut first, and Macronaut works out the numbers. If nothing matches, it can log its own estimate. Everything it adds says "Added by AI" on Today, and an estimate says so too. Check what it logged, because it can pick the wrong food or amount. You can change or remove any of it in Macronaut.
 
 Macronaut also works out the averages for a week or a month. Today is left out of them, because it isn't finished. Days with nothing logged don't lower them.
+
+For your weight, it works out the change from the first to the last one in the period. Today's counts. It uses the unit you picked in Settings. With fewer than two weights, there's no change to show.
 
 ## If it doesn't connect
 

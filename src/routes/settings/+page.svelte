@@ -126,7 +126,8 @@
 <section>
 	<h2>Connections</h2>
 	<p>
-		See which apps and keys can read your log, end them, or make a key for Claude Code or Codex.
+		Apps and keys can read your log and weight, and can add to your log if you allowed it. See which
+		you have, end them, or make a key for Claude Code or Codex.
 	</p>
 	<div class="buttons">
 		<Button variant="outlined" href="/settings/connections">Manage connections</Button>

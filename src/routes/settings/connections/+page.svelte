@@ -70,7 +70,7 @@
 			await refreshAll();
 			status =
 				result.type === 'success'
-					? `${name} has ended. It can't use your log any more.`
+					? `${name} has ended. It can't use your log or weight any more.`
 					: `${name} had already ended.`;
 			// The button that was pressed has gone, and the focus with it.
 			listHeading?.focus();
@@ -128,7 +128,7 @@
 {/snippet}
 
 <section>
-	<h2 tabindex="-1" bind:this={listHeading}>What can use your log</h2>
+	<h2 tabindex="-1" bind:this={listHeading}>What can use your log and weight</h2>
 	<p>
 		End anything you don't use or don't recognise. It's refused from its next request. Signing out
 		of Macronaut doesn't end these, but a password reset ends them all.
@@ -154,9 +154,8 @@
 	<section>
 		<h2 tabindex="-1" bind:this={madeHeading}>Your new key: {made.name}</h2>
 		<p>
-			<strong>Copy it now, because it's only shown once.</strong> Anyone who has it can {made.canAdd
-				? 'read and change'
-				: 'read'} your log until you end it.
+			<strong>Copy it now, because it's only shown once.</strong> Anyone who has it can read your
+			log and weight{made.canAdd ? ', and change your log,' : ''} until you end it.
 		</p>
 		<CopyText label="Key" text={made.token} copy="Copy key" />
 
@@ -180,8 +179,9 @@
 <section>
 	<h2>{made ? 'Make another key' : 'Make a key'}</h2>
 	<p>
-		For Claude Code, Codex, or any tool that can send a fixed bearer token. What a tool reads or
-		adds is seen by whoever runs its AI, such as Anthropic or OpenAI. A key lasts until you end it.
+		For Claude Code, Codex, or any tool that can send a fixed bearer token. What a tool reads, your
+		weight included, is sent to the company that runs its AI, such as Anthropic or OpenAI. That
+		company sees anything it adds too. A key lasts until you end it.
 	</p>
 	<form class="make" method="POST" action="?/makeKey" {@attach makeKey()}>
 		<TextField
