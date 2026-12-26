@@ -4,6 +4,7 @@
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
 	import FoodForm from '#lib/ui/FoodForm.svelte';
 	import { sendForm } from '#lib/ui/forms.ts';
+	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 
 	let { data } = $props();
@@ -63,6 +64,8 @@
 		{/if}
 	</div>
 {/key}
+
+<Notice />
 
 <style>
 	.body,

@@ -2,6 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { connection } from '#lib/offline/connection.svelte.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
@@ -52,7 +53,7 @@
 			const today = data.day === data.today;
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
 			await goto(today ? resolve('/') : `${resolve('/')}?day=${data.day}`);
-		} else {
+		} else if (!connection.offline) {
 			// The meal may have changed since the list was read.
 			await invalidateAll();
 		}

@@ -1,10 +1,14 @@
 <script lang="ts">
+	import Notice from '#lib/ui/Notice.svelte';
+
 	let { children } = $props();
 </script>
 
 <div class="page">
 	{@render children()}
 </div>
+
+<Notice />
 
 <style>
 	.page {

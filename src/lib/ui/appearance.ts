@@ -17,6 +17,13 @@ export function setAppearance(appearance: Appearance): void {
 	if (appearance === 'device') delete document.documentElement.dataset.theme;
 	else document.documentElement.dataset.theme = appearance;
 
+	// The colour of the browser's bars. There's one for each theme, and `media` picks between them.
+	for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+		const { theme } = meta.dataset;
+		if (appearance === 'device') meta.media = `(prefers-color-scheme: ${theme})`;
+		else meta.media = theme === appearance ? 'all' : 'not all';
+	}
+
 	try {
 		localStorage.setItem(KEY, appearance);
 	} catch {

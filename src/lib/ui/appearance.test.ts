@@ -6,11 +6,17 @@ import { readAppearance, setAppearance } from './appearance';
 const startUp = readFileSync('src/app.html', 'utf8').match(/<script>([\s\S]*?)<\/script>/)![1];
 
 let dataset: { theme?: string };
+/** The colours of the browser's bars, one for each theme. */
+let bars: { media: string; dataset: { theme: string } }[];
 
 /** Opens the page afresh, as a reload does, keeping what's in storage. */
 function reload() {
 	dataset = {};
-	vi.stubGlobal('document', { documentElement: { dataset } });
+	bars = ['light', 'dark'].map((theme) => ({
+		media: `(prefers-color-scheme: ${theme})`,
+		dataset: { theme }
+	}));
+	vi.stubGlobal('document', { documentElement: { dataset }, querySelectorAll: () => bars });
 	new Function(startUp)();
 }
 

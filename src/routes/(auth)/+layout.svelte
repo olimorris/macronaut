@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Logo from '#lib/ui/Logo.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
 
 	let { children } = $props();
 </script>
@@ -8,6 +9,8 @@
 	<Logo />
 	{@render children()}
 </div>
+
+<Notice />
 
 <style>
 	.card {

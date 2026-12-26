@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Button from '#lib/ui/Button.svelte';
 	import { sendForm } from '#lib/ui/forms.ts';
+	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 
 	let { data } = $props();
@@ -36,6 +37,8 @@
 	<Button variant="outlined" href="/settings/people">Keep {data.username}</Button>
 	<Button type="submit">Remove {data.username}</Button>
 </form>
+
+<Notice />
 
 <style>
 	section {

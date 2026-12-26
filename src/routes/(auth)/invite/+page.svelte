@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Button from '#lib/ui/Button.svelte';
-	import { sendForm } from '#lib/ui/forms.ts';
+	import { sendForm, UNREACHABLE } from '#lib/ui/forms.ts';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
 
@@ -53,7 +53,7 @@
 	<p>Create your account. You're signed in as soon as you have.</p>
 	<noscript><p>Turn on JavaScript to create your account.</p></noscript>
 
-	<form method="POST" {@attach sendForm()}>
+	<form method="POST" {@attach sendForm({ problem: UNREACHABLE })}>
 		<TextField
 			variant="form"
 			label="Username"

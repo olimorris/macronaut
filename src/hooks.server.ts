@@ -2,6 +2,7 @@ import { building, dev } from '$app/env';
 import { json, redirect, text, type RequestEvent } from '@sveltejs/kit';
 import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { isCrossSiteForm } from './lib/server/auth/cross-site.ts';
+import { ACCOUNT_HEADER, NOBODY } from './lib/offline/format.ts';
 import { signInAddress } from './lib/server/auth/return-to.ts';
 import { signedInUser } from './lib/server/auth/sessions.ts';
 import { printSetupCode } from './lib/server/auth/setup.ts';
@@ -22,7 +23,9 @@ const publicPaths = [
 	'/.well-known/oauth-protected-resource/mcp',
 	'/.well-known/oauth-authorization-server',
 	'/oauth/token',
-	'/oauth/revoke'
+	'/oauth/revoke',
+	// An empty page that starts the app without a connection. It's built with nobody signed in.
+	'/offline'
 ];
 
 // The server waits for this before it listens. If it throws, the app exits.
@@ -49,15 +52,28 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 
 	event.locals.user = building ? null : signedInUser(getDb(), event.cookies);
-	if (open || event.locals.user) return resolve(event);
+	if (open || event.locals.user) return forAccount(event, await resolve(event));
 
 	const { pathname } = event.url;
 	if (pathname === '/api' || pathname.startsWith('/api/')) {
-		return json({ message: 'Sign in first' }, { status: 401 });
+		return forAccount(event, json({ message: 'Sign in first' }, { status: 401 }));
 	}
 	// SvelteKit turns this into the right kind of reply for a page, a form or a data request.
 	redirect(303, signInAddress(event));
 };
+
+/**
+ * Says whose reply it is, so that the service worker can remove anyone else's saved days. Browsers
+ * don't keep what's shown to someone who's signed in, or it would outlast signing out.
+ */
+function forAccount({ locals }: RequestEvent, response: Response) {
+	if (building) return response;
+	response.headers.set(ACCOUNT_HEADER, String(locals.user?.id ?? NOBODY));
+	if (locals.user && !response.headers.has('cache-control')) {
+		response.headers.set('cache-control', 'private, no-store');
+	}
+	return response;
+}
 
 function isPublic({ url, isRemoteRequest }: RequestEvent) {
 	// A remote function's `url` is whatever path the browser says it was called from.

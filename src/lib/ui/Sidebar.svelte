@@ -22,10 +22,11 @@
 		position: sticky;
 		top: 0;
 		flex: none;
-		width: 13rem;
+		width: calc(13rem + var(--safe-left));
 		height: 100dvh;
 		overflow-y: auto;
-		padding: var(--space-7) var(--space-5);
+		padding: calc(var(--space-7) + var(--safe-top)) var(--space-5)
+			calc(var(--space-7) + var(--safe-bottom)) calc(var(--space-5) + var(--safe-left));
 		background: var(--color-soft);
 		display: flex;
 		flex-direction: column;

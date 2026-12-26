@@ -4,6 +4,7 @@
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
 	import { dayTitle, editable } from '#lib/ui/format.ts';
 	import { sendForm } from '#lib/ui/forms.ts';
+	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
@@ -91,6 +92,8 @@
 		<Button type="submit" variant="outlined" size="large">Remove entry</Button>
 	</form>
 {/key}
+
+<Notice />
 
 <style>
 	form {

@@ -5,10 +5,12 @@
 <script lang="ts">
 	import { tick, untrack, type Snippet } from 'svelte';
 	import { applyAction, enhance } from '$app/forms';
+	import { lostConnection } from '#lib/offline/connection.svelte.ts';
 	import type { FoodResult } from '#lib/server/foods/search.ts';
 	import Button from './Button.svelte';
 	import CloseIcon from './CloseIcon.svelte';
 	import { editable, parseNumber } from './format.ts';
+	import { wasLost } from './forms.ts';
 	import { forAmount } from './portion.ts';
 	import Switch from './Switch.svelte';
 	import TextField from './TextField.svelte';
@@ -93,6 +95,7 @@
 			} else if (result.type === 'error') {
 				// Stays on the form, so that what was typed isn't lost.
 				failed = "Couldn't save. Check your connection, then try again.";
+				if (wasLost(result)) await lostConnection();
 			} else if (result.type === 'success' && onsaved) {
 				onsaved(result.data ?? {});
 			} else {

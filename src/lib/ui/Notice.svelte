@@ -1,5 +1,6 @@
 <!-- Says what was just added, with a way to undo it, or why it couldn't be. -->
 <script lang="ts">
+	import { connection } from '#lib/offline/connection.svelte.ts';
 	import CloseIcon from './CloseIcon.svelte';
 	import { notice, undoLastAdd } from './log.svelte.ts';
 
@@ -25,8 +26,13 @@
 <div class="place" role="status">
 	{#if added || notice.problem}
 		<div class="notice">
-			<span>{notice.problem ?? added?.text}</span>
-			{#if added}
+			<span>
+				{notice.problem ?? added?.text}
+				{#if added && connection.offline}
+					Undo needs a connection.
+				{/if}
+			</span>
+			{#if added && !connection.offline}
 				<button type="button" class="undo" disabled={undoing} onclick={undo}>Undo</button>
 			{/if}
 			<button type="button" class="dismiss" aria-label="Dismiss" onclick={dismiss}>
@@ -40,7 +46,7 @@
 	.place {
 		position: fixed;
 		right: var(--space-5);
-		bottom: 6.5rem;
+		bottom: calc(6.5rem + var(--safe-bottom));
 		left: var(--space-5);
 		z-index: 1;
 	}

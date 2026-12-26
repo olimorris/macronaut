@@ -5,7 +5,9 @@
 	import Button from '#lib/ui/Button.svelte';
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
 	import CopyText from '#lib/ui/CopyText.svelte';
+	import { notSent, wasLost } from '#lib/ui/forms.ts';
 	import ListRow from '#lib/ui/ListRow.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
 	import CodeField from '../../(auth)/CodeField.svelte';
@@ -47,8 +49,9 @@
 	let madeHeading = $state<HTMLElement>();
 
 	const makeKey = () =>
-		enhance(({ formElement }) => async ({ update }) => {
+		enhance(({ formElement }) => async ({ result, update }) => {
 			status = '';
+			if (wasLost(result)) return notSent();
 			await update();
 			await tick();
 			const wrong = formElement.querySelector<HTMLElement>('[aria-invalid]');
@@ -57,6 +60,7 @@
 
 	const endRow = (name: string) =>
 		enhance(() => async ({ result }) => {
+			if (wasLost(result)) return notSent();
 			if (result.type !== 'success' && result.type !== 'failure') {
 				await applyAction(result);
 				return;
@@ -212,6 +216,8 @@
 		<Button type="submit" size="large">Make key</Button>
 	</form>
 </section>
+
+<Notice />
 
 <style>
 	section {

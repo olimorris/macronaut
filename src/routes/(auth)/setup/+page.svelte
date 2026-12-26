@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Button from '#lib/ui/Button.svelte';
-	import { sendForm } from '#lib/ui/forms.ts';
+	import { sendForm, UNREACHABLE } from '#lib/ui/forms.ts';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
 
@@ -15,7 +15,7 @@
 
 <p>Create the first account. It's the admin, and nobody else can sign up after it.</p>
 
-<form method="POST" {@attach sendForm()}>
+<form method="POST" {@attach sendForm({ problem: UNREACHABLE })}>
 	<TextField
 		variant="form"
 		label="Setup code"
