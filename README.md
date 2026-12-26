@@ -2,7 +2,7 @@
 
 A self-hosted nutrition and calorie tracker, to be installed with Docker.
 
-**In development.** So far it's an empty app: one page showing its name, and an empty database. There's no tracking or Docker image yet.
+**In development.** So far it has a home page showing its name, a Settings page where you choose Light, Dark or Match device, and an empty database. There's no tracking or Docker image yet.
 
 ## Run it locally
 

@@ -1,0 +1,22 @@
+import type { PageRouteId } from '$app/types';
+
+export interface NavLink {
+	href: PageRouteId;
+	label: string;
+	/** Where the link shows. */
+	places: ('sidebar' | 'bottom-bar')[];
+	/** The filled style in the middle of the bottom bar, as for "Add food" in the mockups. */
+	prominent?: boolean;
+}
+
+/** On a phone, Settings is reached from the header button, not the bottom bar. */
+export const settingsLink: NavLink = { href: '/settings', label: 'Settings', places: ['sidebar'] };
+
+/** Every navigation link, in the order shown. */
+export const links: NavLink[] = [
+	{ href: '/', label: 'Home', places: ['sidebar', 'bottom-bar'] },
+	settingsLink
+];
+
+/** Pages whose mockup has no bottom bar. */
+export const pagesWithoutBottomBar: PageRouteId[] = ['/settings'];
