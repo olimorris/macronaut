@@ -13,7 +13,10 @@ await runOnAccount('reset-password.ts', async (db, user) => {
 	if (problem) throw new Error(`${problem} The password hasn't changed.`);
 
 	await resetPassword(db, user, password);
-	console.log(`${user.username} has a new password, and is signed out on every device.`);
+	console.log(
+		`${user.username} has a new password, and is signed out on every device. ` +
+			'Every app connection and key for the account has ended.'
+	);
 });
 
 /** Asks twice in a terminal, without showing what's typed. Otherwise reads one line of input. */

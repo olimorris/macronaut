@@ -1,12 +1,13 @@
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import type { Visitor } from '../auth/guesses.ts';
+import { passwordHashOf } from '../auth/accounts.ts';
 import { waitMessage } from '../auth/limits.ts';
 import { checkPassword } from '../auth/sign-in.ts';
 import type { Db } from '../db/index.ts';
 import { authenticators } from '../db/schema.ts';
 import { drawQrCode, newKey } from './authenticator.ts';
 import { checkCode, checkSetupCode, type CodeResult } from './check.ts';
-import { removeTwoFactor, replaceRecoveryCodes } from './store.ts';
+import { hasTwoFactor, removeTwoFactor, replaceRecoveryCodes } from './store.ts';
 
 /** Who's signed in. */
 type Person = { id: number; username: string };
@@ -72,22 +73,39 @@ export const turnOff = (db: Db, visitor: Visitor, person: Person, proof: Proof) 
 export const renewRecoveryCodes = (db: Db, visitor: Visitor, person: Person, proof: Proof) =>
 	withProof(db, visitor, person, proof, () => replaceRecoveryCodes(db, person.id));
 
+/**
+ * Makes a change that isn't about 2FA, if the password is right and, for someone with 2FA on, the
+ * code is too.
+ */
+export const withOwnProof = <T>(
+	db: Db,
+	visitor: Visitor,
+	person: Person,
+	proof: Proof,
+	change: () => T
+) => withProof(db, visitor, person, proof, change, () => hasTwoFactor(db, person.id));
+
+/** Always wants a code, unless `needsCode` says otherwise. */
 async function withProof<T>(
 	db: Db,
 	visitor: Visitor,
 	{ id, username }: Person,
 	{ password, code }: Proof,
-	change: () => T
+	change: () => T,
+	needsCode = () => true
 ): Promise<{ done: T } | { problems: ProofProblems }> {
 	// The password goes first, so a slip in it doesn't use up the code.
 	const result = await checkPassword(db, visitor, username, password);
 	if ('wait' in result) return { problems: { password: waitMessage(result.wait) } };
-	if ('wrong' in result) return { problems: { password: "That isn't your password." } };
+	const wrongPassword = { problems: { password: "That isn't your password." } };
+	if ('wrong' in result) return wrongPassword;
 
-	// One transaction, so the reset command can't turn 2FA off between the check and the change.
+	// One transaction, so the reset commands can't change the password or turn 2FA off between the
+	// checks and the change.
 	return db.transaction(
 		() => {
-			const problem = codeProblem(checkCode(db, visitor, id, code));
+			if (passwordHashOf(db, id) !== result.user.passwordHash) return wrongPassword;
+			const problem = needsCode() && codeProblem(checkCode(db, visitor, id, code));
 			return problem ? { problems: { code: problem } } : { done: change() };
 		},
 		{ behavior: 'immediate' }

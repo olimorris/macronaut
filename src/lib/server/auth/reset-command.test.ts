@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { openDatabase, type Db } from '../db/index.ts';
-import { sessions, signInLimits, users } from '../db/schema.ts';
+import { connections, keys, sessions, signInLimits, users } from '../db/schema.ts';
+import { createKey } from '../keys/keys.ts';
+import { startConnection } from '../oauth/connections.ts';
 import { checkPassword, finishSignIn } from './sign-in.ts';
 import { addAccount, Device, PASSWORD } from './testing.ts';
 
@@ -29,27 +31,31 @@ afterEach(() => {
 /** Runs the command as someone would, from another folder, with the password as its input. */
 function reset(login: string, password: string, databasePath = path) {
 	const script = join(import.meta.dirname, '../../../../scripts/reset-password.ts');
-	const { status, stderr } = spawnSync(process.execPath, [script, login], {
+	const { status, stdout, stderr } = spawnSync(process.execPath, [script, login], {
 		cwd: dir,
 		env: { ...process.env, DATABASE_PATH: databasePath },
 		input: `${password}\n`,
 		encoding: 'utf8'
 	});
-	return { status, stderr };
+	return { status, stdout, stderr };
 }
 
 const NEW_PASSWORD = 'a new password, with spaces ';
 
 /** Everything the command could change. */
 const everything = () =>
-	[users, sessions, signInLimits].map((table) => db.select().from(table).all());
+	[users, sessions, connections, keys, signInLimits].map((table) => db.select().from(table).all());
 
-/** Signs Ann and Ben in, then has someone guess at Ann's account until it makes them wait. */
+/** Signs Ann and Ben in and gives each a connection and a key, then has someone guess at Ann's account until it makes them wait. */
 async function signInThenGuess() {
 	const [ann, ben] = [await addAccount(db, 'Ann'), await addAccount(db, 'Ben')];
 	const device = new Device();
 	finishSignIn(db, device.cookies, ann);
 	finishSignIn(db, new Device().cookies, ben);
+	for (const { id: userId } of [ann, ben]) {
+		startConnection(db, { userId, appId: 'app', appName: 'App', scope: 'log:read' });
+		createKey(db, { userId, name: 'Laptop', scope: 'log:read' });
+	}
 	for (const login of ['ann', 'ann@example.com']) {
 		for (let i = 0; i < 5; i++) {
 			await checkPassword(db, new Device(`192.0.2.${i}`).event('/'), login, 'wrong');
@@ -62,9 +68,13 @@ async function signInThenGuess() {
 test.each(['ANN', 'ann@example.com'])('resets the password of %s', async (login) => {
 	const { ann, ben, device } = await signInThenGuess();
 
-	expect(reset(login, NEW_PASSWORD).status).toBe(0);
+	const { status, stdout } = reset(login, NEW_PASSWORD);
 
-	expect(db.select({ userId: sessions.userId }).from(sessions).all()).toEqual([{ userId: ben.id }]);
+	expect(status).toBe(0);
+	expect(stdout).toMatch(/connection and key .* ended/);
+	for (const table of [sessions, connections, keys]) {
+		expect(db.select({ userId: table.userId }).from(table).all()).toEqual([{ userId: ben.id }]);
+	}
 	const check = (from: Device, name: string, password: string) =>
 		checkPassword(db, from.event('/'), name, password);
 	expect(await check(new Device(), 'ann', PASSWORD)).toEqual({ wrong: true });

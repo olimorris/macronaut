@@ -91,6 +91,16 @@
 {/if}
 
 <section>
+	<h2>Connections</h2>
+	<p>
+		See which apps and keys can read your log, end them, or make a key for Claude Code or Codex.
+	</p>
+	<div class="buttons">
+		<Button variant="outlined" href="/settings/connections">Manage connections</Button>
+	</div>
+</section>
+
+<section>
 	<h2>Account</h2>
 	<p>Signed in as {data.username}.</p>
 	<!-- Plain forms, so the browser reloads and keeps nothing the person had open. -->

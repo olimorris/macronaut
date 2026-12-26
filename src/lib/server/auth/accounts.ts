@@ -96,3 +96,7 @@ function findProblems(
 
 	return problems;
 }
+
+/** Changes with each new password, even to the same one. So it tells whether there's been a reset. */
+export const passwordHashOf = (db: Db, userId: number) =>
+	db.select({ hash: users.passwordHash }).from(users).where(eq(users.id, userId)).get()?.hash;

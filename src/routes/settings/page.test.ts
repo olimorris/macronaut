@@ -50,11 +50,13 @@ test('Settings has its sections, and a close button that goes home', async () =>
 		'Main number',
 		'Appearance',
 		'Daily targets',
+		'Connections',
 		'Account',
 		'Two-factor sign-in'
 	]);
 	expect(body).toMatch(/role="radiogroup" aria-label="Appearance"/);
 	expect(close).toContain('href="/"');
+	expect(body).toContain('href="/settings/connections"');
 });
 
 test('shows what the macros add up to, leaving a different calorie goal as typed', async () => {
