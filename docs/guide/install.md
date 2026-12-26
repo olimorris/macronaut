@@ -19,7 +19,7 @@ cd macronaut
 cp .env.example .env
 ```
 
-Then pick one of these four and follow it:
+Then pick one of these five and follow it:
 
 | Setup                                                           | Use it when                                                |
 | --------------------------------------------------------------- | ---------------------------------------------------------- |
@@ -27,6 +27,7 @@ Then pick one of these four and follow it:
 | [Cloudflare Origin Certificate](#cloudflare-origin-certificate) | Your domain is proxied through Cloudflare                  |
 | [Cloudflare Tunnel](#cloudflare-tunnel)                         | You don't want to open any ports                           |
 | [Your own proxy](#your-own-proxy)                               | You already run nginx, Traefik or another proxy on the box |
+| [Your own proxy in Docker](#your-own-proxy-in-docker)           | You already run Caddy or another proxy in a container      |
 
 To switch from one to another later, run `docker compose down` before you edit `.env`. Your data stays.
 
@@ -95,7 +96,7 @@ Set `ADDRESS_HEADER` only when visitors can't reach the app except through the t
 
 ## Your own proxy
 
-This is for a proxy running directly on the box. A proxy in a container, or on another machine, can't reach the app's port.
+This is for a proxy running directly on the box. For a proxy in a container, see [Your own proxy in Docker](#your-own-proxy-in-docker). A proxy on another machine can't reach the app's port.
 
 1. In `.env`, set:
 
@@ -120,6 +121,64 @@ This is for a proxy running directly on the box. A proxy in a container, or on a
 
 Set `ADDRESS_HEADER` only when visitors can't reach the app except through your proxy, because otherwise they can fake their address. `XFF_DEPTH` is the number of proxies a request goes through: 2 if there's a CDN or load balancer in front of yours. You don't need `DOMAIN`.
 
+## Your own proxy in Docker
+
+This is for Caddy, or another proxy, running in a container on the same box. Macronaut joins your proxy's Docker network and answers there as `macronaut:3000`. Macronaut's own Caddy doesn't start, and no port is published on the box. The steps use Caddy.
+
+1. Find your proxy's container name with `docker ps`, then list the networks it's on:
+
+   ```sh
+   docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}' <container>
+   ```
+
+   Use a network you created, or one Compose created, such as `caddy_default`. Container names don't work on Docker's built-in `bridge` network. If that's the only one listed, run `docker network create proxy`, add your proxy to that network in its own setup and use `proxy` below. `host` means your proxy isn't on a Docker network, so follow [Your own proxy](#your-own-proxy)
+
+2. In `.env`, set:
+
+   ```sh
+   COMPOSE_FILE=compose.yaml:compose.proxy-network.yaml
+   PROXY_NETWORK=caddy_default
+   ADDRESS_HEADER=x-forwarded-for
+   XFF_DEPTH=1
+   ```
+
+3. Run `docker compose up -d`. If there's no network with that name, it stops and says so
+4. Add this to your Caddyfile, with your domain:
+
+   ```
+   macronaut.example.com {
+       reverse_proxy macronaut:3000
+   }
+   ```
+
+5. Reload Caddy:
+
+   ```sh
+   docker exec -w /etc/caddy <container> caddy reload
+   ```
+
+   This expects the Caddyfile at `/etc/caddy/Caddyfile`, where the official image keeps it. If the change doesn't show up, run `docker restart <container>`: a container that mounts the Caddyfile on its own can go on seeing the old file after an edit
+
+6. Open your domain
+
+Another proxy has to do what [Your own proxy](#your-own-proxy) lists, pointed at `http://macronaut:3000`.
+
+Every container on that network can reach Macronaut, and could fake a visitor's address. Share it only with containers you trust. Macronaut also answers to `app` there, its name in `compose.yaml`. If your proxy already reaches something else as `app`, give Macronaut a different network.
+
+`XFF_DEPTH` is the number of proxies a request goes through: 2 if there's a load balancer in front of yours. You don't need `DOMAIN`.
+
+### With Cloudflare in front
+
+If your domain is proxied through Cloudflare, your proxy sees Cloudflare's address, not the visitor's. Cloudflare sends the visitor's in its own header, which Caddy passes on. In `.env`, set this instead, then run `docker compose up -d` again:
+
+```sh
+ADDRESS_HEADER=cf-connecting-ip
+```
+
+`XFF_DEPTH` doesn't apply.
+
+This is only safe when nothing but Cloudflare can reach your proxy. Otherwise anyone who finds your box's address can send that header themselves and fake their own. Allow your proxy's ports only from [Cloudflare's addresses](https://www.cloudflare.com/ips/), with a firewall that Docker's ports obey, such as your hosting provider's. `ufw` may do nothing. If your proxy also has to take visitors directly, for another site, leave `ADDRESS_HEADER` unset. The app then sees every visitor as your proxy.
+
 ## Settings
 
 All of these go in `.env`. After changing it, run `docker compose up -d` again.
@@ -128,6 +187,7 @@ All of these go in `.env`. After changing it, run `docker compose up -d` again.
 | ---------------- | --------------------------------------------------------------------------------------------------- |
 | `DOMAIN`         | The domain Caddy serves                                                                             |
 | `COMPOSE_FILE`   | Which compose files to use. Unset means Caddy with Let's Encrypt                                    |
+| `PROXY_NETWORK`  | The Docker network your proxy's container is on                                                     |
 | `ADDRESS_HEADER` | The header your proxy puts the visitor's address in. Unset, the app ignores these headers           |
 | `XFF_DEPTH`      | With `x-forwarded-for`, how many proxies you trust. Unset means 1                                   |
 | `ORIGIN`         | The address people open, with `https://`. Only needed if your proxy can't pass the `Host` header on |
