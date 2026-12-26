@@ -1,0 +1,234 @@
+[
+	{
+		"code": "14-318",
+		"food": "Bananas, flesh only",
+		"name": "1 medium banana",
+		"grams": 118,
+		"source": "https://fdc.nal.usda.gov/food-details/173944/nutrients",
+		"quote": "USDA SR Legacy, Bananas, raw: 1 medium (7\" to 7-7/8\" long) = 118 g"
+	},
+	{
+		"code": "14-318",
+		"food": "Bananas, flesh only",
+		"name": "1 small banana",
+		"grams": 101,
+		"source": "https://fdc.nal.usda.gov/food-details/173944/nutrients",
+		"quote": "USDA SR Legacy, Bananas, raw: 1 small (6\" to 6-7/8\" long) = 101 g"
+	},
+	{
+		"code": "14-318",
+		"food": "Bananas, flesh only",
+		"name": "1 large banana",
+		"grams": 136,
+		"source": "https://fdc.nal.usda.gov/food-details/173944/nutrients",
+		"quote": "USDA SR Legacy, Bananas, raw: 1 large (8\" to 8-7/8\" long) = 136 g"
+	},
+	{
+		"code": "14-319",
+		"food": "Apples, eating, raw, flesh and skin",
+		"name": "1 medium apple",
+		"grams": 182,
+		"source": "https://fdc.nal.usda.gov/food-details/171688/nutrients",
+		"quote": "USDA SR Legacy, Apples, raw, with skin: 1 medium (3\" dia) = 182 g"
+	},
+	{
+		"code": "14-327",
+		"food": "Oranges, flesh only",
+		"name": "1 orange",
+		"grams": 131,
+		"source": "https://fdc.nal.usda.gov/food-details/169097/nutrients",
+		"quote": "USDA SR Legacy, Oranges, raw, all commercial varieties: 1 fruit (2-5/8\" dia) = 131 g"
+	},
+	{
+		"code": "14-321",
+		"food": "Pears, raw, flesh and skin",
+		"name": "1 medium pear",
+		"grams": 178,
+		"source": "https://fdc.nal.usda.gov/food-details/169118/nutrients",
+		"quote": "USDA SR Legacy, Pears, raw: 1 medium = 178 g"
+	},
+	{
+		"code": "14-371",
+		"food": "Kiwi fruit, flesh only, raw",
+		"name": "1 kiwi fruit",
+		"grams": 69,
+		"source": "https://fdc.nal.usda.gov/food-details/168153/nutrients",
+		"quote": "USDA SR Legacy, Kiwifruit, green, raw: 1 fruit (2\" dia) = 69 g"
+	},
+	{
+		"code": "14-299",
+		"food": "Peaches, raw, flesh and skin",
+		"name": "1 medium peach",
+		"grams": 150,
+		"source": "https://fdc.nal.usda.gov/food-details/169928/nutrients",
+		"quote": "USDA SR Legacy, Peaches, yellow, raw: 1 medium (2-2/3\" dia) = 150 g"
+	},
+	{
+		"code": "14-380",
+		"food": "Nectarines, flesh and skin, raw",
+		"name": "1 medium nectarine",
+		"grams": 142,
+		"source": "https://fdc.nal.usda.gov/food-details/169914/nutrients",
+		"quote": "USDA SR Legacy, Nectarines, raw: 1 medium (2-1/2\" dia) = 142 g"
+	},
+	{
+		"code": "14-372",
+		"food": "Plums, dessert, flesh and skin, raw",
+		"name": "1 plum",
+		"grams": 66,
+		"source": "https://fdc.nal.usda.gov/food-details/169949/nutrients",
+		"quote": "USDA SR Legacy, Plums, raw: 1 fruit (2-1/8\" dia) = 66 g"
+	},
+	{
+		"code": "14-025",
+		"food": "Apricots, raw, flesh and skin",
+		"name": "1 apricot",
+		"grams": 35,
+		"source": "https://fdc.nal.usda.gov/food-details/171697/nutrients",
+		"quote": "USDA SR Legacy, Apricots, raw: 1 apricot = 35 g"
+	},
+	{
+		"code": "14-386",
+		"food": "Avocado, Hass, flesh only",
+		"name": "1 avocado",
+		"grams": 136,
+		"source": "https://fdc.nal.usda.gov/food-details/171706/nutrients",
+		"quote": "USDA SR Legacy, Avocados, raw, California: 1 fruit, without skin and seed = 136 g"
+	},
+	{
+		"code": "14-324",
+		"food": "Strawberries, raw",
+		"name": "1 medium strawberry",
+		"grams": 12,
+		"source": "https://fdc.nal.usda.gov/food-details/167762/nutrients",
+		"quote": "USDA SR Legacy, Strawberries, raw: 1 medium (1-1/4\" dia) = 12 g"
+	},
+	{
+		"code": "13-517",
+		"food": "Tomatoes, standard, raw",
+		"name": "1 medium tomato",
+		"grams": 123,
+		"source": "https://fdc.nal.usda.gov/food-details/170457/nutrients",
+		"quote": "USDA SR Legacy, Tomatoes, red, ripe, raw: 1 medium whole (2-3/5\" dia) = 123 g"
+	},
+	{
+		"code": "13-496",
+		"food": "Carrots, old, raw",
+		"name": "1 medium carrot",
+		"grams": 61,
+		"source": "https://fdc.nal.usda.gov/food-details/170393/nutrients",
+		"quote": "USDA SR Legacy, Carrots, raw: 1 medium = 61 g"
+	},
+	{
+		"code": "13-499",
+		"food": "Onions, raw",
+		"name": "1 medium onion",
+		"grams": 110,
+		"source": "https://fdc.nal.usda.gov/food-details/170000/nutrients",
+		"quote": "USDA SR Legacy, Onions, raw: 1 medium (2-1/2\" dia) = 110 g"
+	},
+	{
+		"code": "13-636",
+		"food": "Celery, raw",
+		"name": "1 medium stick",
+		"grams": 40,
+		"source": "https://fdc.nal.usda.gov/food-details/169988/nutrients",
+		"quote": "USDA SR Legacy, Celery, raw: 1 stalk, medium (7-1/2\" to 8\" long) = 40 g"
+	},
+	{
+		"code": "13-505",
+		"food": "Mushrooms, white, raw",
+		"name": "1 medium mushroom",
+		"grams": 18,
+		"source": "https://fdc.nal.usda.gov/food-details/169251/nutrients",
+		"quote": "USDA SR Legacy, Mushrooms, white, raw: 1 medium = 18 g"
+	},
+	{
+		"code": "13-318",
+		"food": "Peppers, capsicum, green, raw",
+		"name": "1 medium pepper",
+		"grams": 119,
+		"source": "https://fdc.nal.usda.gov/food-details/170427/nutrients",
+		"quote": "USDA SR Legacy, Peppers, sweet, green, raw: 1 medium (approx 2-3/4\" long, 2-1/2\" dia) = 119 g"
+	},
+	{
+		"code": "17-038",
+		"food": "Oil, olive",
+		"name": "1 tablespoon",
+		"grams": 13.5,
+		"source": "https://fdc.nal.usda.gov/food-details/171413/nutrients",
+		"quote": "USDA SR Legacy, Oil, olive, salad or cooking: 1 tablespoon = 13.5 g"
+	},
+	{
+		"code": "17-685",
+		"food": "Butter, salted",
+		"name": "1 tablespoon",
+		"grams": 14.2,
+		"source": "https://fdc.nal.usda.gov/food-details/173410/nutrients",
+		"quote": "USDA SR Legacy, Butter, salted: 1 tbsp = 14.2 g"
+	},
+	{
+		"code": "17-063",
+		"food": "Sugar, white",
+		"name": "1 teaspoon",
+		"grams": 4.2,
+		"source": "https://fdc.nal.usda.gov/food-details/169655/nutrients",
+		"quote": "USDA SR Legacy, Sugars, granulated: 1 tsp = 4.2 g"
+	},
+	{
+		"code": "17-050",
+		"food": "Honey",
+		"name": "1 tablespoon",
+		"grams": 21,
+		"source": "https://fdc.nal.usda.gov/food-details/169640/nutrients",
+		"quote": "USDA SR Legacy, Honey: 1 tbsp = 21 g"
+	},
+	{
+		"code": "12-937",
+		"food": "Eggs, chicken, whole, raw",
+		"name": "1 medium egg",
+		"grams": 52,
+		"source": "https://assets.publishing.service.gov.uk/media/5a7aa918ed915d71db8b19bf/Nutrient_analysis_of_eggs_Sampling_Report.pdf",
+		"quote": "Department of Health, Nutrient analysis of eggs, sampling report, page 18: medium eggs average 59.2 g whole less 7.6 g shell = 51.6 g"
+	},
+	{
+		"code": "12-937",
+		"food": "Eggs, chicken, whole, raw",
+		"name": "1 large egg",
+		"grams": 58,
+		"source": "https://assets.publishing.service.gov.uk/media/5a7aa918ed915d71db8b19bf/Nutrient_analysis_of_eggs_Sampling_Report.pdf",
+		"quote": "Department of Health, Nutrient analysis of eggs, sampling report, page 18: large eggs average 66.3 g whole less 8.3 g shell = 58.0 g"
+	},
+	{
+		"code": "12-940",
+		"food": "Eggs, chicken, whole, boiled",
+		"name": "1 medium egg",
+		"grams": 52,
+		"source": "https://assets.publishing.service.gov.uk/media/5a7aa918ed915d71db8b19bf/Nutrient_analysis_of_eggs_Sampling_Report.pdf",
+		"quote": "Department of Health, Nutrient analysis of eggs, sampling report, page 21: medium eggs average 58.8 g after boiling less 6.5 g shell = 52.3 g"
+	},
+	{
+		"code": "12-940",
+		"food": "Eggs, chicken, whole, boiled",
+		"name": "1 large egg",
+		"grams": 58,
+		"source": "https://assets.publishing.service.gov.uk/media/5a7aa918ed915d71db8b19bf/Nutrient_analysis_of_eggs_Sampling_Report.pdf",
+		"quote": "Department of Health, Nutrient analysis of eggs, sampling report, page 21: large eggs average 64.9 g after boiling less 7.1 g shell = 57.8 g"
+	},
+	{
+		"code": "11-980",
+		"food": "Bread, white, sliced",
+		"name": "1 medium slice",
+		"grams": 40,
+		"source": "https://www.hovis.co.uk/products/hovis-soft-white-medium-sliced",
+		"quote": "Hovis Soft White Medium Sliced: per slice 40g"
+	},
+	{
+		"code": "11-981",
+		"food": "Bread, wholemeal, average",
+		"name": "1 medium slice",
+		"grams": 40,
+		"source": "https://www.hovis.co.uk/products/tasty-wholemeal-medium-sliced",
+		"quote": "Hovis Tasty Wholemeal Medium Sliced: per slice 40g"
+	}
+]
