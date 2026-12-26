@@ -4,6 +4,7 @@
 	import { resolve } from '$app/paths';
 	import type { FoodResult } from '#lib/server/foods/search.ts';
 	import AmountPanel from '#lib/ui/AmountPanel.svelte';
+	import BarcodeIcon from '#lib/ui/BarcodeIcon.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import ChevronIcon from '#lib/ui/ChevronIcon.svelte';
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
@@ -104,6 +105,12 @@
 		</header>
 
 		<FoodSearch bind:query onpick={(food) => (open = { food })}>
+			{#snippet beside()}
+				<Button size="large" href="/scan" query="?day={data.day}{meal ? `&meal=${meal}` : ''}">
+					<BarcodeIcon />
+					Scan
+				</Button>
+			{/snippet}
 			{#if meal}
 				<section aria-labelledby="often">
 					<h2 id="often">Often at {MEAL_LABELS[meal].toLowerCase()}</h2>

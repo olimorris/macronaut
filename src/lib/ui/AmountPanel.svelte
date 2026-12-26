@@ -3,9 +3,11 @@
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import type { FoodResult } from '#lib/server/foods/search.ts';
+	import { ask } from './ask.ts';
 	import Button from './Button.svelte';
 	import { editable, parseNumber, whole } from './format.ts';
 	import { MEAL_LABELS, type Meal } from './meals.ts';
+	import OffCredit from './OffCredit.svelte';
 	import { forAmount, less, more, quantity } from './portion.ts';
 	import Switch from './Switch.svelte';
 
@@ -22,9 +24,16 @@
 		onadd: (amount: number) => Promise<unknown>;
 	}
 
-	let { food, start, meal, label, back, onadd }: Props = $props();
+	let { food: given, start, meal, label, back, onadd }: Props = $props();
 
 	const uid = $props.id();
+
+	/** The food as Open Food Facts has it now, once someone has refreshed it. */
+	let refreshed = $state.raw<FoodResult | null>(null);
+	let food = $derived(refreshed ?? given);
+	let refreshing = $state(false);
+	/** How the refresh went. */
+	let outcome = $state('');
 
 	const SOURCES: Record<string, string> = { cofid: 'CoFID', off: 'Open Food Facts' };
 
@@ -114,6 +123,15 @@
 		if (food.source === 'off') return 'Fix these values';
 		return food.mine ? 'Edit this food' : null;
 	});
+
+	async function refresh() {
+		refreshing = true;
+		outcome = '';
+		const answer = await ask('refresh', { foodId: String(food.id) });
+		if (answer.data) refreshed = answer.data.food as FoodResult;
+		outcome = answer.data ? 'Up to date.' : `${answer.problem} The saved values haven't changed.`;
+		refreshing = false;
+	}
 
 	async function add(event: SubmitEvent) {
 		event.preventDefault();
@@ -223,6 +241,17 @@
 	<Button type="submit" size="large" disabled={amount === null || sending}>
 		{label ?? `Add to ${MEAL_LABELS[meal!].toLowerCase()}`}
 	</Button>
+
+	{#if food.source === 'off'}
+		<div class="source">
+			<Button variant="outlined" disabled={refreshing} onclick={refresh}>
+				{refreshing ? 'Refreshing…' : 'Refresh from Open Food Facts'}
+			</Button>
+			<!-- Always here, because screen readers only announce changes to a region they know about. -->
+			<span class="quiet" role="status">{outcome}</span>
+			<OffCredit barcode={food.barcode} />
+		</div>
+	{/if}
 </form>
 
 <style>
@@ -250,7 +279,18 @@
 		font-size: var(--text-base);
 	}
 
-	a {
+	.source {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: var(--space-2);
+	}
+
+	[role='status']:empty {
+		display: none;
+	}
+
+	.heading a {
 		display: flex;
 		align-items: center;
 		align-self: flex-start;

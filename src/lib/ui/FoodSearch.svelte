@@ -8,6 +8,7 @@
 	import ListRow from './ListRow.svelte';
 	import { latestOnly } from './latest.ts';
 	import { post } from './log.svelte.ts';
+	import OffSearch from './OffSearch.svelte';
 	import { kcal } from './portion.ts';
 	import TextField from './TextField.svelte';
 
@@ -80,6 +81,14 @@
 			{/each}
 		{/if}
 	</div>
+	<!-- Keyed, so that other words start with nothing found and nothing asked. -->
+	{#key query.trim()}
+		<OffSearch
+			words={query.trim()}
+			credit={answer.result !== 'failed' && answer.result.some((food) => food.source === 'off')}
+			{onpick}
+		/>
+	{/key}
 {/if}
 
 <style>

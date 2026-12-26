@@ -30,6 +30,8 @@ export type SourceFood = {
 	mine?: boolean;
 	/** True when the person has fixed this food for themselves. */
 	fixed?: boolean;
+	/** Only for an Open Food Facts food, whose credit links to the product's page there. */
+	barcode?: string | null;
 };
 
 /** A named serving. Multiply the food's per-100 values by `multiplier` to get its nutrition. */
@@ -110,7 +112,8 @@ const openFoodFacts: FoodSource = {
 				sugar: fixedNutrient('sugar'),
 				fibre: fixedNutrient('fibre'),
 				salt: fixedNutrient('salt'),
-				fixed: sql`${offFixes.userId} is not null`.mapWith(Boolean)
+				fixed: sql`${offFixes.userId} is not null`.mapWith(Boolean),
+				barcode: offFoods.barcode
 			})
 			.from(offFoods)
 			.leftJoin(offFixes, and(eq(offFixes.foodId, offFoods.id), eq(offFixes.userId, userId)))

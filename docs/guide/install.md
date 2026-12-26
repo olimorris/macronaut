@@ -189,22 +189,35 @@ PUBLISHED_PORT=8080
 
 Run `docker compose up -d` again, and point your tunnel or proxy at the new port. The other setups publish no port for the app, so this does nothing there, and `macronaut:6227` stays as it is.
 
+## Open Food Facts
+
+When someone scans a barcode that your install hasn't seen, or presses "Search Open Food Facts", your server asks [Open Food Facts](https://world.openfoodfacts.org). It works without any setup.
+
+Open Food Facts asks apps to say how to reach whoever runs them. If you're happy to, set an email address or a web page in `.env`:
+
+```sh
+OPEN_FOOD_FACTS_CONTACT=food@example.com
+```
+
+It's sent to Open Food Facts with every request, so use one you don't mind them having. Unset, no contact is sent.
+
 ## Settings
 
 All of these go in `.env`. After changing it, run `docker compose up -d` again.
 
-| Setting          | What it does                                                                                                                                |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DOMAIN`         | The domain Caddy serves                                                                                                                     |
-| `COMPOSE_FILE`   | Which compose files to use. Unset means Caddy with Let's Encrypt                                                                            |
-| `PUBLISHED_PORT` | The port on the box the app is published on, without Macronaut's Caddy. Unset means 6227                                                    |
-| `PROXY_NETWORK`  | The Docker network your proxy's container is on                                                                                             |
-| `ADDRESS_HEADER` | The header your proxy puts the visitor's address in. Unset, the app ignores these headers                                                   |
-| `XFF_DEPTH`      | With `x-forwarded-for`, how many proxies you trust. Unset means 1                                                                           |
-| `ORIGIN`         | The address people open, with `https://`. Needed to [connect Claude](connect-claude.md), or if your proxy can't pass the `Host` header on   |
-| `BACKUPS_PATH`   | The folder to keep backups in. Unset means a Docker volume. See [Keep backups in another folder](backups.md#keep-backups-in-another-folder) |
-| `TZ`             | The time zone for the nightly backup, such as `Europe/London`. Unset means UTC                                                              |
-| `DATABASE_PATH`  | For running from source. Docker ignores it and keeps the database on a volume                                                               |
+| Setting                   | What it does                                                                                                                                |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DOMAIN`                  | The domain Caddy serves                                                                                                                     |
+| `COMPOSE_FILE`            | Which compose files to use. Unset means Caddy with Let's Encrypt                                                                            |
+| `PUBLISHED_PORT`          | The port on the box the app is published on, without Macronaut's Caddy. Unset means 6227                                                    |
+| `PROXY_NETWORK`           | The Docker network your proxy's container is on                                                                                             |
+| `ADDRESS_HEADER`          | The header your proxy puts the visitor's address in. Unset, the app ignores these headers                                                   |
+| `XFF_DEPTH`               | With `x-forwarded-for`, how many proxies you trust. Unset means 1                                                                           |
+| `ORIGIN`                  | The address people open, with `https://`. Needed to [connect Claude](connect-claude.md), or if your proxy can't pass the `Host` header on   |
+| `OPEN_FOOD_FACTS_CONTACT` | How Open Food Facts can reach you. It's sent to them with every request. Unset, nothing is sent. See [Open Food Facts](#open-food-facts)    |
+| `BACKUPS_PATH`            | The folder to keep backups in. Unset means a Docker volume. See [Keep backups in another folder](backups.md#keep-backups-in-another-folder) |
+| `TZ`                      | The time zone for the nightly backup, such as `Europe/London`. Unset means UTC                                                              |
+| `DATABASE_PATH`           | For running from source. Docker ignores it and keeps the database on a volume                                                               |
 
 ## Upgrade
 

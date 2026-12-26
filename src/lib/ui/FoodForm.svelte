@@ -15,7 +15,7 @@
 	import Switch from './Switch.svelte';
 	import TextField from './TextField.svelte';
 
-	type Food = Omit<FoodResult, 'id' | 'source'> & { barcode?: string | null };
+	type Food = Omit<FoodResult, 'id' | 'source'>;
 
 	interface Props {
 		/** The form action it's sent to. */
@@ -24,13 +24,23 @@
 		kind?: 'created' | 'off';
 		/** What's being changed. Without it, the fields start empty. */
 		food?: Food;
+		/** Filled in for a new food, such as one that was just scanned. */
+		barcode?: string;
 		submit: string;
 		/** Called with the action's answer. Without it, the action is expected to redirect. */
 		onsaved?: (data: Record<string, unknown>) => void;
 		heading?: Snippet;
 	}
 
-	let { action, kind = 'created', food, submit, onsaved, heading }: Props = $props();
+	let {
+		action,
+		kind = 'created',
+		food,
+		barcode: scanned,
+		submit,
+		onsaved,
+		heading
+	}: Props = $props();
 
 	const NUMBERS = [
 		['calories', 'Calories (kcal)'],
@@ -51,7 +61,7 @@
 	let per = $state<'g' | 'ml'>(first?.per ?? 'g');
 	let basis = $state<'100' | 'serving'>('100');
 	let serving = $state('');
-	let barcode = $state(first?.barcode ?? '');
+	let barcode = $state(untrack(() => first?.barcode ?? scanned ?? ''));
 	let typed = $state<Partial<Record<Nutrient, string>>>({});
 	let portions = $state(
 		(first?.portions ?? []).map((portion, key) => ({

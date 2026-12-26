@@ -10,6 +10,7 @@ services:
       ADDRESS_HEADER: ${ADDRESS_HEADER:-}
       XFF_DEPTH: ${XFF_DEPTH:-}
       ORIGIN: ${ORIGIN:-}
+      OPEN_FOOD_FACTS_CONTACT: ${OPEN_FOOD_FACTS_CONTACT:-}
     volumes:
       - data:/data
       # Set BACKUPS_PATH in .env to keep backups in a folder of your own. See docs/guide/backups.md.
