@@ -1,4 +1,4 @@
-<!-- Says what was just added, with a way to undo it, or why it couldn't be. -->
+<!-- Says what was just added or moved, with a way to undo it, or why it couldn't be. -->
 <script lang="ts">
 	import { connection } from '#lib/offline/connection.svelte.ts';
 	import CloseIcon from './CloseIcon.svelte';
@@ -67,6 +67,11 @@
 	/* Over the right side, so that the day stays in view. */
 	:global(:root[data-layout='split']) .place {
 		left: calc(50vw + var(--space-4));
+	}
+
+	/* Out of the way of a food being dragged, which may have a meal under here to drop it on. */
+	:global(:root:has([data-carrying])) .place {
+		visibility: hidden;
 	}
 
 	.notice {

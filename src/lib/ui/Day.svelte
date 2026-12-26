@@ -12,10 +12,12 @@
 	import CloseIcon from './CloseIcon.svelte';
 	import DayHeader from './DayHeader.svelte';
 	import DaySummary from './DaySummary.svelte';
+	import { createDrag } from './drag.svelte.ts';
+	import { withMoves } from './drag-moves.ts';
 	import { folding } from './folding.svelte.ts';
 	import FoodSearch from './FoodSearch.svelte';
 	import { fine, whole } from './format.ts';
-	import { addToLog } from './log.svelte.ts';
+	import { addToLog, moveEntry, moves } from './log.svelte.ts';
 	import MarkComplete from './MarkComplete.svelte';
 	import { MEAL_LABELS, mealAt, MEALS, type Meal } from './meals.ts';
 	import RefusedElsewhere from './RefusedElsewhere.svelte';
@@ -33,6 +35,8 @@
 		partial?: boolean;
 		/** False when a saved week no longer ends today. */
 		endsToday?: boolean;
+		/** The day's entry IDs in the order they were added, if the server sent them. */
+		order?: string[];
 	}
 
 	let {
@@ -41,12 +45,15 @@
 		saved = false,
 		savedAt,
 		partial = false,
-		endsToday = true
+		endsToday = true,
+		order = []
 	}: Props = $props();
 
 	// Worked out again each time the server sends the day.
 	let loadedAt = $derived.by(() => savedAt ?? (loaded && Date.now()));
-	let data = $derived(withWaiting(loaded, entriesOf(account), loadedAt));
+	let data = $derived(
+		withMoves(withWaiting(loaded, entriesOf(account), loadedAt), moves, loadedAt, order)
+	);
 	// A meal with nothing here may still have something on the server.
 	let meals = $derived(data.meals.filter((meal) => !partial || meal.entries.length > 0));
 
@@ -59,6 +66,25 @@
 	const COLUMNS = ['Food', 'Amount', 'kcal', 'Protein', 'Carbs', 'Fat'];
 
 	const name = (entry: Entry) => entry.name ?? 'Typed-in calories';
+
+	const drag = createDrag((food, to) => {
+		// The connection can drop while something's held.
+		if (offline) return;
+		void moveEntry({ account, day: data.day, ...food, to });
+	});
+
+	/** Lets a sent entry be dragged to another meal. */
+	const draggable = (entry: Entry, meal: Meal) =>
+		entry.waiting || offline
+			? undefined
+			: drag.food({
+					id: entry.id,
+					what: entry.name ?? 'typed-in calories',
+					from: meal
+				});
+
+	const movingClass = (entry: Entry) => ({ moving: drag.current?.id === entry.id });
+	const landingClass = (meal: Meal) => ({ landing: drag.current?.over === meal });
 
 	/** Said beside a meal's foods, because a phone shows them without their entries. */
 	function unsent(entries: Entry[]) {
@@ -193,7 +219,7 @@
 	</div>
 {/snippet}
 
-<div class="split today">
+<div class="split today" {@attach drag.surface}>
 	<div class="head">
 		<DayHeader day={data.day} previous={data.previous} next={data.next} />
 
@@ -216,7 +242,7 @@
 		<div class="meals phone-only">
 			{#each meals as meal (meal.meal)}
 				{#if meal.entries.length === 0}
-					<div class="meal blank">
+					<div class={['meal blank', landingClass(meal.meal)]} data-meal={meal.meal}>
 						<div>
 							<h2>{meal.label}</h2>
 							<p class="quiet">Nothing logged yet</p>
@@ -228,7 +254,8 @@
 				{:else}
 					<!-- A folding layout lists the foods without a tap, so there's nothing to open or shut. -->
 					<details
-						class="meal"
+						class={['meal', landingClass(meal.meal)]}
+						data-meal={meal.meal}
 						open={folded || meal.entries.some((e) => e.waiting?.state === 'refused')}
 					>
 						<summary
@@ -259,7 +286,11 @@
 										<div class="line">{@render line(entry)}</div>
 										<WaitingEntry entry={entry.waiting} />
 									{:else}
-										<a class="line" href={resolve('/today/entry/[id]', { id: entry.id })}>
+										<a
+											class={['line', movingClass(entry)]}
+											href={resolve('/today/entry/[id]', { id: entry.id })}
+											{@attach draggable(entry, meal.meal)}
+										>
 											{@render line(entry)}
 										</a>
 									{/if}
@@ -294,7 +325,7 @@
 			</div>
 
 			{#each meals as meal (meal.meal)}
-				<section>
+				<section class={landingClass(meal.meal)} data-meal={meal.meal}>
 					<div class="title">
 						<h2>{meal.label}</h2>
 						{#if meal.entries.length > 0}
@@ -321,7 +352,7 @@
 							</thead>
 							<tbody>
 								{#each meal.entries as entry (entry.id)}
-									<tr>
+									<tr class={movingClass(entry)} {@attach draggable(entry, meal.meal)}>
 										<th scope="row">
 											{#if entry.waiting}
 												<span class="name">{name(entry)}</span>
@@ -357,6 +388,20 @@
 		</div>
 	</div>
 </div>
+
+{#if drag.current}
+	<!-- What's being dragged, and where to. Above the finger, or beside the mouse. -->
+	<div
+		class={['carried', { touch: drag.current.touch }]}
+		style:left="{drag.current.x}px"
+		style:top="{drag.current.y}px"
+		aria-hidden="true"
+		data-carrying
+	>
+		{drag.current.what}
+		{#if drag.current.over}<strong>to {MEAL_LABELS[drag.current.over].toLowerCase()}</strong>{/if}
+	</div>
+{/if}
 
 <style>
 	h2 {
@@ -587,6 +632,52 @@
 
 	.head {
 		display: contents;
+	}
+
+	/* Holding or dragging a food mustn't select its text, or open the browser's own preview. */
+	.today :global([data-draggable]) {
+		-webkit-touch-callout: none;
+		-webkit-user-select: none;
+		user-select: none;
+	}
+
+	tr:global([data-draggable]) {
+		cursor: grab;
+	}
+
+	.moving {
+		background: var(--color-tint);
+		outline: 2px dashed var(--color-accent);
+		outline-offset: -2px;
+		opacity: 0.6;
+	}
+
+	/* Where it would land. Drawn outside the meal, so that nothing shifts. */
+	.landing {
+		border-radius: var(--radius-small);
+		background: var(--color-tint);
+		box-shadow: 0 0 0 var(--space-2) var(--color-tint);
+		outline: 2px solid var(--color-accent);
+		outline-offset: var(--space-2);
+	}
+
+	.carried {
+		position: fixed;
+		z-index: 3;
+		width: max-content;
+		max-width: min(18rem, 70vw);
+		padding: var(--space-2) var(--space-3);
+		border-radius: var(--radius-small);
+		background: var(--color-text);
+		color: var(--color-bg);
+		font-size: var(--text-base);
+		overflow-wrap: anywhere;
+		pointer-events: none;
+		translate: var(--space-3) var(--space-3);
+	}
+
+	.carried.touch {
+		translate: -50% calc(-100% - var(--space-10));
 	}
 
 	:global(:root[data-layout]) {

@@ -3,7 +3,9 @@ import { getDb } from '#lib/server/db/index.ts';
 import { isDay } from '#lib/server/goals/days.ts';
 import { todayFor } from '#lib/server/goals/today.ts';
 import { setMarkedComplete } from '#lib/server/log/complete.ts';
+import { entriesForDay, updateEntry } from '#lib/server/log/entries.ts';
 import { loadDay } from '#lib/server/offline/days.ts';
+import { isMeal } from '#lib/ui/meals.ts';
 import { TIME_ZONE_COOKIE } from '#lib/ui/time-zone.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -13,9 +15,12 @@ export const load: PageServerLoad = ({ locals, cookies, url }) => {
 	const now = todayFor(db, userId, cookies.get(TIME_ZONE_COOKIE));
 
 	const asked = url.searchParams.get('day');
+	const day = asked && isDay(asked) ? asked : now.today;
 	return {
 		account: String(userId),
-		...loadDay(db, userId, asked && isDay(asked) ? asked : now.today, now)
+		/** The day's entry IDs as they were added, to place one that's moved before the server answers. */
+		order: entriesForDay(db, userId, day).map((entry) => entry.id),
+		...loadDay(db, userId, day, now)
 	};
 };
 
@@ -38,5 +43,22 @@ export const actions: Actions = {
 			return fail(400, { message: "That day can't be marked complete." });
 		}
 		setMarkedComplete(db, userId, day, complete);
+	},
+
+	/** Moves an entry to another meal of its day, and changes nothing else. */
+	async move({ locals, request }) {
+		const userId = locals.user!.id;
+		const form = await request.formData();
+		const refuse = (message: string) => fail(400, { message });
+		// A page left open can outlast its account, if someone else signs in from another tab.
+		if (form.has('account') && form.get('account') !== String(userId)) {
+			return refuse('Someone else is signed in now. Reload the page.');
+		}
+
+		const meal = form.get('meal');
+		if (!isMeal(meal)) return refuse("That isn't a meal.");
+		if (!updateEntry(getDb(), userId, String(form.get('id')), { meal })) {
+			return refuse("That food isn't in your log any more.");
+		}
 	}
 };

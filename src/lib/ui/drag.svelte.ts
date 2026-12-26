@@ -1,0 +1,245 @@
+/**
+ * Dragging a food onto a meal. A mouse drags it straight away. A finger or pen has to hold it
+ * first, so that swiping still scrolls and a tap still opens it. Meals are marked `data-meal`.
+ *
+ * The browser's own drag and drop isn't used: it doesn't work with touch on every phone.
+ */
+import type { Attachment } from 'svelte/attachments';
+import { isMeal, type Meal } from './meals.ts';
+
+export interface Food {
+	id: string;
+	what: string;
+	from: Meal;
+}
+
+interface Carried extends Food {
+	/** Where the pointer is. */
+	x: number;
+	y: number;
+	/** The meal it would move to. Null over its own meal, or outside every meal. */
+	over: Meal | null;
+	touch: boolean;
+}
+
+/** How long a finger holds still to pick something up, in milliseconds. */
+const HOLD = 350;
+/** How far a finger can stray while holding, and a mouse before it's a drag, in pixels. */
+const HOLD_SLOP = 10;
+const MOUSE_SLOP = 5;
+/** How close to an edge starts scrolling, and the most it scrolls each frame, in pixels. */
+const EDGE = 80;
+const SPEED = 16;
+
+export function createDrag(ondrop: (food: Food, to: Meal) => void) {
+	let carried = $state.raw<Carried | null>(null);
+	/** Stops the gesture that's under way, whether or not it has become a drag. */
+	let stop: (() => void) | undefined;
+
+	/** Follows one press on a food, from the moment it goes down. */
+	function follow(food: Food, row: HTMLElement, start: { x: number; y: number }, touch: boolean) {
+		stop?.();
+		const gesture = new AbortController();
+		let { x, y } = start;
+		let frame = 0;
+		/** Set once it has left where it started, so that a hold near an edge doesn't scroll. */
+		let strayed = false;
+
+		function look() {
+			const meal = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-meal]')
+				?.dataset.meal;
+			carried = { ...food, x, y, touch, over: isMeal(meal) && meal !== food.from ? meal : null };
+		}
+
+		function scroll() {
+			if (strayed) scrollNearEdge(row, y);
+			look();
+			frame = requestAnimationFrame(scroll);
+		}
+
+		function pickUp() {
+			getSelection()?.removeAllRanges();
+			look();
+			frame = requestAnimationFrame(scroll);
+		}
+
+		const timer = touch ? setTimeout(pickUp, HOLD) : undefined;
+
+		function end() {
+			clearTimeout(timer);
+			cancelAnimationFrame(frame);
+			gesture.abort();
+			carried = null;
+			stop = undefined;
+		}
+		stop = end;
+
+		function move(to: { x: number; y: number }, event: Event) {
+			({ x, y } = to);
+			const gone = Math.hypot(x - start.x, y - start.y);
+			if (carried) {
+				event.preventDefault();
+				strayed ||= gone > HOLD_SLOP;
+				look();
+			} else if (touch) {
+				// It's a swipe, which the browser scrolls with.
+				if (gone > HOLD_SLOP) end();
+			} else if (gone > MOUSE_SLOP) {
+				strayed = true;
+				pickUp();
+			}
+		}
+
+		function drop() {
+			if (!carried) return end();
+			look();
+			const { over } = carried;
+			end();
+			swallowClick();
+			if (over) ondrop(food, over);
+		}
+
+		const options = { signal: gesture.signal, passive: false };
+
+		if (touch) {
+			// On the element that was touched, which hears of the rest even if it leaves the page.
+			const on = <K extends 'touchmove' | 'touchend' | 'touchcancel'>(
+				type: K,
+				listener: (event: TouchEvent) => void
+			) => row.addEventListener(type, listener, options);
+			on('touchmove', (event) => {
+				if (event.touches.length > 1) return end();
+				const [finger] = event.touches;
+				move({ x: finger.clientX, y: finger.clientY }, event);
+			});
+			on('touchend', (event) => {
+				// Without this, letting go of a held food would also tap it.
+				if (carried) event.preventDefault();
+				drop();
+			});
+			on('touchcancel', end);
+		} else {
+			addEventListener(
+				'pointermove',
+				(event) => {
+					// The button came up somewhere that didn't say so.
+					if (event.buttons === 0) return end();
+					move({ x: event.clientX, y: event.clientY }, event);
+				},
+				options
+			);
+			addEventListener('pointerup', drop, options);
+			addEventListener('pointercancel', end, options);
+			addEventListener(
+				'keydown',
+				(event) => {
+					if (event.key !== 'Escape' || !carried) return;
+					end();
+					// The button is still down, and letting go would open the food.
+					addEventListener('pointerup', swallowClick, { once: true });
+				},
+				options
+			);
+		}
+	}
+
+	return {
+		get current() {
+			return carried;
+		},
+
+		/** For the food's row. */
+		food(food: Food): Attachment<HTMLElement> {
+			return (row) => {
+				const own = new AbortController();
+				const options = { signal: own.signal, passive: false };
+				row.dataset.draggable = '';
+				// The browser's own link dragging would take over.
+				const links = row.matches('a') ? [row] : [...row.querySelectorAll('a')];
+				for (const link of links) link.draggable = false;
+
+				row.addEventListener('dragstart', (event) => event.preventDefault(), options);
+				row.addEventListener(
+					'pointerdown',
+					(event) => {
+						if (event.pointerType !== 'mouse' || event.button !== 0) return;
+						if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+						follow(food, row, { x: event.clientX, y: event.clientY }, false);
+					},
+					options
+				);
+				row.addEventListener(
+					'touchstart',
+					(event) => {
+						if (event.touches.length > 1) return stop?.();
+						// The one that was touched hears of the rest, and may be inside the row.
+						const [finger] = event.touches;
+						const target = event.target as HTMLElement;
+						follow(food, target, { x: finger.clientX, y: finger.clientY }, true);
+					},
+					{ signal: own.signal, passive: true }
+				);
+				// A long press would otherwise open the link's menu.
+				row.addEventListener(
+					'contextmenu',
+					(event) => {
+						if ((event as PointerEvent).pointerType !== 'mouse') event.preventDefault();
+					},
+					options
+				);
+
+				return () => {
+					own.abort();
+					delete row.dataset.draggable;
+				};
+			};
+		},
+
+		/**
+		 * For an element that's there as long as the foods are. Chrome and Safari only let a touch's
+		 * scrolling be stopped if something was already listening when the finger went down. It listens
+		 * on the window, because Chrome overlooks an element with `display: contents`.
+		 */
+		surface: (() => {
+			const own = new AbortController();
+			addEventListener(
+				'touchmove',
+				(event) => {
+					if (carried) event.preventDefault();
+				},
+				{ signal: own.signal, passive: false }
+			);
+			return () => {
+				own.abort();
+				stop?.();
+			};
+		}) satisfies Attachment<HTMLElement>
+	};
+}
+
+/** Letting go after a drag can click what's under the pointer. */
+function swallowClick() {
+	const swallow = (event: Event) => {
+		event.preventDefault();
+		event.stopPropagation();
+	};
+	addEventListener('click', swallow, { capture: true });
+	// The click, if there is one, comes before this runs.
+	setTimeout(() => removeEventListener('click', swallow, { capture: true }));
+}
+
+/** Scrolls the meals if they scroll by themselves, and otherwise the page. */
+function scrollNearEdge(row: HTMLElement, y: number) {
+	const meals = row.closest<HTMLElement>('.meals');
+	const own = meals && /auto|scroll/.test(getComputedStyle(meals).overflowY) ? meals : null;
+	const bounds = own?.getBoundingClientRect();
+	const top = Math.max(bounds?.top ?? 0, 0);
+	// The bottom bar covers the foot of the page.
+	const bar = own ? 0 : (document.querySelector<HTMLElement>('.bottom-bar')?.offsetHeight ?? 0);
+	const bottom = Math.min(bounds?.bottom ?? innerHeight, innerHeight) - bar;
+
+	const depth = y < top + EDGE ? y - (top + EDGE) : y > bottom - EDGE ? y - (bottom - EDGE) : 0;
+	if (depth === 0) return;
+	const by = Math.sign(depth) * Math.ceil(Math.min(Math.abs(depth) / EDGE, 1) * SPEED);
+	(own ?? window).scrollBy({ top: by, behavior: 'instant' });
+}
