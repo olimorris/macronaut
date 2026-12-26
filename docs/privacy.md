@@ -2,7 +2,7 @@
 
 Macronaut runs on a box that you, or someone you trust, control. This page says what it stores, where, and what leaves that box.
 
-Macronaut sends no email, no usage statistics and no crash reports. Nothing goes to the people who wrote it.
+Macronaut sends no usage statistics and no crash reports. Nothing goes to the people who wrote it. The only email it can send is an invite, and only if whoever runs the server [sets up a mail service](#sent-to-a-mail-service).
 
 ## Who can see what
 
@@ -57,6 +57,19 @@ Your server, not your phone, asks [Open Food Facts](https://world.openfoodfacts.
 It sends the barcode or the words searched for, which details it wants back, Macronaut's name and version, and your `OPEN_FOOD_FACTS_CONTACT` if you set one. They also see your server's address, as any site would. They don't get anyone's name, account or log.
 
 If you press a link to Open Food Facts in the app, your browser visits their site like any other.
+
+## Sent to a mail service
+
+Nothing, unless whoever runs the server has [set one up](guide/people.md#set-up-email). Even then, it's only used when the admin emails an invite. Making a link to copy sends nothing.
+
+For each invite, the mail service sees:
+
+- the recipient's email address
+- the address it's sent from
+- your server's address
+- the whole message, including the invite link. Anyone holding that link can join with it until it's used, cancelled or expires
+
+The connection to the mail service is always encrypted, but the service can read what it delivers, and so can the recipient's email provider. Their privacy terms cover it from there. Macronaut doesn't save the recipient's address.
 
 ## Sent to an AI company
 

@@ -11,6 +11,11 @@ services:
       XFF_DEPTH: ${XFF_DEPTH:-}
       ORIGIN: ${ORIGIN:-}
       OPEN_FOOD_FACTS_CONTACT: ${OPEN_FOOD_FACTS_CONTACT:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
     volumes:
       - data:/data
       # Set BACKUPS_PATH in .env to keep backups in a folder of your own. See docs/guide/backups.md.

@@ -1,6 +1,6 @@
 # Locked out
 
-Macronaut never sends email, so there's no "forgot password" link. Whoever runs the server can get you back in, the admin included.
+There's no "forgot password" link, because the only email Macronaut can send is an invite. Whoever runs the server can get you back in, the admin included.
 
 Run the commands below in the folder Macronaut was cloned into, while it's running. Give each the person's email or username.
 

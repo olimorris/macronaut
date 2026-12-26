@@ -55,6 +55,7 @@
 		"@modelcontextprotocol/server": "^2.6.0",
 		"better-sqlite3": "^13.2.0",
 		"drizzle-orm": "^0.45.4",
+		"nodemailer": "11.0.2",
 		"oidc-provider": "^9.16.4",
 		"otpauth": "^9.6.0",
 		"uqr": "^0.1.3",
