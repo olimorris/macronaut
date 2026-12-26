@@ -7,8 +7,10 @@ import { NUTRIENTS, total } from '../log/nutrition.ts';
 import {
 	date,
 	describeEntry,
+	describeGoals,
 	eachNutrient,
 	entryOutput,
+	goalsOutput,
 	round,
 	totalOutput,
 	UNITS
@@ -19,8 +21,6 @@ export const dayInput = z.object({
 		.optional()
 		.describe("The day to read, as YYYY-MM-DD. Leave it out for the person's today.")
 });
-
-const target = z.union([z.number(), z.literal('not set')]);
 
 export const dayOutput = z.object({
 	date: z.string().describe('The day this covers'),
@@ -33,10 +33,7 @@ export const dayOutput = z.object({
 		snacks: z.array(entryOutput)
 	}),
 	totals: z.object(eachNutrient(() => totalOutput)),
-	goals: z.union([
-		z.object({ calories: target, protein: target, carbs: target, fat: target }),
-		z.literal('No goal is set for this day')
-	]),
+	goals: goalsOutput,
 	notes: z.array(z.string())
 });
 
@@ -76,21 +73,7 @@ export function readDay(db: Db, userId: number, date?: string): Day {
 			snacks: meal('snacks')
 		},
 		totals,
-		goals: goalsFor(db, userId, day),
+		goals: describeGoals(goalForDay(db, userId, day)),
 		notes
-	};
-}
-
-function goalsFor(db: Db, userId: number, day: string): Day['goals'] {
-	const goal = goalForDay(db, userId, day);
-	const { calories = null, protein = null, carbs = null, fat = null } = goal ?? {};
-	if ([calories, protein, carbs, fat].every((value) => value === null)) {
-		return 'No goal is set for this day';
-	}
-	return {
-		calories: calories ?? 'not set',
-		protein: protein ?? 'not set',
-		carbs: carbs ?? 'not set',
-		fat: fat ?? 'not set'
 	};
 }

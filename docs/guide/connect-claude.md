@@ -22,7 +22,7 @@ This hasn't been tested with the real Claude app yet. It's been tested with a st
 You pick one when you connect:
 
 - **Read only**: Claude can read your log, goals, saved meals and weight, and search the foods in Macronaut. It can't add, change or remove anything
-- **Read and add**: Claude can also add to your log, change and remove entries, and create foods. That includes entries you added yourself. Everyone on your Macronaut can find the foods it creates
+- **Read and add**: Claude can also add to your log, change and remove entries, mark days complete or undo that, and create foods. That includes entries you added yourself. Everyone on your Macronaut can find the foods it creates
 
 It can't add or change your weight, change your goals, delete foods or touch your account with either.
 
@@ -73,18 +73,36 @@ To log food:
 - "Here's the packet. Create this food and log 40 g of it"
 - "That was 200 g of rice, not 150 g"
 
+To say you've finished logging a day:
+
+- "That's me done for today"
+- "Mark yesterday complete"
+- "Undo that, I've got a snack to add"
+
 To look back:
 
 - "What have I eaten today?"
 - "How am I doing this month?"
 - "How often did I go over my calories last week?"
 - "What do I eat most?"
+- "Show me each day last week"
+- "What do I average on the days I marked complete?"
 - "How is my weight going this month?"
 - "Is what I'm eating showing in my weight?"
 
-Claude looks for what you ate in Macronaut first, and Macronaut works out the numbers. If nothing matches, it can log its own estimate. Everything it adds says "Added by AI" on Today, and an estimate says so too. Check what it logged, because it can pick the wrong food or amount. You can change or remove any of it in Macronaut.
+Claude looks for what you ate in Macronaut first, and Macronaut works out the numbers. If nothing there is what you ate, it can log its own estimate.
 
-Macronaut also works out the averages for a week or a month. Today is left out of them, because it isn't finished. Days with nothing logged don't lower them.
+Sometimes the name matches something that isn't what you ate. Macronaut shows Claude the matches first, and saves nothing. Claude can only log the estimate once it has seen them and says none fit.
+
+Everything it adds says "Added by AI" on Today, and an estimate says so too. Check what it logged, because it can pick the wrong food or amount. You can change or remove any of it in Macronaut.
+
+For a week or a month, Macronaut gives Claude each logged day's calories, protein, carbs and fat, your goals for it, and whether you marked it complete. It lists up to 31 days, the most recent ones. A longer period still counts in full in the averages.
+
+Macronaut works out the averages, and how often you were over or under your goals, twice: for all the days you logged, and for only the ones you marked complete. Days with nothing logged don't lower them.
+
+Today counts once you mark it complete. Until then it's left out of the averages, and Claude gets it separately.
+
+Marking a day complete needs **Read and add**. Claude should only do it when you say you've finished, not because it thinks you have. It's the same mark as the button on Today, so you can undo it there too. You can still add food to a day that's marked.
 
 For your weight, it works out the change from the first to the last one in the period. Today's counts. It uses the unit you picked in Settings. With fewer than two weights, there's no change to show.
 

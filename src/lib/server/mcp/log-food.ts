@@ -1,4 +1,4 @@
-/** Adding to the log: a known food, a saved meal or an estimate. See ADR 0022. */
+/** Adding to the log: a known food, a saved meal or an estimate. See ADRs 0022 and 0027. */
 import { z } from 'zod';
 import type { Db } from '../db/index.ts';
 import { foodFinder } from '../foods/search.ts';
@@ -7,6 +7,7 @@ import { callEntryId, entriesFromCall } from '../log/calls.ts';
 import { addLogEntry, type LogEntry } from '../log/entries.ts';
 import { eaten } from '../log/foods.ts';
 import { findMeal, logMeal } from '../meals/index.ts';
+import { noneFitCode } from './none-fit.ts';
 import { creditFor, findMatches, matchesOutput } from './search-foods.ts';
 import {
 	amount,
@@ -41,7 +42,15 @@ export const estimateInput = z.strictObject({
 	...givenNutrition,
 	calories: givenNutrition.calories
 		.unwrap()
-		.describe('For all of what was eaten, not per 100, and so are the other values')
+		.describe('For all of what was eaten, not per 100, and so are the other values'),
+	noneFitCode: z
+		.string()
+		.max(100)
+		.optional()
+		.describe(
+			'Leave it out at first. If matches come back and none of them is what was eaten, send the ' +
+				'call again with the noneFitCode that came with them. It only works for the same name.'
+		)
 });
 
 export const logOutput = z.object({
@@ -53,7 +62,11 @@ export const logOutput = z.object({
 export const estimateOutput = z.object({
 	...logOutput.shape,
 	result: z.enum(['logged', 'already logged', 'not logged, because these match']),
-	matches: z.object(matchesOutput).optional()
+	matches: z.object(matchesOutput).optional(),
+	noneFitCode: z
+		.string()
+		.optional()
+		.describe('Send this back only if none of the matches is what was eaten')
 });
 
 type Logged = z.infer<typeof logOutput>;
@@ -101,24 +114,38 @@ export function logFood(
 	return logged(db, userId, callId, 1);
 }
 
-/** Saves nothing if a food, recipe or saved meal has a name like this one. */
+/**
+ * If a food, recipe or saved meal has a name like this one, it saves nothing until it's sent the code
+ * that came with those matches.
+ */
 export function logEstimate(
 	db: Db,
 	userId: number,
-	{ callId, name, amount, meal, date, ...given }: z.infer<typeof estimateInput>
+	{
+		callId,
+		name,
+		amount,
+		meal,
+		date,
+		noneFitCode: sentCode,
+		...given
+	}: z.infer<typeof estimateInput>
 ): z.infer<typeof estimateOutput> {
 	const earlier = alreadyLogged(db, userId, callId);
 	if (earlier) return earlier;
 
 	const matches = findMatches(db, userId, name);
-	if (matches.foods.length > 0 || matches.savedMeals.length > 0) {
+	const matched = matches.foods.length > 0 || matches.savedMeals.length > 0;
+	const code = noneFitCode(userId, name, matches);
+	if (matched && sentCode !== code) {
 		return {
 			result: 'not logged, because these match',
 			entries: [],
 			matches,
+			noneFitCode: code,
 			notes: [
-				'Nothing was saved. If one of the matches is what was eaten, log it with log_food. If none ' +
-					'is, send the estimate again with a name that says more about what it was.',
+				'Nothing was saved. If one of the matches is what was eaten, log it with log_food. Only ' +
+					'if none of them is, send the same estimate again with this noneFitCode.',
 				...creditFor(matches)
 			]
 		};

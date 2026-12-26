@@ -1,7 +1,7 @@
 /** Lets an app read the person's log, goals, saved meals and weight, and search the foods. */
 export const READ_LOG = 'log:read';
 
-/** Lets an app add, change and remove log entries, and create foods. It's never given alone. */
+/** Lets an app add, change and remove log entries, mark days complete, and create foods. It's never given alone. */
 export const ADD_LOG = 'log:add';
 
 export const SCOPES: readonly string[] = [READ_LOG, ADD_LOG];
@@ -27,7 +27,7 @@ export const PERMISSIONS: readonly Permission[] = [
 		scope: `${READ_LOG} ${ADD_LOG}`,
 		label: 'Read and add',
 		meaning:
-			'It can also add to your food log, change and remove log entries, including ones you added yourself, and create foods that everyone on this Macronaut can find. It can read your weight, but not add or change it.'
+			'It can also add to your food log, change and remove log entries, including ones you added yourself, mark days complete or undo that, and create foods that everyone on this Macronaut can find. It can read your weight, but not add or change it.'
 	}
 ];
 
