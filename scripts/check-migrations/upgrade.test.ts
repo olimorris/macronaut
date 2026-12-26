@@ -94,6 +94,24 @@ describe('upgrade', { timeout: 30_000 }, () => {
 			expect(upgrade()).toEqual([]);
 		});
 
+		// The rows look alike without the declared column, so they could be paired up wrongly.
+		test('allow one of two similar rows to change in a table with no primary key', () => {
+			advanceMain(() => {
+				addMigration('0001_notes', 'CREATE TABLE notes (text text, n integer);');
+				write(`${ROWS}/0001_notes.sql`, "INSERT INTO notes VALUES ('a', 1), ('a', 2);");
+			});
+			git('merge', '--quiet', '--ff-only', 'main');
+			// Puts the changed row after the other one.
+			addMigration(
+				'0002_change',
+				statements(['DELETE FROM notes WHERE n = 1', "INSERT INTO notes VALUES ('a', 3)"]),
+				MAIN_TIME + 2
+			);
+			declare({ migration: '0002_change', table: 'notes', columns: ['n'], rows: 'n = 1' });
+
+			expect(upgrade()).toEqual([]);
+		});
+
 		test('allow a table to go', () => {
 			addMigration(migration, 'DROP TABLE meals');
 			declare({ migration, table: 'meals', rows: 'all' });

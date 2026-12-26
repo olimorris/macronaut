@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { MIGRATIONS, readJournal, SCHEMA } from './migrations.ts';
+import { MIGRATIONS, SCHEMA } from './migrations.ts';
 
 const DRIZZLE_KIT = join(import.meta.dirname, '../../node_modules/drizzle-kit/bin.cjs');
 const FIX = 'Run `bun run db:generate` and commit what it adds to drizzle/.';
@@ -64,8 +64,10 @@ function generate(root: string, work: string, out: string) {
 function differences(root: string, work: string) {
 	generate(root, work, 'fresh');
 	const now = names(join(work, 'fresh/meta/0000_snapshot.json'));
-	const last = String(readJournal(root).length - 1).padStart(4, '0');
-	const before = names(join(root, MIGRATIONS, `meta/${last}_snapshot.json`));
+	// The newest there is, which is what drizzle-kit uses. A migration written by hand may have none.
+	const meta = join(root, MIGRATIONS, 'meta');
+	const snapshots = readdirSync(meta).filter((name) => name.endsWith('_snapshot.json'));
+	const before = names(join(meta, snapshots.sort().at(-1)!));
 	return [
 		...[...now].filter((name) => !before.has(name)).map((name) => `${name} is new`),
 		...[...before].filter((name) => !now.has(name)).map((name) => `${name} is gone`)

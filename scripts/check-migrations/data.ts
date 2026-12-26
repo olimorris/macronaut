@@ -163,7 +163,8 @@ export function compareData(
 			had.primaryKey.length > 0 && had.primaryKey.every((column) => steady.includes(column));
 		const key = hasSteadyKey ? had.primaryKey : steady;
 		const keyOf = (row: Row) => JSON.stringify(key.map((column) => row.values.get(column)));
-		const candidates = Map.groupBy(has.rows, keyOf);
+		const hadByKey = Map.groupBy(had.rows, keyOf);
+		const hasByKey = Map.groupBy(has.rows, keyOf);
 
 		const changedColumns = (row: Row, now: Row) =>
 			had.columns.filter(
@@ -174,17 +175,22 @@ export function compareData(
 
 		const lost: Row[] = [];
 		const changed = new Map<string, { row: Row; now: Row }[]>();
-		for (const row of had.rows) {
-			const matches = candidates.get(keyOf(row)) ?? [];
-			// Without a key, several rows can match. Take one that's unchanged if there is one.
-			const best = matches.findIndex((now) => changedColumns(row, now).length === 0);
-			const [now] = matches.splice(Math.max(best, 0), 1);
-			if (!now) {
-				if (!canGo(row)) lost.push(row);
-				continue;
-			}
-			for (const column of changedColumns(row, now)) {
-				changed.set(column, [...(changed.get(column) ?? []), { row, now }]);
+		for (const [sameKey, rows] of hadByKey) {
+			// Rows that can go are paired last, so that they don't take the place of one that can't.
+			const inOrder = [...rows.filter((row) => !canGo(row)), ...rows.filter(canGo)];
+			const pairs = pairUp(
+				inOrder,
+				hasByKey.get(sameKey) ?? [],
+				(row, now) => changedColumns(row, now).length === 0
+			);
+			for (const [row, now] of pairs) {
+				if (!now) {
+					if (!canGo(row)) lost.push(row);
+					continue;
+				}
+				for (const column of changedColumns(row, now)) {
+					changed.set(column, [...(changed.get(column) ?? []), { row, now }]);
+				}
 			}
 		}
 
@@ -211,6 +217,29 @@ export function compareData(
 	}
 
 	return failures;
+}
+
+/**
+ * Pairs each row from before with one from after. Without a primary key several can look alike, so a
+ * row gives up its partner for another that fits if that lets one more row be paired. What's left
+ * has no partner that fits, and is paired with whatever remains.
+ */
+function pairUp(before: Row[], after: Row[], fits: (row: Row, now: Row) => boolean) {
+	const partners = new Map<Row, Row>();
+	const place = (row: Row, tried: Set<Row>): boolean =>
+		after.some((now) => {
+			if (tried.has(now) || !fits(row, now)) return false;
+			tried.add(now);
+			const holder = partners.get(now);
+			if (holder && !place(holder, tried)) return false;
+			partners.set(now, row);
+			return true;
+		});
+	for (const row of before) place(row, new Set());
+
+	const found = new Map([...partners].map(([now, row]) => [row, now]));
+	const spare = after.filter((now) => !partners.has(now));
+	return before.map((row): [Row, Row | undefined] => [row, found.get(row) ?? spare.shift()]);
 }
 
 const count = (rows: number) => `${rows} ${rows === 1 ? 'row' : 'rows'}`;
