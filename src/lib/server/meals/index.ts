@@ -5,14 +5,16 @@
  */
 import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
+import type { ToLog } from '../../offline/waiting.ts';
 import type { Meal } from '../../ui/meals.ts';
+import { portionOf } from '../../ui/portion.ts';
 import type { Db } from '../db/index.ts';
 import { savedMealItems, savedMeals } from '../db/schema.ts';
 import { compareRanks, matcher } from '../foods/match.ts';
 import { keptFinder, type FoodResult } from '../foods/search.ts';
 import { addLogEntry, entriesForDay, findEntry, type LogEntry } from '../log/entries.ts';
-import { eaten, foodOf, linkTo } from '../log/foods.ts';
-import { NUTRIENTS, type Nutrition } from '../log/nutrition.ts';
+import { eaten, foodOf, linkTo, type FoodRef } from '../log/foods.ts';
+import { NUTRIENTS, total, type Nutrition } from '../log/nutrition.ts';
 
 const value = z.number().finite().nonnegative().nullable();
 
@@ -96,6 +98,55 @@ export function listMeals(db: Db, userId: number): SavedMeal[] {
 		.all()
 		.sort((a, b) => a.name.localeCompare(b.name, 'en') || a.id - b.id)
 		.map(({ id, name }) => ({ id, name, items: rowsOf(db, id).map((row) => item(find, row)) }));
+}
+
+/** A person's saved meals as the list shows them, with what logging each one now would add. */
+export const mealsToLog = (db: Db, userId: number) =>
+	listMeals(db, userId).map(({ id, name, items }) => {
+		const broken = items.some((item) => item.kind === 'food' && !item.food);
+		const toLog = broken ? [] : items.map(whatToLog);
+		return {
+			id,
+			name,
+			/** The items' IDs, in the meal's order. */
+			itemIds: items.map((item) => item.id),
+			/** One of its foods is gone for good, so it can't be logged. */
+			broken,
+			toLog,
+			calories: total(
+				toLog.map((item) => item.values),
+				'calories'
+			)
+		};
+	});
+
+export type MealToLog = ReturnType<typeof mealsToLog>[number];
+
+function whatToLog(item: Item): ToLog {
+	if (item.kind === 'food') {
+		const { source, id } = item.food!;
+		return {
+			// A hidden food still logs from a saved meal.
+			food: { source: source as FoodRef['source'], foodId: id, kept: true },
+			values: { ...portionOf(item.food!, item.amount), isEstimate: false }
+		};
+	}
+	const { name, amount, amountUnit, isEstimate } = item;
+	return { food: null, values: { name, amount, amountUnit, ...nutritionOf(item), isEstimate } };
+}
+
+/** Adds one item as an entry. Its food has to have been found. */
+export function logItem(
+	db: Db,
+	to: Pick<LogEntry, 'id' | 'userId' | 'day' | 'meal' | 'addedBy'>,
+	item: Item
+) {
+	if (item.kind === 'food') {
+		addLogEntry(db, { ...to, isEstimate: false, ...eaten(item.food!, item.amount) });
+		return;
+	}
+	const { name, amount, amountUnit, isEstimate } = item;
+	addLogEntry(db, { ...to, name, amount, amountUnit, isEstimate, ...nutritionOf(item) });
 }
 
 export function findMeal(db: Db, userId: number, id: number): SavedMeal | undefined {
@@ -234,14 +285,7 @@ export function logMeal(
 			for (const item of saved.items) {
 				const { id } = entries.find((entry) => entry.from === item.id)!;
 				if (!missing.some((entry) => entry.id === id)) continue;
-				const common = { id, userId, day, meal, addedBy };
-				if (item.kind === 'food') {
-					addLogEntry(db, { ...common, isEstimate: false, ...eaten(item.food!, item.amount) });
-				} else {
-					const { name, amount, amountUnit, isEstimate } = item;
-					const values = nutritionOf(item);
-					addLogEntry(db, { ...common, name, amount, amountUnit, isEstimate, ...values });
-				}
+				logItem(db, { id, userId, day, meal, addedBy }, item);
 			}
 		},
 		{ behavior: 'immediate' }

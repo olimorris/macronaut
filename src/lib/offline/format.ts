@@ -1,4 +1,6 @@
 /** What the server, the service worker and the pages agree on. */
+import type { OftenFoods } from '#lib/server/log/often.ts';
+import type { MealToLog } from '#lib/server/meals/index.ts';
 import type { DayData } from '#lib/server/offline/days.ts';
 
 /**
@@ -12,6 +14,16 @@ export interface DaysReply {
 	format: number;
 	/** The seven days ending on the person's today. */
 	days: DayData[];
+}
+
+/** As `FORMAT`, for `Lists`. */
+export const LISTS_FORMAT = 1;
+
+/** What `/api/lists` answers: everything that can be added without a connection. */
+export interface Lists {
+	format: number;
+	often: OftenFoods;
+	meals: MealToLog[];
 }
 
 /**

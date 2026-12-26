@@ -1,10 +1,9 @@
 /** Which food an entry came from, and the foods a person logs most. */
 import type { Meal } from '../../ui/meals.ts';
-import { forAmount } from '../../ui/portion.ts';
+import { portionOf } from '../../ui/portion.ts';
 import type { Db } from '../db/index.ts';
 import type { FoodResult } from '../foods/search.ts';
 import { entriesForMeal, type LogEntry } from './entries.ts';
-import { NUTRIENTS, type Nutrition } from './nutrition.ts';
 
 /** A food's ID is only unique within its source. */
 export interface FoodRef {
@@ -39,12 +38,7 @@ export function foodOf(
 export function eaten(food: FoodResult, amount: number) {
 	return {
 		...linkTo({ source: food.source as FoodRef['source'], foodId: food.id }),
-		name: food.name,
-		amount,
-		amountUnit: food.per,
-		...(Object.fromEntries(
-			NUTRIENTS.map((nutrient) => [nutrient, forAmount(food[nutrient], amount)])
-		) as Nutrition)
+		...portionOf(food, amount)
 	};
 }
 

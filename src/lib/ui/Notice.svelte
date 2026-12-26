@@ -5,9 +5,15 @@
 	import { notice, undoLastAdd } from './log.svelte.ts';
 
 	/** The day on screen, to offer the undo of an add to it. Without one, only problems show. */
-	let { day }: { day?: string } = $props();
+	let { day, account }: { day?: string; account?: string } = $props();
 
-	let added = $derived(notice.added?.day === day ? notice.added : null);
+	let added = $derived.by(() => {
+		const { added } = notice;
+		if (added?.day !== day) return null;
+		// Not every page says whose log it adds to.
+		return added?.account === undefined || added.account === account ? added : null;
+	});
+	let canUndo = $derived(added && (added.kept || !connection.offline));
 	let undoing = $state(false);
 
 	async function undo() {
@@ -28,11 +34,11 @@
 		<div class="notice">
 			<span>
 				{notice.problem ?? added?.text}
-				{#if added && connection.offline}
+				{#if added && !canUndo}
 					Undo needs a connection.
 				{/if}
 			</span>
-			{#if added && !connection.offline}
+			{#if canUndo}
 				<button type="button" class="undo" disabled={undoing} onclick={undo}>Undo</button>
 			{/if}
 			<button type="button" class="dismiss" aria-label="Dismiss" onclick={dismiss}>

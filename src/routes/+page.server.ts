@@ -11,5 +11,8 @@ export const load: PageServerLoad = ({ locals, cookies, url }) => {
 	const now = todayFor(db, userId, cookies.get(TIME_ZONE_COOKIE));
 
 	const asked = url.searchParams.get('day');
-	return loadDay(db, userId, asked && isDay(asked) ? asked : now.today, now);
+	return {
+		account: String(userId),
+		...loadDay(db, userId, asked && isDay(asked) ? asked : now.today, now)
+	};
 };

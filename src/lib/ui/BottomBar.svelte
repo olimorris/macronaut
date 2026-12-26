@@ -6,8 +6,12 @@
 	let { links, current }: { links: NavLink[]; current: string | null } = $props();
 
 	// From Today, "Add food" adds to the day on screen.
-	const query = (href: string) =>
-		href === '/add' && current === '/' && page.data.day ? `?day=${page.data.day}` : '';
+	const query = (href: string) => {
+		if (href !== '/add' || current !== '/') return '';
+		// Without a connection there's no data, so the day is only in the address.
+		const day = page.data.day ?? (page.error && page.url.searchParams.get('day'));
+		return day ? `?day=${day}` : '';
+	};
 </script>
 
 <nav class="bottom-bar phone-only" aria-label="Main">

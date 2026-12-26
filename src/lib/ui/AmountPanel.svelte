@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
+	import { connection } from '#lib/offline/connection.svelte.ts';
 	import type { FoodResult } from '#lib/server/foods/search.ts';
 	import { ask } from './ask.ts';
 	import Button from './Button.svelte';
@@ -21,7 +22,7 @@
 		/** The day and meal to come back to after editing the food, such as `?meal=lunch`. */
 		back?: `?${string}`;
 		/** Resolves once the add has been tried. */
-		onadd: (amount: number) => Promise<unknown>;
+		onadd: (amount: number, food: FoodResult) => Promise<unknown>;
 	}
 
 	let { food: given, start, meal, label, back, onadd }: Props = $props();
@@ -119,7 +120,7 @@
 	 */
 	let change = $derived.by(() => {
 		// A recipe is changed from its own page.
-		if (!meal || food.source === 'recipe') return null;
+		if (!meal || food.source === 'recipe' || connection.offline) return null;
 		if (food.source === 'off') return 'Fix these values';
 		return food.mine ? 'Edit this food' : null;
 	});
@@ -137,7 +138,7 @@
 		event.preventDefault();
 		if (amount === null) return;
 		sending = true;
-		await onadd(amount);
+		await onadd(amount, food);
 		sending = false;
 	}
 </script>
@@ -244,9 +245,13 @@
 
 	{#if food.source === 'off'}
 		<div class="source">
-			<Button variant="outlined" disabled={refreshing} onclick={refresh}>
-				{refreshing ? 'Refreshing…' : 'Refresh from Open Food Facts'}
-			</Button>
+			{#if connection.offline}
+				<span class="quiet">Refreshing from Open Food Facts needs a connection.</span>
+			{:else}
+				<Button variant="outlined" disabled={refreshing} onclick={refresh}>
+					{refreshing ? 'Refreshing…' : 'Refresh from Open Food Facts'}
+				</Button>
+			{/if}
 			<!-- Always here, because screen readers only announce changes to a region they know about. -->
 			<span class="quiet" role="status">{outcome}</span>
 			<OffCredit barcode={food.barcode} />

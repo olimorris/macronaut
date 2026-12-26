@@ -16,7 +16,7 @@ The app saves a full copy of its database every night and keeps the last 14. It 
 
 ## Put it on your phone
 
-Macronaut installs to the home screen on iPhone and Android. Without a connection it still shows your last 7 days, but you can't change anything.
+Macronaut installs to the home screen on iPhone and Android. Without a connection it still shows your last 7 days. You can add foods you often log and saved meals, and they send when you next open the app online. The [offline guide](docs/guide/offline.md) has the limits.
 
 Follow the [phone guide](docs/guide/phone.md). It's been tested in Chrome, but not on a real iPhone yet.
 

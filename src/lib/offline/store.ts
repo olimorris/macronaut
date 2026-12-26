@@ -1,14 +1,16 @@
 /**
- * The only code that keeps days on the device. They're in IndexedDB, and belong to one account.
- * See docs/adr/0010-the-last-7-days-are-kept-on-the-device-for-one-account-at-a-time.md.
+ * The only code that keeps days on the device, and the lists of what can be added. They belong to
+ * one account, and can be fetched again. Entries waiting to be sent can't, so those are in
+ * `queue.ts`. See
+ * docs/adr/0010-the-last-7-days-are-kept-on-the-device-for-one-account-at-a-time.md.
  *
- * The service worker writes and pages only read. Each function is one transaction, so two of them
- * can't interleave, even from different tabs or versions of the app.
+ * The service worker writes the days, and a page writes the lists. Each function is one transaction,
+ * so a write for one account can't land after a change to another.
  */
-import { FORMAT, NOBODY, type DaysReply } from './format.ts';
+import { database, result } from './database.ts';
+import { FORMAT, LISTS_FORMAT, NOBODY, type DaysReply, type Lists } from './format.ts';
 
-/** Raise `FORMAT` instead of this. A browser refuses to open a database newer than it asks for. */
-const DATABASE_VERSION = 1;
+const transact = database('macronaut-offline', 'offline');
 
 /** Whose device this is. `changes` goes up whenever that might have changed. */
 export interface Owner {
@@ -43,7 +45,7 @@ export const seen = (account: string, before: Owner): Promise<Owner | null> =>
 		return believed ? next : null;
 	});
 
-/** Removes every saved day, and refuses any update that's still on its way. */
+/** Removes everything saved, and refuses any update that's still on its way. */
 export const forgetDays = () =>
 	transact('readwrite', async (store) => {
 		change(store, await readOwner(store), null);
@@ -68,38 +70,42 @@ export const readDays = () =>
 		return null;
 	});
 
+/** Lists carry the owner's `changes`. */
+type SavedLists = Lists & { changes: number };
+
+/** Replaces the saved lists, unless the owner has changed since `expected`. */
+export const saveLists = (expected: Owner, { format, often, meals }: Lists) =>
+	transact('readwrite', async (store) => {
+		const { account, changes } = await readOwner(store);
+		if (account === expected.account && changes === expected.changes) {
+			store.put({ format, often, meals, changes } satisfies SavedLists, 'lists');
+		}
+	});
+
+/** Whose device this is, with their lists if there are any that this version understands. */
+export const readLists = () =>
+	transact('readonly', async (store) => {
+		const { account, changes } = await readOwner(store);
+		const saved: SavedLists | undefined = await result(store.get('lists'));
+		// A service worker from before there were lists doesn't delete them when the owner changes.
+		const usable = saved?.format === LISTS_FORMAT && saved.changes === changes;
+		return { account, lists: usable && account ? (saved as Lists) : null };
+	});
+
+/** When the saved days were asked for, whichever version saved them. Zero if there are none. */
+export const daysUpdatedAt = () =>
+	transact('readonly', async (store) => {
+		const saved: SavedDays | undefined = await result(store.get('days'));
+		return saved?.updatedAt ?? 0;
+	});
+
 function change(store: IDBObjectStore, { changes }: Owner, account: string | null): Owner {
 	const next = { account, changes: changes + 1 };
 	store.delete('days');
+	store.delete('lists');
 	store.put(next, 'owner');
 	return next;
 }
 
 const readOwner = async (store: IDBObjectStore): Promise<Owner> =>
 	(await result(store.get('owner'))) ?? nobody;
-
-/** Resolves once what `work` did is saved. `work` can only wait for the store. */
-async function transact<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => Promise<T>) {
-	const opening = indexedDB.open('macronaut-offline', DATABASE_VERSION);
-	opening.onupgradeneeded = () => opening.result.createObjectStore('offline');
-	// Opened each time, because iPhones drop a connection that's kept while the app is in the
-	// background.
-	const database = await result(opening);
-	try {
-		const transaction = database.transaction('offline', mode);
-		const finished = new Promise<void>((done, failed) => {
-			transaction.oncomplete = () => done();
-			transaction.onabort = () => failed(transaction.error);
-		});
-		const [value] = await Promise.all([work(transaction.objectStore('offline')), finished]);
-		return value;
-	} finally {
-		database.close();
-	}
-}
-
-const result = <T>(request: IDBRequest<T>) =>
-	new Promise<T>((done, failed) => {
-		request.onsuccess = () => done(request.result);
-		request.onerror = () => failed(request.error);
-	});
