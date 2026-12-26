@@ -7,7 +7,7 @@ import { ingredientSources } from '#lib/server/foods/sources.ts';
 import { isDay } from '#lib/server/goals/days.ts';
 import { todayFor } from '#lib/server/goals/today.ts';
 import { addLogEntry, copyEntries, findEntry, removeEntry } from '#lib/server/log/entries.ts';
-import { eaten, isFoodSource } from '#lib/server/log/foods.ts';
+import { eaten, isFoodSource, lastAmount } from '#lib/server/log/foods.ts';
 import { oftenFoods } from '#lib/server/log/often.ts';
 import { logMeal } from '#lib/server/meals/index.ts';
 import {
@@ -95,15 +95,23 @@ export const actions: Actions = {
 		return { foods: searchFoods(getDb(), locals.user!.id, field('q'), { sources }) };
 	},
 
-	/** Finds a food by its barcode. No food means that nobody has it, Open Food Facts included. */
+	/**
+	 * Finds a food by its barcode. No food means that nobody has it, Open Food Facts included. A
+	 * scan also gets the amount the person last logged of it, if they have.
+	 */
 	async lookup({ locals, request }) {
 		const field = reader(await request.formData());
 		const barcode = readBarcode(field('barcode'));
 		if (!barcode) return refuse("That isn't a barcode. Check the digits, then try again.");
 
 		const offOnly = field('source') === 'off';
+		const db = getDb();
 		return orWhyNot(
-			lookUp(getDb(), locals.user!.id, barcode, { offOnly }).then((food) => ({ food, barcode }))
+			lookUp(db, locals.user!.id, barcode, { offOnly }).then((food) => {
+				// A food picked from search starts as any other does.
+				const amount = food && !offOnly ? lastAmount(db, locals.user!.id, food) : undefined;
+				return { food, barcode, ...(amount !== undefined && { amount }) };
+			})
 		);
 	},
 

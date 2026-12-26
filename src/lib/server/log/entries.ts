@@ -3,7 +3,7 @@
  * callers say whose entries, and which day. Everything here is limited to that person, so someone
  * else's entry ID finds nothing.
  */
-import { and, asc, between, eq, sql } from 'drizzle-orm';
+import { and, asc, between, desc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../db/index.ts';
 import { logEntries } from '../db/schema.ts';
 import { NUTRIENTS, type Nutrition } from './nutrition.ts';
@@ -48,6 +48,33 @@ export function entriesForMeal(db: Db, userId: number, meal: Meal): LogEntry[] {
 		.where(and(eq(logEntries.userId, userId), eq(logEntries.meal, meal)))
 		.orderBy(asc(logEntries.createdAt), sql`rowid`)
 		.all();
+}
+
+/** The columns that say which food an entry came from. */
+export type FoodColumn = 'cofidFoodId' | 'offFoodId' | 'createdFoodId' | 'recipeId';
+
+/**
+ * The amount in a person's most recently added entry for a food, at any meal and on any day. Entries
+ * in another unit aren't counted.
+ */
+export function latestAmount(
+	db: Db,
+	userId: number,
+	{ column, foodId, unit }: { column: FoodColumn; foodId: number; unit: 'g' | 'ml' }
+): number | undefined {
+	const entry = db
+		.select({ amount: logEntries.amount })
+		.from(logEntries)
+		.where(
+			and(
+				eq(logEntries.userId, userId),
+				eq(logEntries[column], foodId),
+				eq(logEntries.amountUnit, unit)
+			)
+		)
+		.orderBy(desc(logEntries.createdAt), sql`rowid desc`)
+		.get();
+	return entry?.amount ?? undefined;
 }
 
 export interface Copy {

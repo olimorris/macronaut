@@ -9,6 +9,7 @@ import {
 	entriesBetween,
 	entriesForDay,
 	findEntry,
+	latestAmount,
 	removeEntry,
 	updateEntry
 } from './entries.ts';
@@ -138,6 +139,54 @@ describe('changing an entry', () => {
 		expect(removeEntry(db, ann, gone)).toBe(true);
 
 		expect(entriesForDay(db, ann, DAY).map((e) => e.id)).toEqual([kept]);
+	});
+});
+
+describe('the amount last logged of a food', () => {
+	let soup: number;
+
+	beforeEach(() => {
+		soup = db.insert(createdFoods).values({ name: 'Soup', per: 'g' }).returning().get().id;
+	});
+
+	const last = (userId = ann, unit: 'g' | 'ml' = 'g') =>
+		latestAmount(db, userId, { column: 'createdFoodId', foodId: soup, unit });
+
+	const log = (amount: number, values: Parameters<typeof add>[1] = {}, userId = ann) =>
+		add(userId, { createdFoodId: soup, amount, ...values });
+
+	test('is from the entry added last, at any meal and on any day', () => {
+		expect(last()).toBeUndefined();
+		log(300, { createdAt: new Date('2026-12-20T12:00:00Z') });
+		log(150, { meal: 'dinner', day: '2026-12-01', createdAt: new Date('2026-12-21T12:00:00Z') });
+		log(500, { createdAt: new Date('2026-12-19T12:00:00Z') });
+		add(ann, { amount: 999 });
+
+		expect(last()).toBe(150);
+	});
+
+	test('two added in the same moment are told apart by their order', () => {
+		const createdAt = new Date();
+		log(100, { createdAt });
+		log(200, { createdAt });
+
+		expect(last()).toBe(200);
+	});
+
+	test("never comes from another person's entries", () => {
+		const ben = addUser(db);
+		log(250, {}, ben);
+		expect(last()).toBeUndefined();
+
+		log(100);
+		log(400, {}, ben);
+		expect(last()).toBe(100);
+	});
+
+	test('ignores amounts in another unit', () => {
+		log(330, { amountUnit: 'ml' });
+		expect(last()).toBeUndefined();
+		expect(last(ann, 'ml')).toBe(330);
 	});
 });
 

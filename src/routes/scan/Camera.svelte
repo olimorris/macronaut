@@ -2,16 +2,19 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { readBarcode } from '#lib/ui/barcode.ts';
+	import type { Gate } from './gate.ts';
 
 	interface Props {
 		/** False holds the picture still and stops reading, such as while a food is shown. */
 		reading: boolean;
+		/** Which barcodes to pass on. It outlasts the camera. */
+		gate: Gate;
 		onread: (barcode: string) => void;
 		/** Called with what to tell the person when the camera can't be used. */
 		onproblem: (message: string) => void;
 	}
 
-	let { reading, onread, onproblem }: Props = $props();
+	let { reading, gate, onread, onproblem }: Props = $props();
 
 	/** How long to rest between pictures, so that a phone stays cool. */
 	const REST = 120;
@@ -71,7 +74,6 @@
 			const context = document
 				.createElement('canvas')
 				.getContext('2d', { willReadFrequently: true })!;
-			let last: string | null = null;
 
 			while (!left) {
 				if (reading && video.videoWidth > 0 && !video.paused) {
@@ -80,12 +82,8 @@
 					context.drawImage(video, 0, 0);
 					const text = await readPicture(context.getImageData(0, 0, width, height)).catch(() => '');
 					const barcode = text ? readBarcode(text) : null;
-					// Seen twice running, because a blurred picture can be misread.
-					if (barcode && barcode === last && reading && !left) {
-						last = null;
-						onread(barcode);
-					} else last = barcode;
-				}
+					if (reading && !left && gate.sees(barcode)) onread(barcode!);
+				} else gate.stopped();
 				await new Promise((rested) => setTimeout(rested, REST));
 			}
 		}

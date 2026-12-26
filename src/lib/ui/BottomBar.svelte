@@ -1,25 +1,30 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { connection } from '#lib/offline/connection.svelte.ts';
+	import BarcodeIcon from './BarcodeIcon.svelte';
 	import { dayOnScreen } from './day-on-screen.ts';
-	import { dayQuery, type NavLink } from './navigation.ts';
+	import { dayQuery, linksIn, type NavLink } from './navigation.ts';
 
 	let { links, current }: { links: NavLink[]; current: string | null } = $props();
 
-	// From Today, "Add food" adds to the day on screen.
-	const query = (href: string) =>
-		href === '/add' && current === '/' ? dayQuery(dayOnScreen(page)) : '';
+	// From Today, "Add food" and "Scan" add to the day on screen.
+	const query = (link: NavLink) =>
+		link.takesDay && current === '/' ? dayQuery(dayOnScreen(page)) : '';
 </script>
 
 <nav class="bottom-bar phone-only" aria-label="Main">
-	{#each links.filter((link) => link.places.includes('bottom-bar')) as link (link.href)}
+	{#each linksIn(links, 'bottom-bar', current, connection.offline) as link (link.href)}
 		<!-- Built with `resolve`, then given its query. -->
 		<!-- eslint-disable svelte/no-navigation-without-resolve -->
 		<a
-			href={resolve(link.href as '/') + query(link.href)}
+			href={resolve(link.href as '/') + query(link)}
 			class={{ prominent: link.prominent }}
 			aria-current={link.href === current ? 'page' : undefined}
 		>
+			{#if link.icon === 'scan'}
+				<BarcodeIcon />
+			{/if}
 			{link.label}
 		</a>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
@@ -47,8 +52,10 @@
 
 	a {
 		flex: 1;
-		display: grid;
-		place-items: center;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: var(--space-2);
 		min-height: 3.25rem;
 		color: var(--color-quiet);
 		text-decoration: none;

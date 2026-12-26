@@ -1,5 +1,7 @@
 import { render } from 'svelte/server';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { connection } from '#lib/offline/connection.svelte.ts';
+import BottomBar from './BottomBar.svelte';
 import { links } from './navigation';
 import SideColumn from './SideColumn.svelte';
 
@@ -18,11 +20,34 @@ const column = (current: string) =>
 	);
 
 describe('the navigation column of a folding phone', () => {
-	test('links to Today and Add food, adding to the day on screen', () => {
+	afterEach(() => {
+		connection.offline = false;
+	});
+
+	test('on Today it links to Add food and Scan, for the day on screen', () => {
 		expect(column('/')).toEqual([
 			['/', 'Today', true],
-			['/add?day=2026-12-20', 'Add food', false]
+			['/add?day=2026-12-20', 'Add food', false],
+			['/scan?day=2026-12-20', 'Scan', false]
 		]);
+	});
+
+	test('the bottom bar of a phone does too', () => {
+		const { body } = render(BottomBar, { props: { links, current: '/' } });
+
+		expect([...body.matchAll(/href="([^"]*)"/g)].map(([, href]) => href)).toEqual([
+			'/',
+			'/add?day=2026-12-20',
+			'/scan?day=2026-12-20'
+		]);
+	});
+
+	test('Scan is hidden without a connection', () => {
+		connection.offline = true;
+		const bar = render(BottomBar, { props: { links, current: '/' } }).body;
+
+		expect(column('/').map(([, label]) => label)).toEqual(['Today', 'Add food']);
+		expect(bar).not.toContain('/scan');
 	});
 
 	test.each([

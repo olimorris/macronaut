@@ -3,7 +3,7 @@ import { render } from 'svelte/server';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import AmountPanel from './AmountPanel.svelte';
 import { latestOnly } from './latest.ts';
-import { addToLog, notice, undoLastAdd } from './log.svelte.ts';
+import { addToLog, notice, undoAdded, undoLastAdd } from './log.svelte.ts';
 import Notice from './Notice.svelte';
 import { less, more } from './portion.ts';
 import { makeSender, type Post } from './sender.ts';
@@ -117,6 +117,34 @@ describe('the notice after an add', () => {
 
 		expect(shown()).toContain('Not saved');
 		expect(shown()).not.toContain('Undo');
+	});
+
+	test('undoing an earlier add leaves the offer to undo the last one', async () => {
+		answer(saved);
+		const first = (await add())!;
+		await add();
+
+		expect(await undoAdded(first, '1')).toBeNull();
+
+		expect(shown()).toContain('>Undo</button>');
+	});
+
+	test('once an add is undone from elsewhere, it is not offered again', async () => {
+		answer(saved);
+		const ids = (await add())!;
+
+		await undoAdded(ids, '1');
+
+		expect(shown()).not.toContain('Undo');
+	});
+
+	test('a removal that is refused says why, and can still be undone', async () => {
+		answer(saved);
+		const ids = (await add())!;
+		answer(refused);
+
+		expect(await undoAdded(ids, '1')).toBe('Not saved');
+		expect(shown()).toContain('>Undo</button>');
 	});
 
 	test('a failed undo can be tried again', async () => {
