@@ -1,4 +1,4 @@
-/** Adding to the log from a page, and undoing the last add. Only the browser calls these. */
+/** Adding to the log from a page, and undoing adds. Only the browser calls these. */
 import { deserialize } from '$app/forms';
 import { goto, invalidateAll } from '$app/navigation';
 import { resolve } from '$app/paths';
@@ -54,13 +54,14 @@ interface Add {
 const BRIEFLY = 1500;
 
 /**
- * Returns true once it's saved. That's on this device if `items` is given, and otherwise on the
- * server, with the page's data up to date.
+ * Returns the new entries' IDs once they're saved, and null if they couldn't be. Saved means on
+ * this device if `items` is given, and otherwise on the server, with the page's data up to date.
  */
 export async function addToLog(add: Add) {
 	const { action, account, day, meal, what, fields = [], count = 1 } = add;
 	notice.problem = null;
-	if (await addToDevice(add)) return true;
+	const kept = await addToDevice(add);
+	if (kept) return kept;
 
 	const whose: Fields = account === undefined ? [] : [['account', account]];
 	const sent = await send(action, [...whose, ['day', day], ['meal', meal], ...fields], count);
@@ -72,7 +73,7 @@ export async function addToLog(add: Add) {
 		// Signed out. The location comes from the server, so it's already resolved.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		if (sent.redirect) await goto(sent.redirect);
-		return false;
+		return null;
 	}
 	notice.added = {
 		account,
@@ -82,23 +83,23 @@ export async function addToLog(add: Add) {
 		text: action === 'copy' ? `Added ${what}` : addedText(what, meal)
 	};
 	await invalidateAll();
-	return true;
+	return sent.ids;
 }
 
 const addedText = (what: string, meal: Meal) =>
 	`Added ${what} to ${MEAL_LABELS[meal].toLowerCase()}`;
 
 /**
- * Saves what's added on this device, then starts sending it. Returns false if it can't be: the
+ * Saves what's added on this device, then starts sending it. Returns null if it can't be: the
  * browser may not allow storage, and then it has to go straight to the server.
  */
 async function addToDevice({ account, day, meal, what, items }: Add) {
-	if (!account || !items) return false;
+	if (!account || !items) return null;
 	let ids: string[];
 	try {
 		ids = await keepEntries({ account, day, meal }, items);
 	} catch {
-		return false;
+		return null;
 	}
 	notice.added = { account, day, ids, text: addedText(what, meal), kept: true };
 
@@ -110,7 +111,35 @@ async function addToDevice({ account, day, meal, what, items }: Add) {
 	if (added.some((entry) => entry.state === 'refused')) notice.added = null;
 	// Asks the browser not to clear these to save space.
 	if (added.some((entry) => entry.state === 'waiting')) void navigator.storage?.persist?.();
-	return true;
+	return ids;
+}
+
+/** Asks the server to remove entries. Null if it never answered. */
+function sendUndo(ids: string[], account: string | undefined) {
+	const body = new FormData();
+	if (account !== undefined) body.append('account', account);
+	for (const id of ids) body.append('id', id);
+	return post('undo', body).catch(() => null);
+}
+
+const UNDO_FAILED = "Couldn't undo. Check your connection, then try again.";
+
+/**
+ * Removes entries added earlier, not only the last, so that nothing offers to undo them again.
+ * Returns why it couldn't, or null once they're gone.
+ */
+export async function undoAdded(ids: string[], account: string) {
+	const result = await sendUndo(ids, account);
+	if (result?.type !== 'success') {
+		// Signed out. The location comes from the server, so it's already resolved.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		if (result?.type === 'redirect') await goto(result.location);
+		if (!result) await lostConnection();
+		return result?.type === 'failure' ? String(result.data?.message) : UNDO_FAILED;
+	}
+	if (notice.added?.ids.some((id) => ids.includes(id))) notice.added = null;
+	await invalidateAll();
+	return null;
 }
 
 export async function undoLastAdd() {
@@ -124,13 +153,10 @@ export async function undoLastAdd() {
 		return;
 	}
 
-	const body = new FormData();
-	if (added.account !== undefined) body.append('account', added.account);
-	for (const id of ids) body.append('id', id);
-	const result = await post('undo', body).catch(() => null);
+	const result = await sendUndo(ids, added.account);
 
 	if (result?.type !== 'success') {
-		notice.problem = "Couldn't undo. Check your connection, then try again.";
+		notice.problem = UNDO_FAILED;
 		// Undo tries this one again, even if something else was added meanwhile.
 		notice.added = added;
 		if (!result) await lostConnection();

@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { FoodResult } from '#lib/server/foods/search.ts';
 	import AmountPanel from '#lib/ui/AmountPanel.svelte';
@@ -8,13 +7,16 @@
 	import Button from '#lib/ui/Button.svelte';
 	import ChevronIcon from '#lib/ui/ChevronIcon.svelte';
 	import FoodForm from '#lib/ui/FoodForm.svelte';
-	import { addToLog } from '#lib/ui/log.svelte.ts';
-	import { mealAt, type Meal } from '#lib/ui/meals.ts';
+	import { addToLog, undoAdded } from '#lib/ui/log.svelte.ts';
+	import { isMeal, MEAL_LABELS, mealAt, MEALS, type Meal } from '#lib/ui/meals.ts';
 	import Notice from '#lib/ui/Notice.svelte';
+	import { quantity } from '#lib/ui/portion.ts';
 	import SplitDay from '#lib/ui/SplitDay.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
 	import TimeZone from '#lib/ui/TimeZone.svelte';
 	import Camera from './Camera.svelte';
+	import { makeGate } from './gate.ts';
+	import SessionList, { type Added } from './SessionList.svelte';
 
 	let { data } = $props();
 
@@ -25,15 +27,23 @@
 	let view = $state.raw<
 		| { name: 'scan' }
 		| { name: 'looking' }
-		| { name: 'found'; food: FoodResult }
+		/** `amount` is what they last logged of it. */
+		| { name: 'found'; barcode: string; food: FoodResult; amount?: number }
 		| { name: 'missing'; barcode: string }
 		| { name: 'create'; barcode: string }
 	>({ name: 'scan' });
+	let screen: HTMLElement;
 	let typed = $state('');
 	/** Why the last barcode couldn't be looked up. */
 	let problem = $state('');
 	/** Why there's no camera, once that's known. */
 	let noCamera = $state('');
+	/** Everything added since this screen was opened, newest first. */
+	let added = $state<Added[]>([]);
+	/** What was just added, for screen readers. */
+	let said = $state('');
+	/** Keeps the camera from reading the packet just added while it's still in front of it. */
+	const gate = makeGate();
 
 	onMount(() => {
 		meal ??= mealAt(new Date());
@@ -43,6 +53,7 @@
 	let back = $derived(`?day=${data.day}${meal ? `&meal=${meal}` : ''}` as `?${string}`);
 
 	async function lookUp(barcode: string) {
+		said = '';
 		view = { name: 'looking' };
 		problem = '';
 		const answer = await ask('lookup', { barcode });
@@ -52,7 +63,12 @@
 			problem = answer.problem;
 			view = { name: 'scan' };
 		} else if (answer.data.food) {
-			view = { name: 'found', food: answer.data.food as FoodResult };
+			view = {
+				name: 'found',
+				barcode: String(answer.data.barcode),
+				food: answer.data.food as FoodResult,
+				amount: answer.data.amount as number | undefined
+			};
 		} else {
 			view = { name: 'missing', barcode: String(answer.data.barcode) };
 		}
@@ -73,13 +89,16 @@
 		if (view.name === 'missing') view = { name: 'create', barcode: view.barcode };
 	}
 
-	async function add(amount: number) {
+	/** `food` is the one that was found, with any newer values from refreshing it. */
+	async function add(amount: number, food: FoodResult) {
 		if (view.name !== 'found') return;
-		const { food } = view;
-		const added = await addToLog({
+		const found = view;
+		const to = meal!;
+		const ids = await addToLog({
 			action: 'add',
+			account: data.account,
 			day: data.day,
-			meal: meal!,
+			meal: to,
 			what: food.name,
 			fields: [
 				['source', food.source],
@@ -87,10 +106,34 @@
 				['amount', String(amount)]
 			]
 		});
-		// Back to Today, which shows the entry and offers to undo it.
-		if (added) {
-			// eslint-disable-next-line svelte/no-navigation-without-resolve
-			await goto(data.day === data.today ? resolve('/') : `${resolve('/')}?day=${data.day}`);
+		if (!ids) return;
+		added.unshift({
+			id: ids[0],
+			name: food.name,
+			amount: quantity(amount, food.per),
+			meal: to,
+			undoing: false,
+			problem: ''
+		});
+		gate.hold(found.barcode);
+		// They may have gone back and scanned something else while this was being saved.
+		if (view !== found) return;
+		said = `Added ${food.name} to ${MEAL_LABELS[to].toLowerCase()}`;
+		scanAgain();
+		// Back up to the camera, ready for the next packet. Open on its side, only this half scrolls.
+		screen.scrollIntoView({ block: 'start' });
+	}
+
+	async function undo(item: Added) {
+		item.undoing = true;
+		item.problem = '';
+		said = '';
+		const problem = await undoAdded([item.id], data.account);
+		item.undoing = false;
+		if (problem) item.problem = problem;
+		else {
+			added = added.filter((other) => other.id !== item.id);
+			said = `Removed ${item.name}`;
 		}
 	}
 </script>
@@ -102,7 +145,7 @@
 <TimeZone known={data.timeZone} />
 
 <SplitDay summary={data.summary} account={data.account} route="/scan" {meal}>
-	<div class="screen">
+	<div class="screen" bind:this={screen}>
 		<div class={['camera', { small: view.name === 'create', none: noCamera }]}>
 			{#if view.name === 'found' || view.name === 'missing' || view.name === 'create'}
 				<!-- Focused, because what had the focus has gone. -->
@@ -123,9 +166,25 @@
 				</a>
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
 			{/if}
+			{#if view.name === 'found' && meal}
+				<!-- Up here beside the way back, so that the panel and its button still fit. -->
+				<select
+					aria-label="Meal"
+					value={meal}
+					onchange={(event) => {
+						const chosen = event.currentTarget.value;
+						if (isMeal(chosen)) meal = chosen;
+					}}
+				>
+					{#each MEALS as option (option)}
+						<option value={option}>{MEAL_LABELS[option]}</option>
+					{/each}
+				</select>
+			{/if}
 			{#if !noCamera && view.name !== 'create'}
 				<div class="picture">
 					<Camera
+						{gate}
 						reading={view.name === 'scan' && !problem}
 						onread={lookUp}
 						onproblem={(message) => (noCamera = message)}
@@ -135,14 +194,20 @@
 		</div>
 
 		<div class="sheet">
+			<!-- Always here, because screen readers only announce changes to a region they know about. -->
+			<p class="visually-hidden" role="status">{said}</p>
 			{#if view.name === 'found' && meal}
-				<AmountPanel food={view.food} {meal} {back} onadd={add} />
+				<AmountPanel food={view.food} start={view.amount} {meal} {back} onadd={add} />
 			{:else if view.name === 'create'}
 				<FoodForm
 					action="{resolve('/add')}?/create"
 					barcode={view.barcode}
 					submit="Save food"
-					onsaved={(saved) => (view = { name: 'found', food: saved.food as FoodResult })}
+					onsaved={(saved) => {
+						if (view.name !== 'create') return;
+						const { barcode } = view;
+						view = { name: 'found', barcode, food: saved.food as FoodResult };
+					}}
 				>
 					{#snippet heading()}
 						<h1>Create a food</h1>
@@ -159,7 +224,16 @@
 					<Button variant="outlined" size="large" onclick={scanAgain}>Scan again</Button>
 				</div>
 			{:else}
-				<h1>Scan a barcode</h1>
+				<div class="title">
+					<h1>Scan a barcode</h1>
+					<Button
+						variant="outlined"
+						href="/"
+						query={data.day === data.today ? '' : `?day=${data.day}`}
+					>
+						Done
+					</Button>
+				</div>
 				<!-- Always here, because screen readers only announce changes to a region they know about. -->
 				<p role="status">
 					{#if view.name === 'looking'}
@@ -170,6 +244,7 @@
 						Hold the barcode inside the frame, or type it.
 					{/if}
 				</p>
+				<SessionList {added} onundo={undo} />
 				<form onsubmit={submit} novalidate>
 					<TextField
 						variant="form"
@@ -262,6 +337,28 @@
 		font-size: 1.625rem;
 		font-weight: 600;
 		letter-spacing: -0.02em;
+	}
+
+	.title {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+	}
+
+	select {
+		position: absolute;
+		z-index: 1;
+		top: var(--space-7);
+		right: var(--space-5);
+		min-height: var(--tap);
+		padding: 0 var(--space-4);
+		border: 0;
+		border-radius: var(--radius-pill);
+		background: light-dark(var(--color-quiet), var(--color-line));
+		color: light-dark(var(--color-bg), var(--color-text));
+		font-size: var(--text-medium);
+		font-weight: 600;
 	}
 
 	p:empty {

@@ -6,9 +6,15 @@ export interface NavLink {
 	/** Where the link shows. */
 	/** "column" is the navigation column of a folding phone, whose links need an `icon`. */
 	places: ('sidebar' | 'bottom-bar' | 'column')[];
-	icon?: 'today' | 'add';
+	icon?: 'today' | 'add' | 'scan';
 	/** The filled style in the middle of the bottom bar, as for "Add food" in the mockups. */
 	prominent?: boolean;
+	/** Its address gets the day on screen, to add to. */
+	takesDay?: boolean;
+	/** The only page it shows on. */
+	onlyOn?: PageRouteId;
+	/** It's hidden without a connection. */
+	online?: boolean;
 }
 
 /** On a phone, Settings is reached from the header button, not the bottom bar. */
@@ -25,7 +31,17 @@ export const links: NavLink[] = [
 		label: 'Add food',
 		places: ['bottom-bar', 'column'],
 		prominent: true,
-		icon: 'add'
+		icon: 'add',
+		takesDay: true
+	},
+	{
+		href: '/scan',
+		label: 'Scan',
+		places: ['bottom-bar', 'column'],
+		icon: 'scan',
+		takesDay: true,
+		onlyOn: '/',
+		online: true
 	},
 	settingsLink
 ];
@@ -47,5 +63,19 @@ export const pagesWithoutBottomBar: PageRouteId[] = [
 	'/weight/[id]'
 ];
 
-/** The query that makes "Add food" add to the day on screen, given that day. */
+/** The links that show in a place, on the current page. */
+export const linksIn = (
+	links: NavLink[],
+	place: NavLink['places'][number],
+	current: string | null,
+	offline: boolean
+) =>
+	links.filter(
+		(link) =>
+			link.places.includes(place) &&
+			(!link.onlyOn || link.onlyOn === current) &&
+			!(link.online && offline)
+	);
+
+/** The query that makes "Add food" or "Scan" add to the day on screen, given that day. */
 export const dayQuery = (day: string | null | undefined) => (day ? (`?day=${day}` as const) : '');

@@ -383,6 +383,19 @@ test('a test that would call the live service fails', async () => {
 	expect(liveCalls.splice(0)).toEqual([expect.stringContaining(`/product/${BEANS}.json`)]);
 });
 
+test('a scan starts at the amount last logged, and a search pick does not', async () => {
+	standIn();
+	const { food } = await scan(BEANS);
+	expect(await scan(BEANS)).not.toHaveProperty('amount');
+
+	const entry = { day: '2026-12-01', meal: 'lunch', source: 'off', foodId: String(food!.id) };
+	await send('add', { ...entry, id: crypto.randomUUID(), amount: '150' });
+
+	expect(await scan(BEANS)).toMatchObject({ amount: 150 });
+	expect(await scan(BEANS, ben)).not.toHaveProperty('amount');
+	expect(await send('lookup', { barcode: BEANS, source: 'off' })).not.toHaveProperty('amount');
+});
+
 test('the screen takes a typed barcode, and goes back to the same day and meal', async () => {
 	const data = (await load(event(ann, '/scan?day=2026-12-24&meal=lunch'))) as PageData;
 	const { body } = render(Page, { props: { data } });
@@ -390,6 +403,7 @@ test('the screen takes a typed barcode, and goes back to the same day and meal',
 	expect(data).toMatchObject({ day: '2026-12-24', meal: 'lunch' });
 	expect(body).toContain('href="/add?day=2026-12-24&amp;meal=lunch"');
 	expect(body).toContain('Look it up');
+	expect(body).toMatch(/href="\/\?day=2026-12-24"[^>]*>(<!--[^>]*-->|\s)*Done/);
 });
 
 test('the amount panel credits Open Food Facts and can refresh its foods, and only its', async () => {

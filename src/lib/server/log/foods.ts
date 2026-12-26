@@ -3,7 +3,7 @@ import type { Meal } from '../../ui/meals.ts';
 import { portionOf } from '../../ui/portion.ts';
 import type { Db } from '../db/index.ts';
 import type { FoodResult } from '../foods/search.ts';
-import { entriesForMeal, type LogEntry } from './entries.ts';
+import { entriesForMeal, latestAmount, type LogEntry } from './entries.ts';
 
 /** A food's ID is only unique within its source. */
 export interface FoodRef {
@@ -41,6 +41,14 @@ export function eaten(food: FoodResult, amount: number) {
 		...portionOf(food, amount)
 	};
 }
+
+/** What a person last logged of a food, if that was in the unit the food has now. */
+export const lastAmount = (db: Db, userId: number, food: FoodResult) =>
+	latestAmount(db, userId, {
+		column: LINKS[food.source as FoodRef['source']],
+		foodId: food.id,
+		unit: food.per
+	});
 
 export interface OftenLogged extends FoodRef {
 	/** The amount logged most often at this meal, or the latest of those tied. */

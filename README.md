@@ -39,7 +39,11 @@ Type in your weight and Today shows the latest one. Press it for a chart over ti
 
 ## Scan barcodes
 
-Press Scan on Add food and point your phone at a packet, or type the barcode. The camera needs HTTPS. The first time anyone on your install scans a product, Macronaut looks it up in Open Food Facts and saves it. After that it comes from your own database. If nobody has the product, you can create it with the barcode filled in.
+Press Scan on Today (or on Add food), point your phone at a packet, and press Add. You can type the barcode instead. The camera needs HTTPS.
+
+If you've logged the food before, the amount starts at what you last had. Pick the meal at the top of the screen, and it stays picked for the next packets. The scan screen stays open after Add, so just point at the next packet. It lists what you've added, each with Undo, and Done takes you back to the day.
+
+The first time anyone on your install scans a product, Macronaut looks it up in Open Food Facts and saves it. After that it comes from your own database. If nobody has the product, you can create it with the barcode filled in.
 
 You can also press "Search Open Food Facts" under your search results. It's never searched while you type. Your whole install can look up 15 products and make 10 searches a minute, which are Open Food Facts' own limits.
 

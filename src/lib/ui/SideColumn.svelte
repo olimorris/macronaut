@@ -5,42 +5,52 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { connection } from '#lib/offline/connection.svelte.ts';
+	import BarcodeIcon from './BarcodeIcon.svelte';
 	import { dayOnScreen } from './day-on-screen.ts';
-	import { dayQuery, type NavLink } from './navigation.ts';
+	import { dayQuery, linksIn, type NavLink } from './navigation.ts';
 
 	let { links, current }: { links: NavLink[]; current: string | null } = $props();
 
-	/** The screens that show a day, which "Add food" adds to. */
+	/** The screens that show a day, which "Add food" and "Scan" add to. */
 	const DAY_SCREENS = ['/', '/add', '/scan'];
 
-	const query = (href: string) =>
-		href === '/add' && DAY_SCREENS.some((id) => id === current) ? dayQuery(dayOnScreen(page)) : '';
+	const query = (link: NavLink) =>
+		link.takesDay && DAY_SCREENS.some((id) => id === current) ? dayQuery(dayOnScreen(page)) : '';
 </script>
 
 <div class="side-column">
 	<nav aria-label="Main">
-		{#each links.filter((link) => link.places.includes('column')) as link (link.href)}
+		{#each linksIn(links, 'column', current, connection.offline) as link (link.href)}
 			<!-- Built with `resolve`, then given its query. -->
 			<!-- eslint-disable svelte/no-navigation-without-resolve -->
 			<a
-				href={resolve(link.href as '/') + query(link.href)}
+				href={resolve(link.href as '/') + query(link)}
 				class={{ prominent: link.prominent }}
 				aria-label={link.label}
 				aria-current={link.href === current ? 'page' : undefined}
 			>
-				<svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
-					{#if link.icon === 'today'}
-						<path d="M9.2 21.6A9.5 9.5 0 1 1 16.8 21.6" stroke="currentColor" stroke-width="2.2" />
-						<circle cx="13" cy="22" r="2.6" fill="currentColor" />
-					{:else}
-						<path
-							d="M13 5v16M5 13h16"
-							stroke="currentColor"
-							stroke-width="2.6"
-							stroke-linecap="round"
-						/>
-					{/if}
-				</svg>
+				{#if link.icon === 'scan'}
+					<BarcodeIcon />
+				{:else}
+					<svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true">
+						{#if link.icon === 'today'}
+							<path
+								d="M9.2 21.6A9.5 9.5 0 1 1 16.8 21.6"
+								stroke="currentColor"
+								stroke-width="2.2"
+							/>
+							<circle cx="13" cy="22" r="2.6" fill="currentColor" />
+						{:else}
+							<path
+								d="M13 5v16M5 13h16"
+								stroke="currentColor"
+								stroke-width="2.6"
+								stroke-linecap="round"
+							/>
+						{/if}
+					</svg>
+				{/if}
 			</a>
 			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		{/each}
@@ -79,6 +89,11 @@
 		height: 3.5rem;
 		border-radius: var(--radius-pill);
 		color: var(--color-quiet);
+	}
+
+	a :global(svg) {
+		width: 26px;
+		height: 26px;
 	}
 
 	a[aria-current='page'] {
