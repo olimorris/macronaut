@@ -46,11 +46,11 @@
 </script>
 
 {#if href !== undefined}
-	<a {...rest} href={resolve(href as '/')} class={classes} aria-label={label}>
+	<a aria-label={label} {...rest} href={resolve(href as '/')} class={classes}>
 		{@render children()}
 	</a>
 {:else}
-	<button {...rest} {type} {disabled} class={classes} aria-label={label}>
+	<button aria-label={label} {...rest} {type} {disabled} class={classes}>
 		{@render children()}
 	</button>
 {/if}
