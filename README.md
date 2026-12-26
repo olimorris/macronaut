@@ -2,7 +2,7 @@
 
 A self-hosted nutrition and calorie tracker, to be installed with Docker.
 
-**In development.** So far you can create the admin account, sign in, and choose Light, Dark or Match device on the Settings page. The database holds generic foods. There's no search screen or tracking yet.
+**In development.** So far you can create the admin account, sign in, invite people, and choose Light, Dark or Match device on the Settings page. The database holds generic foods. There's no search screen or tracking yet.
 
 ## Install it
 
@@ -54,6 +54,18 @@ Macronaut has no accounts yet. Open it in a browser and enter this setup code:
 You're then signed in as the admin, and sign-up closes. The code stops working, and so does the one from an earlier start.
 
 On the internet, Macronaut needs HTTPS. Browsers won't keep the sign-in cookie without it.
+
+## Invite people
+
+Only the admin can invite people, and nobody can sign up without an invite.
+
+1. In Settings, under People, press "Manage people", then "Make an invite link"
+2. Copy the link and send it yourself. Macronaut never sends it, and only shows it once
+3. Whoever opens it creates their own account, and is signed in straight away
+
+A link works once and expires after 3 days. Until then you can cancel it on the same page. If you lose a link, cancel it and make another.
+
+To remove someone, press "Remove" next to their name. That deletes their account, log and goals, and signs them out everywhere. Foods they created stay for everyone else.
 
 ## Reset a password
 

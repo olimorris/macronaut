@@ -5,7 +5,10 @@ import type { Actions, PageServerLoad } from './$types';
 
 // `locals.user` is set on every page that isn't public. See `src/hooks.server.ts`.
 
-export const load: PageServerLoad = ({ locals }) => ({ username: locals.user!.username });
+export const load: PageServerLoad = ({ locals }) => ({
+	username: locals.user!.username,
+	isAdmin: locals.user!.role === 'admin'
+});
 
 export const actions: Actions = {
 	signOut({ cookies }) {

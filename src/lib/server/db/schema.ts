@@ -118,6 +118,24 @@ export const signInLimits = sqliteTable('sign_in_limits', {
 	waitUntil: integer('wait_until', { mode: 'timestamp_ms' })
 });
 
+/**
+ * Links that each let one person create an account. They're kept after they stop working, so that
+ * the page can say why. An invite is used or cancelled, never both.
+ */
+export const invites = sqliteTable(
+	'invites',
+	{
+		id: id(),
+		/** The link itself is shown once and never stored, so a copy of the database can't be used to join. */
+		tokenHash: text('token_hash').notNull().unique(),
+		createdAt: createdAt(),
+		expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+		usedAt: integer('used_at', { mode: 'timestamp_ms' }),
+		cancelledAt: integer('cancelled_at', { mode: 'timestamp_ms' })
+	},
+	(t) => [check('invites_one_ending', sql`${t.usedAt} is null or ${t.cancelledAt} is null`)]
+);
+
 export const cofidFoods = sqliteTable(
 	'cofid_foods',
 	{ ...food(), code: text('code').notNull().unique() },
@@ -135,9 +153,8 @@ export const createdFoods = sqliteTable(
 	'created_foods',
 	{
 		...food(),
-		createdBy: integer('created_by')
-			.notNull()
-			.references(() => users.id)
+		/** Null once that person's account is removed. The food stays, and nobody can edit it. */
+		createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' })
 	},
 	(t) => [isGramsOrMl('created_foods_per', t.per)]
 );

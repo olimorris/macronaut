@@ -1,0 +1,253 @@
+import { isHttpError, type RequestEvent } from '@sveltejs/kit';
+import { eq } from 'drizzle-orm';
+import { render } from 'svelte/server';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { handle } from '../../../hooks.server.ts';
+import { createAccount, type User } from '#lib/server/auth/accounts.ts';
+import { accountLimit } from '#lib/server/auth/limits.ts';
+import { finishSignIn } from '#lib/server/auth/sign-in.ts';
+import {
+	addAccount,
+	Device,
+	openTestDatabase,
+	PASSWORD,
+	redirectOf
+} from '#lib/server/auth/testing.ts';
+import {
+	createdFoods,
+	goals,
+	invites,
+	knownDevices,
+	logEntries,
+	offFixes,
+	offFoods,
+	sessions,
+	signInLimits,
+	users
+} from '#lib/server/db/schema.ts';
+import { searchFoods } from '#lib/server/foods/search.ts';
+import { createInvite, inviteState } from '#lib/server/invites/index.ts';
+import { actions, load } from './+page.server.ts';
+import Page from './+page.svelte';
+import { actions as removeActions, load as loadRemove } from './[id]/remove/+page.server.ts';
+
+let db: ReturnType<typeof openTestDatabase>;
+
+vi.mock(import('#lib/server/db/index.ts'), async (original) => ({
+	...(await original()),
+	getDb: () => db
+}));
+
+let admin: User;
+let ben: User;
+
+beforeEach(async () => {
+	db = openTestDatabase();
+	const account = { username: 'Ann', email: '', password: PASSWORD, role: 'admin' } as const;
+	const created = await createAccount(db, account, () => true);
+	if (!('user' in created)) throw new Error('The admin account was refused');
+	admin = created.user;
+	ben = await addAccount(db, 'Ben');
+});
+
+afterEach(() => {
+	db.$client.close();
+});
+
+function signedIn(user: User) {
+	const device = new Device();
+	finishSignIn(db, device.cookies, user);
+	return device;
+}
+
+type Run = (event: never) => unknown;
+
+/** Sends a request through the hook to a load function or action, as a real one goes. */
+async function send(
+	device: Device,
+	path: string,
+	run: Run,
+	{ form, id }: { form?: Record<string, string>; id?: number } = {}
+) {
+	const event = device.event(path, form);
+	const withParams = { ...event, params: { id: String(id) } } as RequestEvent;
+	let data: unknown;
+	let status: number | undefined;
+	const to = await redirectOf(async () => {
+		try {
+			await handle({
+				event: withParams,
+				resolve: async (event) => {
+					data = await run(event as never);
+					return new Response();
+				}
+			});
+		} catch (error) {
+			if (!isHttpError(error)) throw error;
+			status = error.status;
+		}
+	});
+	return { to, status, data };
+}
+
+const remove = (device: Device, id: number) =>
+	send(device, `/settings/people/${id}/remove`, removeActions.default as Run, { form: {}, id });
+
+describe('only the admin can', () => {
+	const requests: [string, (device: Device, inviteId: number) => ReturnType<typeof send>][] = [
+		['open the People page', (device) => send(device, '/settings/people', load as Run)],
+		[
+			'make an invite link',
+			(device) => send(device, '/settings/people?/invite', actions.invite as Run, { form: {} })
+		],
+		[
+			'cancel an invite link',
+			(device, inviteId) =>
+				send(device, '/settings/people?/cancel', actions.cancel as Run, {
+					form: { id: String(inviteId) }
+				})
+		],
+		[
+			'open the page for removing someone',
+			(device) =>
+				send(device, `/settings/people/${ben.id}/remove`, loadRemove as Run, { id: ben.id })
+		],
+		['remove someone', (device) => remove(device, ben.id)]
+	];
+
+	test.each(requests)('%s', async (_, request) => {
+		const { id, token } = createInvite(db);
+		const cara = await addAccount(db, 'Cara');
+
+		expect(await request(new Device(), id)).toMatchObject({ to: '/sign-in', data: undefined });
+		expect(await request(signedIn(cara), id)).toMatchObject({ status: 403, data: undefined });
+
+		expect(inviteState(db, token)).toBe('open');
+		expect(db.select().from(invites).all()).toHaveLength(1);
+		expect(db.select().from(users).all()).toHaveLength(3);
+		expect((await request(signedIn(admin), id)).status).toBeUndefined();
+	});
+});
+
+describe('the People page', () => {
+	/** What the page shows, after the given action's reply. */
+	async function show(form: unknown = null) {
+		const { data } = await send(signedIn(admin), '/settings/people', load as Run);
+		return render(Page, { props: { data, form } as never }).body;
+	}
+
+	test('shows a new link, and never again once the reply is gone', async () => {
+		const { data } = await send(
+			signedIn(admin),
+			'/settings/people?/invite',
+			actions.invite as Run,
+			{ form: {} }
+		);
+		const { link } = (data as { made: { link: string } }).made;
+
+		expect(link).toMatch(/^http:\/\/localhost\/invite\?token=[\w-]{43}$/);
+		expect(await show(data)).toContain(`value="${link}"`);
+		const later = await show();
+		expect(later).toContain('Cancel link made');
+		expect(later).not.toContain('token=');
+	});
+
+	test('cancelling a link stops it working and takes it off the list', async () => {
+		const { id, token } = createInvite(db);
+
+		await send(signedIn(admin), '/settings/people?/cancel', actions.cancel as Run, {
+			form: { id: String(id) }
+		});
+
+		expect(inviteState(db, token)).toBe('cancelled');
+		expect(await show()).not.toContain('Cancel link made');
+	});
+
+	test('offers to remove everyone except the admin', async () => {
+		const body = await show();
+
+		expect(body).toContain('Ann');
+		expect(body.match(/aria-label="Remove [^"]*"/g)).toEqual(['aria-label="Remove Ben"']);
+	});
+});
+
+describe('removing someone', () => {
+	const lunch = { day: '2026-12-26', meal: 'lunch', addedBy: 'person', isEstimate: false } as const;
+	const goal = { startsOn: '2026-01-01', calories: 2000, protein: 150, carbs: 200, fat: 60 };
+	const personal = [users, sessions, knownDevices, goals, logEntries, offFixes];
+
+	/** Gives both people some data. Ann has eaten the food that Ben created. */
+	function addData() {
+		const soup = { name: 'Leek soup', per: 'g', calories: 50, createdBy: ben.id } as const;
+		const { id: createdFoodId } = db.insert(createdFoods).values(soup).returning().get();
+		const oatBar = { barcode: '1', name: 'Oat bar', per: 'g' } as const;
+		const { id: foodId } = db.insert(offFoods).values(oatBar).returning().get();
+		for (const { id: userId } of [admin, ben]) {
+			db.insert(goals)
+				.values({ ...goal, userId })
+				.run();
+			db.insert(logEntries)
+				.values({ ...lunch, userId, name: 'Leek soup', calories: 100, createdFoodId })
+				.run();
+			db.insert(offFixes).values({ userId, foodId, calories: 400 }).run();
+		}
+		return { createdFoodId };
+	}
+
+	const everything = () => personal.map((table) => db.select().from(table).all());
+
+	test('deletes what is theirs, and leaves everyone else’s alone', async () => {
+		addData();
+		const [annsDevice, phone, laptop] = [signedIn(admin), signedIn(ben), signedIn(ben)];
+		const isAnns = (row: object) =>
+			('userId' in row ? row.userId : 'id' in row && row.id) === admin.id;
+		const anns = everything().map((rows) => (rows as object[]).filter(isAnns));
+
+		expect(await remove(annsDevice, ben.id)).toMatchObject({ to: '/settings/people' });
+
+		expect(everything()).toEqual(anns);
+		expect(anns.map((rows) => rows.length)).toEqual([1, 1, 1, 1, 1, 1]);
+		for (const device of [phone, laptop]) {
+			expect((await send(device, '/', () => 'reached')).to).toBe('/sign-in');
+		}
+	});
+
+	test('keeps the foods they created, and others can still find them', async () => {
+		const { createdFoodId } = addData();
+
+		await remove(signedIn(admin), ben.id);
+
+		expect(searchFoods(db, admin.id, 'leek soup')).toMatchObject([
+			{ source: 'created', id: createdFoodId, calories: 50 }
+		]);
+		expect(db.select().from(createdFoods).get()?.createdBy).toBeNull();
+	});
+
+	test('deletes nothing if any of it fails', async () => {
+		addData();
+		const device = signedIn(admin);
+		signedIn(ben);
+		db.insert(signInLimits)
+			.values({ key: accountLimit('ben').key, wrongGuesses: 1, lastGuessAt: new Date() })
+			.run();
+		const all = () => [everything(), db.select().from(signInLimits).all()];
+		const before = all();
+		db.$client.exec(
+			`CREATE TRIGGER broken AFTER DELETE ON users BEGIN SELECT RAISE(ABORT, 'broken'); END`
+		);
+
+		await expect(remove(device, ben.id)).rejects.toThrow();
+
+		expect(all()).toEqual(before);
+		expect(db.select().from(createdFoods).get()?.createdBy).toBe(ben.id);
+	});
+
+	test('the admin is refused when it’s their own account', async () => {
+		const device = signedIn(admin);
+		const path = `/settings/people/${admin.id}/remove`;
+
+		expect((await send(device, path, loadRemove as Run, { id: admin.id })).status).toBe(403);
+		expect((await remove(device, admin.id)).status).toBe(403);
+		expect(db.select().from(users).where(eq(users.id, admin.id)).get()).toBeDefined();
+	});
+});

@@ -55,7 +55,7 @@ describe('signed out', () => {
 		expect(await send(new Device(), '/api/made-up')).toEqual({ reached: false, status: 401 });
 	});
 
-	test.each(['/', '/settings', '/sign-in/more', '/setup-2', '/%73ign-in'])(
+	test.each(['/', '/settings', '/sign-in/more', '/setup-2', '/invite/anything', '/%73ign-in'])(
 		'%s is closed',
 		async (path) => {
 			expect((await send(new Device(), path)).reached).toBe(false);
@@ -74,9 +74,12 @@ describe('signed out', () => {
 		expect((await send(new Device(), '/sign-in', { remote: true })).reached).toBe(false);
 	});
 
-	test.each(['/setup', '/sign-in', '/health'])('%s is open', async (path) => {
-		expect((await send(new Device(), path)).reached).toBe(true);
-	});
+	test.each(['/setup', '/sign-in', '/invite', '/invite?token=made-up', '/health'])(
+		'%s is open',
+		async (path) => {
+			expect((await send(new Device(), path)).reached).toBe(true);
+		}
+	);
 
 	test('a made-up session cookie is no use', async () => {
 		const device = new Device();
