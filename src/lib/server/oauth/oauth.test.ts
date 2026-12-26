@@ -2,6 +2,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { TOTP } from 'otpauth';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { actions as signInActions } from '../../../routes/(auth)/sign-in/+page.server.ts';
+import { resetPassword } from '../auth/reset.ts';
 import { finishSignIn } from '../auth/sign-in.ts';
 import { addAccount, Device, openTestDatabase, PASSWORD, redirectOf } from '../auth/testing.ts';
 import { authenticators, connections, connectionTokens, users } from '../db/schema.ts';
@@ -283,6 +284,19 @@ describe('the approval page', () => {
 				createdAt: new Date(START)
 			}
 		]);
+	});
+
+	test('a password reset while the app is being checked stops the connection', async () => {
+		const { device, user } = await signedIn();
+		const asked = await ask();
+		outside.mockImplementation(async () => {
+			await resetPassword(db, user, 'another long password');
+			return Response.json(app.details);
+		});
+
+		expect(await visit(device, asked, 'allow')).toMatchObject({ status: 400 });
+
+		expect(db.select().from(connections).all()).toEqual([]);
 	});
 
 	test.each([

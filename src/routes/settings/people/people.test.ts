@@ -15,9 +15,11 @@ import {
 } from '#lib/server/auth/testing.ts';
 import {
 	authenticators,
+	connections,
 	createdFoods,
 	goals,
 	invites,
+	keys,
 	knownDevices,
 	logEntries,
 	offFixes,
@@ -30,6 +32,8 @@ import {
 } from '#lib/server/db/schema.ts';
 import { searchFoods } from '#lib/server/foods/search.ts';
 import { createInvite, inviteState } from '#lib/server/invites/index.ts';
+import { createKey } from '#lib/server/keys/keys.ts';
+import { startConnection } from '#lib/server/oauth/connections.ts';
 import { actions, load } from './+page.server.ts';
 import Page from './+page.svelte';
 import { actions as removeActions, load as loadRemove } from './[id]/remove/+page.server.ts';
@@ -199,7 +203,17 @@ describe('removing someone', () => {
 	const lunch = { day: '2026-12-26', meal: 'lunch', addedBy: 'person', isEstimate: false } as const;
 	const goal = { startsOn: '2026-01-01', calories: 2000, protein: 150, carbs: 200, fat: 60 };
 	const twoFactor = [authenticators, recoveryCodes, pendingSignIns];
-	const personal = [users, sessions, knownDevices, goals, logEntries, offFixes, ...twoFactor];
+	const personal = [
+		users,
+		sessions,
+		knownDevices,
+		goals,
+		logEntries,
+		offFixes,
+		...twoFactor,
+		connections,
+		keys
+	];
 
 	/** Gives both people some data. Ann has eaten the food that Ben created. */
 	function addData() {
@@ -217,6 +231,8 @@ describe('removing someone', () => {
 			db.insert(offFixes).values({ userId, foodId, calories: 400 }).run();
 			db.insert(authenticators).values({ userId, key: 'KEY' }).run();
 			db.insert(recoveryCodes).values({ userId, codeHash: 'hash' }).run();
+			startConnection(db, { userId, appId: 'app', appName: 'App', scope: 'log:read' });
+			createKey(db, { userId, name: 'Laptop', scope: 'log:read' });
 			db.insert(pendingSignIns)
 				.values({ userId, tokenHash: `pending-${userId}` })
 				.run();

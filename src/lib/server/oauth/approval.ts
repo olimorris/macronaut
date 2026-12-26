@@ -2,6 +2,7 @@
  * An app's request to connect, and the person's answer. The request is checked from scratch each
  * time, so nothing is stored until someone presses Allow.
  */
+import { passwordHashOf } from '../auth/accounts.ts';
 import { getDb } from '../db/index.ts';
 import type { Addresses } from './address.ts';
 import { endConnection, startConnection } from './connections.ts';
@@ -30,6 +31,8 @@ export async function answerApproval(
 	userId: number,
 	answer: 'allow' | 'refuse'
 ): Promise<Outcome> {
+	const db = getDb();
+	const passwordHash = passwordHashOf(db, userId);
 	const { approval, exchange } = await start(addresses, query);
 	if (!('request' in approval)) return approval;
 
@@ -41,7 +44,17 @@ export async function answerApproval(
 	}
 
 	const { appId, appName, scope } = approval.request;
-	const { id } = startConnection(getDb(), { userId, appId, appName, scope });
+	// Checking the request can mean waiting for the app's server. A password reset in the meantime ends
+	// every connection, so it has to stop this one too.
+	const connection = db.transaction(
+		() =>
+			passwordHashOf(db, userId) === passwordHash
+				? startConnection(db, { userId, appId, appName, scope })
+				: undefined,
+		{ behavior: 'immediate' }
+	);
+	if (!connection) return { problem: 'Your password has just changed. Sign in and try again.' };
+	const { id } = connection;
 	let hasCode = false;
 	try {
 		const result = await finish(addresses, exchange, {
@@ -52,7 +65,7 @@ export async function answerApproval(
 		return result;
 	} finally {
 		// Without a code the app can't use the connection.
-		if (!hasCode) endConnection(getDb(), id);
+		if (!hasCode) endConnection(db, id);
 	}
 }
 

@@ -171,3 +171,40 @@ test('Claude can connect and read a day', async () => {
 	expect(await day.text()).toContain('Nothing is logged for this day.');
 	expect(output).not.toContain(access_token);
 });
+
+test('a new key is sent once, with no-store, and opens only /mcp', async () => {
+	const form = { name: 'Laptop', scope: 'log:read', password: PASSWORD };
+	const page = '/settings/connections';
+	const keyIn = async (reply: Response) => /macronaut_[\w-]{43}/.exec(await reply.text())?.[0];
+
+	// Once as a plain form, and once as the page's script sends it.
+	const plain = await post(`${page}?/makeKey`, form, { origin, accept: 'text/html' });
+	const script = { origin, accept: 'application/json', 'x-sveltekit-action': 'true' };
+	const scripted = await post(`${page}?/makeKey`, form, script);
+	const made: string[] = [];
+	for (const reply of [plain, scripted]) {
+		expect(reply.status).toBe(200);
+		expect(reply.headers.get('cache-control')).toBe('no-store');
+		made.push((await keyIn(reply))!);
+	}
+
+	const cookie = [...cookies].map((pair) => pair.join('=')).join('; ');
+	const reloaded = await fetch(origin + page, { headers: { cookie } });
+	expect(await keyIn(reloaded)).toBeUndefined();
+
+	for (const key of made) {
+		const headers = { authorization: `Bearer ${key}`, 'content-type': 'application/json' };
+		const send = (body: string, accept = 'application/json, text/event-stream') =>
+			fetch(`${origin}/mcp`, { method: 'POST', headers: { ...headers, accept }, body });
+		const tools = await send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }));
+		expect(await tools.text()).toContain('read_day');
+
+		// Requests that fail, one of them with the key where it shouldn't be.
+		expect((await send(key)).status).toBe(400);
+		expect((await send('{}', 'text/plain')).status).toBeGreaterThanOrEqual(400);
+		const home = await fetch(origin, { headers, redirect: 'manual' });
+		expect(home.headers.get('location')).toBe('/sign-in');
+		expect(output).not.toContain(key);
+	}
+	expect(output).not.toMatch(/macronaut_[\w-]/);
+});

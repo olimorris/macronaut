@@ -2,7 +2,7 @@
  * Connections: which apps each person has allowed, and the codes and tokens those apps hold. The
  * database has only the hashes of codes and tokens.
  */
-import { and, eq, isNull, lte, or } from 'drizzle-orm';
+import { and, desc, eq, isNull, lte, or } from 'drizzle-orm';
 import { sha256 } from '../auth/tokens.ts';
 import type { Db } from '../db/index.ts';
 import { connections, connectionTokens } from '../db/schema.ts';
@@ -43,6 +43,28 @@ export function startConnection(
 export function endConnection(db: Db, id: string) {
 	db.delete(connections).where(eq(connections.id, id)).run();
 }
+
+/** Ends one of a person's own connections. False if they have no such connection. */
+export function endOwnConnection(db: Db, userId: number, id: string): boolean {
+	if (findConnection(db, id)?.userId !== userId) return false;
+	endConnection(db, id);
+	return true;
+}
+
+/** Ends every connection a person has. */
+export function endAllConnections(db: Db, userId: number) {
+	db.delete(connections).where(eq(connections.userId, userId)).run();
+}
+
+/** A person's connections that haven't ended, newest first. */
+export const listConnections = (db: Db, userId: number): Connection[] =>
+	db
+		.select()
+		.from(connections)
+		.where(eq(connections.userId, userId))
+		.orderBy(desc(connections.createdAt))
+		.all()
+		.filter((connection) => !hasEnded(connection));
 
 /** A connection that hasn't ended. */
 export function findConnection(db: Db, id: string): Connection | undefined {

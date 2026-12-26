@@ -56,11 +56,23 @@ If it's the wrong day, open Macronaut in a browser once. That's how it learns yo
 
 - **Claude can't reach the server**: open `https://macronaut.example.com/.well-known/oauth-protected-resource/mcp` on your phone with Wi-Fi off. You should see a few lines that include your address. If they say connecting apps is turned off, set `ORIGIN`
 - **It works in your browser but not in Claude**: a firewall or a Cloudflare rule that blocks bots can stop Claude connecting. Let [Anthropic's addresses](https://platform.claude.com/docs/en/api/ip-addresses) through
-- **Macronaut says the app can't connect**: only Claude's web, desktop and phone apps can. Claude Code can't yet
+- **Macronaut says the app can't connect**: only Claude's web, desktop and phone apps can. Claude Code [uses a key](connect-claude-code-and-codex.md) instead
 - **The address in Claude is different from `ORIGIN`**: they have to match. Remove the connector and add it again with the right one
 
 ## Stop Claude reading your log
 
-There's no screen in Macronaut for ending a connection yet. Removing the connector in Claude stops you using it there, but Macronaut only ends the connection if Claude tells it to.
+1. In Macronaut, open Settings and press **Manage connections**
+2. Find Claude under **Apps**. It says when it was added and when it was last used
+3. Press **End**
 
-A connection also ends by itself after 90 days without use, or a year after you allowed it. Signing out of Macronaut or changing your password doesn't end it. Removing someone's account does.
+Claude is refused from its next request. To use it again, connect it again. What Claude has already read stays in your chats.
+
+Removing the connector in Claude stops you using it there, but Macronaut only ends the connection if Claude tells it to. So end it in Macronaut too.
+
+A connection also ends:
+
+- After 90 days without use, or a year after you allowed it
+- When your password is reset. That ends all your connections and keys
+- When your account is removed
+
+Signing out of Macronaut doesn't end it, even with "Sign out of all devices".

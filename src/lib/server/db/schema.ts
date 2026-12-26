@@ -214,6 +214,26 @@ export const connectionTokens = sqliteTable(
 	]
 );
 
+/** Keys a person has made for tools that send a fixed token to `/mcp`, such as Codex. */
+export const keys = sqliteTable(
+	'keys',
+	{
+		/** Random, but not a secret: it opens nothing. */
+		id: text('id').primaryKey().$defaultFn(randomUUID),
+		userId: userId(),
+		/** What the person called it. */
+		name: text('name').notNull(),
+		/** The key itself is shown once and never stored, so a copy of the database opens nothing. */
+		tokenHash: text('token_hash').notNull().unique(),
+		/** What it's allowed to do, in the same form as a connection's. */
+		scope: text('scope').notNull(),
+		createdAt: createdAt(),
+		/** Null until it's used. */
+		lastUsedAt: integer('last_used_at', { mode: 'timestamp_ms' })
+	},
+	(t) => [index('keys_user').on(t.userId)]
+);
+
 export const cofidFoods = sqliteTable(
 	'cofid_foods',
 	{ ...food(), code: text('code').notNull().unique() },

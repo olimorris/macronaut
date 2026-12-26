@@ -20,6 +20,12 @@ The Claude app can read your food log and goals, and answer "what have I eaten t
 
 Follow the [Claude guide](docs/guide/connect-claude.md). It hasn't been tested with the real Claude app yet.
 
+## Connect Claude Code and Codex
+
+Claude Code, Codex and other tools that can send a fixed bearer token can read your log with a key. You make one in Settings, under Connections. Your install only has to be reachable from the computer the tool runs on. What a tool reads is sent to Anthropic or OpenAI.
+
+Follow the [Claude Code and Codex guide](docs/guide/connect-claude-code-and-codex.md).
+
 ## Run it locally
 
 You need [Node](https://nodejs.org) 24.7 or later and [Bun](https://bun.sh) (the version in `packageManager` in `package.json`).
@@ -89,7 +95,7 @@ DATABASE_PATH=macronaut.db node scripts/reset-password.ts ann
 
 It asks for the new password. The server can stay running.
 
-The person is signed out on every device. Any wait after too many wrong passwords for their account is cleared too. If they have 2FA on, it stays on.
+The person is signed out on every device. All their [connections and keys](docs/guide/connect-claude-code-and-codex.md#end-a-key) end too, so they have to connect Claude again and make new keys. Any wait after too many wrong passwords for their account is cleared too. If they have 2FA on, it stays on.
 
 ## Turn off 2FA for someone
 

@@ -1,5 +1,6 @@
-/** The MCP server at `/mcp`, where a connected app reads a person's data. */
+/** The MCP server at `/mcp`, where a connected app or a key reads a person's data. */
 import {
+	bearerAuthChallengeResponse,
 	createMcpHandler,
 	McpServer,
 	OAuthError,
@@ -9,15 +10,30 @@ import {
 	type AuthInfo
 } from '@modelcontextprotocol/server';
 import { getDb } from '../db/index.ts';
+import { openWithKey, withoutKeys } from '../keys/keys.ts';
 import { appAddresses, appsAreOff } from '../oauth/address.ts';
 import { openWithAccessToken } from '../oauth/connections.ts';
 import { READ_LOG } from '../oauth/scopes.ts';
 import { dayInput, dayOutput, readDay } from './read-day.ts';
 
-/** Answers a request to `/mcp`. Only a connection's access token opens it, never a session cookie. */
+/**
+ * Answers a request to `/mcp`. Only a key or a connection's access token opens it, never a session
+ * cookie. Keys work whether or not `ORIGIN` is set.
+ */
 export async function answerMcp(request: Request): Promise<Response> {
+	const token = bearerToken(request);
+	const key = token && openWithKey(getDb(), token);
+	if (key) {
+		// Not through `requireBearerAuth`, which refuses anything without an end date.
+		const scopes = key.scope.split(' ');
+		const extra = { userId: key.userId };
+		return handler.fetch(request, {
+			authInfo: { token, clientId: `key:${key.id}`, scopes, extra }
+		});
+	}
+
 	const addresses = appAddresses();
-	if (!addresses) return appsAreOff();
+	if (!addresses) return token ? bearerAuthChallengeResponse(noLongerWorks()) : appsAreOff();
 
 	const auth = await requireBearerAuth({
 		verifier: { verifyAccessToken },
@@ -27,9 +43,15 @@ export async function answerMcp(request: Request): Promise<Response> {
 	return auth instanceof Response ? auth : handler.fetch(request, { authInfo: auth });
 }
 
+const bearerToken = (request: Request) =>
+	/^Bearer +([^\s,]+)/i.exec(request.headers.get('authorization') ?? '')?.[1];
+
+const noLongerWorks = () =>
+	new OAuthError(OAuthErrorCode.InvalidToken, 'This token no longer works');
+
 async function verifyAccessToken(token: string): Promise<AuthInfo> {
 	const opened = openWithAccessToken(getDb(), token);
-	if (!opened) throw new OAuthError(OAuthErrorCode.InvalidToken, 'This token no longer works');
+	if (!opened) throw noLongerWorks();
 	const { connection, details, expiresAt } = opened;
 
 	// An app can ask for a token that does less than its connection, but never more.
@@ -46,7 +68,9 @@ async function verifyAccessToken(token: string): Promise<AuthInfo> {
 
 /** Each request gets its own server, for the person whose token it came with. */
 const handler = createMcpHandler(({ authInfo }) => serverFor(authInfo?.extra?.userId as number), {
-	onerror: (error) => console.error(`An app's request to /mcp failed: ${error.message}`)
+	// The message can quote what was sent, and someone may have put their key in the wrong place.
+	onerror: ({ message }) =>
+		console.error(`An app's request to /mcp failed: ${withoutKeys(message)}`)
 });
 
 function serverFor(userId: number) {
