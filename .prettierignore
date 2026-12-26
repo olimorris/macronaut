@@ -1,0 +1,8 @@
+.orbit/
+.svelte-kit/
+build/
+bun.lock
+assets/
+docs/mockups/
+docs/duo-test/
+docs/ROADMAP.md
