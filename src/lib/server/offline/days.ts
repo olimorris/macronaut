@@ -5,6 +5,8 @@ import type { todayFor } from '#lib/server/goals/today.ts';
 import type { Db } from '#lib/server/db/index.ts';
 import { entriesBetween, entriesForDay, type LogEntry } from '#lib/server/log/entries.ts';
 import { total, totals } from '#lib/server/log/nutrition.ts';
+import { weightUnit } from '#lib/server/weight/unit.ts';
+import { latestWeight } from '#lib/server/weight/weights.ts';
 import { entryLabel } from '#lib/ui/labels.ts';
 import { MEAL_LABELS, MEALS } from '#lib/ui/meals.ts';
 
@@ -21,6 +23,7 @@ export function loadDay(
 	const entries = entriesForDay(db, userId, day);
 	const dayBefore = entriesForDay(db, userId, addDays(day, -1));
 	const goal = goalForDay(db, userId, day);
+	const weight = latestWeight(db, userId);
 	const targets = {
 		calories: goal?.calories ?? null,
 		protein: goal?.protein ?? null,
@@ -52,7 +55,10 @@ export function loadDay(
 						: []
 			};
 		}),
-		...lastWeek(entriesBetween(db, userId, addDays(today, -6), today), today)
+		...lastWeek(entriesBetween(db, userId, addDays(today, -6), today), today),
+		/** The latest of all, whichever day this is. */
+		weight: weight ? { kg: weight.kg, day: weight.day } : null,
+		weightUnit: weightUnit(db, userId)
 	};
 }
 

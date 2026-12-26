@@ -81,12 +81,12 @@ describe('navigation', () => {
 		expect(bottomBar).toBe('Today Add food');
 	});
 
-	test('Foods and Recipes are in the sidebar after Today, and not in the bottom bar', () => {
+	test('Foods, Recipes and Weight are in the sidebar after Today, and not in the bottom bar', () => {
 		const props = { links: appLinks, current: '/settings' };
 		const sidebar = text(render(Sidebar, { props }).body);
 		const bottomBar = text(render(BottomBar, { props }).body);
 
-		expect(sidebar).toBe('Macronaut Today Foods Recipes Settings');
+		expect(sidebar).toBe('Macronaut Today Foods Recipes Weight Settings');
 		expect(bottomBar).toBe('Today Add food');
 	});
 

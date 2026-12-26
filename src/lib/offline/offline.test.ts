@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { setGoal } from '#lib/server/goals/goals.ts';
 import { addLogEntry } from '#lib/server/log/entries.ts';
+import { addWeight } from '#lib/server/weight/weights.ts';
 import {
 	ago,
 	ann,
@@ -71,6 +72,18 @@ test('what AI added still says so, on a phone and on a wide screen', async () =>
 			expect(shown).not.toMatch(/Food 0[^\n]*\s+Added by AI/);
 		}, 20_000);
 	}
+});
+
+test('a saved Today shows the latest weight from when it was saved', async () => {
+	const weight = { userId: ann, day: today, source: 'typed' } as const;
+	addWeight(db, { ...weight, time: '07:05', kg: 80.5 });
+	await use();
+	addWeight(db, { ...weight, time: '07:06', kg: 70 });
+	await site.set('stopped');
+	await reopen();
+
+	await see("You're offline");
+	await see('80.5 kg');
 });
 
 test('the message is announced', async () => {
@@ -165,6 +178,8 @@ test('pages that need the server say so', async () => {
 	await see('Scanning and looking up barcodes needs a connection.');
 	await reopen('/foods');
 	await see('Creating and changing foods needs a connection.');
+	await reopen('/weight');
+	await see('Seeing, adding and correcting weights needs a connection.');
 	await reopen('/settings');
 	await see('Settings need a connection.');
 	await reopen('/settings/two-factor');

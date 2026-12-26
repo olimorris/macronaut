@@ -38,6 +38,7 @@
 		['/scan', 'Scan a barcode', 'Scanning and looking up barcodes needs a connection.'],
 		['/foods', 'Foods', 'Creating and changing foods needs a connection.'],
 		['/meals', 'Saved meals', 'Creating and changing saved meals needs a connection.'],
+		['/weight', 'Weight', 'Seeing, adding and correcting weights needs a connection.'],
 		['/settings', 'Settings', 'Settings need a connection. So does signing out.'],
 		['/', 'Offline', 'This page needs a connection.']
 	];

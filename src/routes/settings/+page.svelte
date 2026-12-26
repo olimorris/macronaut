@@ -20,6 +20,9 @@
 	let mainNumberForm: HTMLFormElement;
 	let mainNumber = $derived(data.mainNumber);
 
+	let weightUnitForm: HTMLFormElement;
+	let weightUnit = $derived(data.weightUnit);
+
 	// The server can't know the choice, so nothing is selected until the page is in the browser.
 	let appearance = $state<Appearance>();
 
@@ -62,6 +65,29 @@
 		/>
 	</form>
 	<p>Shown in the ring on Today. Tap the ring to see the other one.</p>
+</section>
+
+<section>
+	<h2>Weight</h2>
+	<form
+		method="POST"
+		action="?/weightUnit"
+		bind:this={weightUnitForm}
+		{@attach sendForm({ reset: false, onlost: () => (weightUnit = data.weightUnit) })}
+	>
+		<Switch
+			label="Weight"
+			name="weightUnit"
+			options={[
+				{ value: 'kg', label: 'kg' },
+				{ value: 'lb', label: 'Pounds' },
+				{ value: 'st', label: 'Stone and pounds' }
+			]}
+			bind:value={weightUnit}
+			onchange={() => weightUnitForm.requestSubmit()}
+		/>
+	</form>
+	<p>What your weight is shown and typed in. Weights you've saved don't change.</p>
 </section>
 
 <section>

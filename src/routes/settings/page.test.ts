@@ -5,6 +5,7 @@ import { openDatabase, type Db } from '#lib/server/db/index.ts';
 import { addUser } from '#lib/server/db/testing.ts';
 import { goalForDay } from '#lib/server/goals/goals.ts';
 import { mainNumber } from '#lib/server/goals/preferences.ts';
+import { weightUnit } from '#lib/server/weight/unit.ts';
 import type { PageData } from './$types';
 import { actions, load } from './+page.server.ts';
 import Page from './+page.svelte';
@@ -48,6 +49,7 @@ test('Settings has its sections, and a close button that goes home', async () =>
 	expect(body).toMatch(/<h1[^>]*>Settings<\/h1>/);
 	expect([...body.matchAll(/<h2[^>]*>([^<]+)</g)].map((match) => match[1])).toEqual([
 		'Main number',
+		'Weight',
 		'Appearance',
 		'Daily targets',
 		'Connections',
@@ -122,6 +124,17 @@ test('the main number is saved to the account', async () => {
 
 	expect(mainNumber(db, ann)).toBe('eaten');
 	expect((await open()).mainNumber).toBe('eaten');
+});
+
+test('the weight unit starts at kg, and only a known one is saved to the account', async () => {
+	const ben = addUser(db);
+	expect((await open()).weightUnit).toBe('kg');
+
+	await actions.weightUnit(event({ weightUnit: 'st' }));
+	expect(await actions.weightUnit(event({ weightUnit: 'grams' }))).toMatchObject({ status: 400 });
+
+	expect((await open()).weightUnit).toBe('st');
+	expect(weightUnit(db, ben)).toBe('kg');
 });
 
 test('another person sees and changes only their own targets and main number', async () => {

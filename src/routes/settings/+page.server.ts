@@ -7,6 +7,8 @@ import { todayFor } from '#lib/server/goals/today.ts';
 import { parseNumber } from '#lib/ui/format.ts';
 import { TIME_ZONE_COOKIE } from '#lib/ui/time-zone.ts';
 import { hasTwoFactor } from '#lib/server/two-factor/store.ts';
+import { setWeightUnit, weightUnit } from '#lib/server/weight/unit.ts';
+import { WEIGHT_UNITS } from '#lib/ui/weight.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // `locals.user` is set on every page that isn't public. See `src/hooks.server.ts`.
@@ -25,6 +27,7 @@ export const load: PageServerLoad = ({ locals, cookies }) => {
 		today,
 		timeZone,
 		mainNumber: mainNumber(db, id),
+		weightUnit: weightUnit(db, id),
 		targets: {
 			calories: goal?.calories ?? null,
 			protein: goal?.protein ?? null,
@@ -39,6 +42,13 @@ export const actions: Actions = {
 		const value = (await request.formData()).get('mainNumber');
 		if (value !== 'left' && value !== 'eaten') return fail(400);
 		setMainNumber(getDb(), locals.user!.id, value);
+	},
+
+	async weightUnit({ request, locals }) {
+		const value = (await request.formData()).get('weightUnit');
+		const unit = WEIGHT_UNITS.find((unit) => unit === value);
+		if (!unit) return fail(400);
+		setWeightUnit(getDb(), locals.user!.id, unit);
 	},
 
 	async targets({ request, locals, cookies }) {

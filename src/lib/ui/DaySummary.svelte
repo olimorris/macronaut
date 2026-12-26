@@ -3,9 +3,11 @@
 	import { resolve } from '$app/paths';
 	import type { DayData } from '#lib/server/offline/days.ts';
 	import CalorieRing from './CalorieRing.svelte';
-	import { fine } from './format.ts';
+	import ChevronIcon from './ChevronIcon.svelte';
+	import { dateTitle, fine } from './format.ts';
 	import MacroBar from './MacroBar.svelte';
 	import WeekChart from './WeekChart.svelte';
+	import { weightText } from './weight.ts';
 
 	interface Props {
 		data: DayData;
@@ -88,6 +90,21 @@
 		</dl>
 	</details>
 
+	<!-- A day that was never loaded can't say there are none. -->
+	{#if data.weight || !partial}
+		<a class="weight" href={resolve('/weight')}>
+			{#if data.weight}
+				<span>
+					Weight <span class="quiet">{dateTitle(data.weight.day, data.today)}</span>
+				</span>
+				<span class="latest">{weightText(data.weight.kg, data.weightUnit)}</span>
+			{:else}
+				<span>Add your weight</span>
+			{/if}
+			<ChevronIcon direction="right" />
+		</a>
+	{/if}
+
 	<div class="week">
 		<WeekChart days={data.week} average={data.average} {endsToday} />
 	</div>
@@ -135,6 +152,31 @@
 		padding: var(--space-3) 0;
 		color: var(--color-quiet);
 		cursor: pointer;
+	}
+
+	.weight {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		min-height: var(--tap);
+		color: var(--color-text);
+		font-size: var(--text-base);
+		text-decoration: none;
+	}
+
+	.weight > :first-child {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.weight .latest {
+		font-weight: 600;
+		white-space: nowrap;
+	}
+
+	.weight > :global(svg) {
+		flex: none;
+		color: var(--color-quiet);
 	}
 
 	dl {
