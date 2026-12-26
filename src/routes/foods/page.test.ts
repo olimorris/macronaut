@@ -368,7 +368,11 @@ test('the amount panel links to changing only a food that can be changed', async
 
 	// Leaving the saved meal editor would lose the meal being made.
 	const inEditor = { food: found('oat'), label: 'Add to meal', onadd: async () => {} };
-	expect(render(AmountPanel, { props: inEditor }).body).not.toContain('<a');
+	const { body } = render(AmountPanel, { props: inEditor });
+	expect(body).not.toContain('Fix these values');
+	// The credit's links are there, and open a new tab.
+	const links = body.split('<a ').slice(1);
+	expect(links.every((link) => link.split('>')[0].includes('target="_blank"'))).toBe(true);
 });
 
 describe('reading the form', () => {

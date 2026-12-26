@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { readFileSync, writeFileSync } from 'node:fs';
 import adapter from '@sveltejs/adapter-node';
 import type { Adapter } from '@sveltejs/kit';
@@ -23,7 +24,11 @@ export default defineConfig(({ command }) => ({
 			// The dev server has no list of files to keep.
 			serviceWorker: { register: command === 'build' }
 		})
-	]
+	],
+	test: {
+		// Fails any test whose code tries to reach the real Open Food Facts.
+		setupFiles: ['src/lib/server/open-food-facts/no-live-calls.ts']
+	}
 }));
 
 /**

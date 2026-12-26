@@ -9,6 +9,13 @@ import { todayFor } from '#lib/server/goals/today.ts';
 import { addLogEntry, copyEntries, removeEntry } from '#lib/server/log/entries.ts';
 import { eaten, isFoodSource, oftenLogged } from '#lib/server/log/foods.ts';
 import { logMeal } from '#lib/server/meals/index.ts';
+import {
+	lookUp,
+	NoAnswer,
+	refresh,
+	searchOpenFoodFacts
+} from '#lib/server/open-food-facts/index.ts';
+import { readBarcode } from '#lib/ui/barcode.ts';
 import { parseNumber } from '#lib/ui/format.ts';
 import { isMeal, MEALS, type Meal } from '#lib/ui/meals.ts';
 import { TIME_ZONE_COOKIE } from '#lib/ui/time-zone.ts';
@@ -56,6 +63,18 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const refuse = (message: string) => fail(400, { message });
 
+/** Says plainly why Open Food Facts didn't answer, so that it isn't taken for "not found". */
+async function orWhyNot<T>(ask: Promise<T>) {
+	try {
+		return await ask;
+	} catch (error) {
+		if (!(error instanceof NoAnswer)) throw error;
+		return error.reason === 'limited'
+			? fail(429, { message: 'Too many requests to Open Food Facts. Try again in a minute.' })
+			: fail(503, { message: "Open Food Facts isn't answering. Try again later." });
+	}
+}
+
 /** A form field as trimmed text. */
 const reader = (form: FormData) => (name: string) => String(form.get(name) ?? '').trim();
 
@@ -73,6 +92,35 @@ export const actions: Actions = {
 		// The recipe editor searches for ingredients, which can't be recipes.
 		const sources = field('ingredients') ? ingredientSources : undefined;
 		return { foods: searchFoods(getDb(), locals.user!.id, field('q'), { sources }) };
+	},
+
+	/** Finds a food by its barcode. No food means that nobody has it, Open Food Facts included. */
+	async lookup({ locals, request }) {
+		const field = reader(await request.formData());
+		const barcode = readBarcode(field('barcode'));
+		if (!barcode) return refuse("That isn't a barcode. Check the digits, then try again.");
+
+		const offOnly = field('source') === 'off';
+		return orWhyNot(
+			lookUp(getDb(), locals.user!.id, barcode, { offOnly }).then((food) => ({ food, barcode }))
+		);
+	},
+
+	/** Searches Open Food Facts itself, which only happens when someone asks for it. */
+	async searchOff({ request }) {
+		const words = reader(await request.formData())('q').slice(0, 100);
+		if (!words) return refuse('Type what to search for.');
+		return orWhyNot(searchOpenFoodFacts(words).then((matches) => ({ matches })));
+	},
+
+	/** Updates a saved Open Food Facts food for everyone, and returns it. */
+	async refresh({ locals, request }) {
+		const id = Number(reader(await request.formData())('foodId'));
+		return orWhyNot(
+			refresh(getDb(), locals.user!.id, id).then((food) =>
+				food ? { food } : refuse("Open Food Facts doesn't have this food any more.")
+			)
+		);
 	},
 
 	/** Creates a food, and returns it so that an amount of it can be chosen. */

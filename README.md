@@ -2,7 +2,7 @@
 
 A self-hosted nutrition and calorie tracker, to be installed with Docker.
 
-**In development.** So far you can create the admin account, sign in, turn on two-factor sign-in, invite people, see each day's meals and totals, change or remove what's logged, set daily targets, and choose Light, Dark or Match device. You can add food from search, create foods, and fix wrong numbers on Open Food Facts ones. The database holds generic foods.
+**In development.** So far you can create the admin account, sign in, turn on two-factor sign-in, invite people, see each day's meals and totals, change or remove what's logged, set daily targets, and choose Light, Dark or Match device. You can add food from search or by scanning its barcode, create foods, and fix wrong numbers on Open Food Facts ones.
 
 ## Install it
 
@@ -19,6 +19,22 @@ The app saves a full copy of its database every night and keeps the last 14. It 
 Macronaut installs to the home screen on iPhone and Android. Without a connection it still shows your last 7 days, but you can't change anything.
 
 Follow the [phone guide](docs/guide/phone.md). It's been tested in Chrome, but not on a real iPhone yet.
+
+## Scan barcodes
+
+Press Scan on Add food and point your phone at a packet, or type the barcode. The camera needs HTTPS. The first time anyone on your install scans a product, Macronaut looks it up in [Open Food Facts](https://world.openfoodfacts.org) and saves it. After that it comes from your own database. If nobody has the product, you can create it with the barcode filled in.
+
+You can also press "Search Open Food Facts" under your search results. It's never searched while you type.
+
+Your server sends Open Food Facts:
+
+- the barcode or the words you searched for, and which fields it wants back
+- Macronaut's name and version
+- your contact, if you set [`OPEN_FOOD_FACTS_CONTACT`](docs/guide/install.md#open-food-facts)
+
+They also see your server's address, as any site would. They don't get anyone's name, account or log. The camera's picture stays in the browser.
+
+Your whole install can look up 15 products and make 10 searches a minute, which are Open Food Facts' own limits.
 
 ## Connect Claude
 
@@ -149,6 +165,8 @@ Some tests run the built app in Google Chrome, in a separate headless copy with 
 Generic foods come from McCance and Widdowson's [Composition of Foods Integrated Dataset (CoFID) 2021](https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid). Crown copyright. They ship with the app, so there's nothing to download or set up. See [`data/cofid/`](data/cofid/README.md) for what was changed.
 
 Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
+
+Products you scan or search for come from [Open Food Facts](https://world.openfoodfacts.org). Its database is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and its contents under the [Database Contents License](https://opendatacommons.org/licenses/dbcl/1-0/). Your install keeps the ones it has looked up. A few are in `src/lib/server/open-food-facts/responses/`, for the tests. [ADR 0014](docs/adr/0014-barcodes-are-looked-up-on-the-server-and-open-food-facts-foods-are-kept-in-their-own-tables.md) covers what the licence asks, and what we're still unsure of.
 
 ## Licence
 

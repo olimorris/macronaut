@@ -32,6 +32,7 @@ export const pagesWithoutBottomBar: PageRouteId[] = [
 	'/recipes/new',
 	'/recipes/[id]',
 	'/recipes/[id]/edit',
+	'/scan',
 	'/settings',
 	'/today/entry/[id]'
 ];
