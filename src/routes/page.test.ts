@@ -6,6 +6,8 @@ import { addUser } from '#lib/server/db/testing.ts';
 import { setGoal } from '#lib/server/goals/goals.ts';
 import { setMainNumber } from '#lib/server/goals/preferences.ts';
 import { addLogEntry } from '#lib/server/log/entries.ts';
+import { setWeightUnit } from '#lib/server/weight/unit.ts';
+import { addWeight } from '#lib/server/weight/weights.ts';
 import type { PageData } from './$types';
 import { load } from './+page.server.ts';
 import Page from './+page.svelte';
@@ -132,6 +134,22 @@ test('the chart ends today whichever day is open, and averages earlier logged da
 	expect(data.week.map((day) => day.calories)).toEqual([2000, 0, 0, 0, 3000, 0, 100]);
 	expect(data.week.at(-1)?.day).toBe('2026-12-26');
 	expect(data.average).toEqual({ calories: 2500, incomplete: false });
+});
+
+test('shows the latest weight of all in their unit, or a link to add one', async () => {
+	const link = async (path?: string) => {
+		const [, after] = show(await open(path)).body.split('href="/weight"');
+		return text(`<a ${after.split('</a>')[0]}`).trim();
+	};
+	expect(await link()).toBe('Add your weight');
+
+	const weight = { userId: ann, time: '07:05', source: 'typed' } as const;
+	addWeight(db, { ...weight, day: '2025-12-31', kg: 80 });
+	addWeight(db, { ...weight, day: '2025-12-30', kg: 90 });
+	addWeight(db, { ...weight, userId: addUser(db), day: '2026-12-26', kg: 60 });
+	setWeightUnit(db, ann, 'st');
+
+	expect(await link('/?day=2025-12-01')).toBe('Weight Wed 31 December 2025 12 st 8.4 lb');
 });
 
 describe('targets', () => {

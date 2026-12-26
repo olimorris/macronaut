@@ -1,7 +1,9 @@
 import { expect, test, vi } from 'vitest';
+import { allWeights } from '#lib/server/weight/weights.ts';
 import {
 	ago,
 	ann,
+	db,
 	eat,
 	onServer,
 	open,
@@ -74,6 +76,29 @@ test('a changed entry stays as typed', async () => {
 
 	await see("That wasn't saved.");
 	expect(await valueOf('input[name="sugar"]')).toBe('3');
+});
+
+test('a weight stays as typed until it is saved, and then the form starts again at now', async () => {
+	await use();
+	await open('/weight');
+	await page.type('input[name="weight"]', '80.5');
+	await page.$eval('input[name="day"]', (input) => {
+		(input as HTMLInputElement).value = '2026-01-05';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+	});
+	await site.set('stopped');
+	await press('form button[type="submit"]');
+	await see("That wasn't saved.");
+	await site.set('up');
+	await vi.waitFor(async () => expect(await text()).not.toContain("You're offline"), 15_000);
+	expect(await valueOf('input[name="weight"]')).toBe('80.5');
+	expect(await valueOf('input[name="day"]')).toBe('2026-01-05');
+
+	await press('form button[type="submit"]');
+	await see('Weight saved.');
+	expect(allWeights(db, ann)).toMatchObject([{ kg: 80.5, day: '2026-01-05' }]);
+	await vi.waitFor(async () => expect(await valueOf('input[name="day"]')).toBe(today));
+	expect(await valueOf('input[name="weight"]')).toBe('');
 });
 
 test('typed-in calories stay after a failed add', async () => {

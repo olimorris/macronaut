@@ -9,6 +9,7 @@ You need a Linux box with Docker, and to be comfortable with a terminal.
 - **Today**: your meals, calories and macros against your daily targets, and how the week is going
 - **Add food**: search about 2,900 generic UK foods, scan a barcode, type in calories, or create your own
 - **Saved meals and recipes**: log what you eat often in one tap, or a portion of a dish you cooked
+- **Weight**: type it in, and see it over time in kg, pounds, or stone and pounds
 - **Phone**: installs to the home screen. Without a connection it shows your last 7 days, and takes food you often log to send later. See the [phone guide](docs/guide/phone.md), which has been tested in Chrome but not on a real iPhone yet, and the [offline guide](docs/guide/offline.md)
 - **AI, if you want it**: tell Claude or Codex what you ate and it logs it, or ask how your month went
 - **People**: invite others with a one-time link. Each has their own log. Sign-in can ask for a code from an authenticator app
@@ -31,6 +32,10 @@ The [guide index](docs/guide/README.md) lists every guide, including [upgrading]
 ## What's private
 
 Your log is kept on your own box. Macronaut sends no email and no usage statistics. It asks [Open Food Facts](https://world.openfoodfacts.org) about barcodes and searches, and sends what an AI reads to its company once you connect one. The [privacy page](docs/privacy.md) says exactly what, including what Cloudflare can see if you use it.
+
+## Track your weight
+
+Type in your weight and Today shows the latest one. Press it for a chart over time and a history, where you can correct or delete any weight. Each person picks kg, pounds, or stone and pounds in Settings. Changing the unit doesn't change what's saved. [Removing someone's account](docs/guide/people.md#remove-someone) deletes their weights.
 
 ## Scan barcodes
 

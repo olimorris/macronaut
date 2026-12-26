@@ -6,7 +6,7 @@ Open Macronaut once while you're online and signed in, so that it can save what 
 
 ## What works offline
 
-- Looking through the last 7 days, with their entries, targets and totals
+- Looking through the last 7 days, with their entries, targets and totals, and your latest weight from when they were saved
 - Adding the foods listed under "Often at" for each meal, at the usual amount or another one
 - Adding a saved meal. Each of its foods becomes its own entry
 - Adding to a day that isn't saved on the device, such as today when midnight has passed. Only what you add there shows until you're online
@@ -20,6 +20,7 @@ These need a connection, and the app says so:
 - Copying yesterday's meal
 - Creating or changing foods, recipes and saved meals
 - Changing or removing an entry that has been sent
+- Seeing your weight history, and adding, correcting or deleting weights
 - Everything in Settings, including signing out
 
 ## When it sends

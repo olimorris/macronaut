@@ -85,6 +85,10 @@ export const users = sqliteTable(
 		mainNumber: text('main_number', { enum: ['left', 'eaten'] })
 			.notNull()
 			.default('left'),
+		/** What weights are shown and typed in. They're always saved in kg. `st` is stone and pounds. */
+		weightUnit: text('weight_unit', { enum: ['kg', 'lb', 'st'] })
+			.notNull()
+			.default('kg'),
 		/** The IANA time zone their browser last reported, such as Europe/London. Null until then. */
 		timeZone: text('time_zone')
 	},
@@ -399,6 +403,30 @@ export const logEntries = sqliteTable(
 			'log_entries_one_food',
 			sql`(${t.cofidFoodId} is not null) + (${t.offFoodId} is not null) + (${t.createdFoodId} is not null) + (${t.recipeId} is not null) <= 1`
 		)
+	]
+);
+
+/** What people weighed. Only `src/lib/server/weight/` reads and writes these. */
+export const weights = sqliteTable(
+	'weights',
+	{
+		id: text('id').primaryKey().$defaultFn(randomUUID),
+		userId: userId(),
+		kg: real('kg').notNull(),
+		/** The date where the person was, with no time zone, such as 2026-12-26. */
+		day: text('day').notNull(),
+		/** The time there, such as 07:05. */
+		time: text('time').notNull(),
+		/** Whether the person typed it in, or a device such as a scale sent it. */
+		source: text('source', { enum: ['typed', 'device'] }).notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [
+		index('weights_user_day_time').on(t.userId, t.day, t.time),
+		check('weights_kg', sql`${t.kg} > 0`),
+		isDay('weights_day', t.day),
+		check('weights_time', sql`${t.time} is strftime('%H:%M', ${t.time})`),
+		check('weights_source', sql`${t.source} in ('typed', 'device')`)
 	]
 );
 

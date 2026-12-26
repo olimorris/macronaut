@@ -19,6 +19,7 @@ export const links: NavLink[] = [
 	{ href: '/', label: 'Today', places: ['sidebar', 'bottom-bar', 'column'], icon: 'today' },
 	{ href: '/foods', label: 'Foods', places: ['sidebar'] },
 	{ href: '/recipes', label: 'Recipes', places: ['sidebar'] },
+	{ href: '/weight', label: 'Weight', places: ['sidebar'] },
 	{
 		href: '/add',
 		label: 'Add food',
@@ -42,7 +43,8 @@ export const pagesWithoutBottomBar: PageRouteId[] = [
 	'/recipes/[id]/edit',
 	'/scan',
 	'/settings',
-	'/today/entry/[id]'
+	'/today/entry/[id]',
+	'/weight/[id]'
 ];
 
 /** The query that makes "Add food" add to the day on screen, given that day. */

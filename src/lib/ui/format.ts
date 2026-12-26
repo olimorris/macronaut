@@ -39,4 +39,10 @@ export function dayTitle(day: string, length: 'short' | 'long') {
 	return `${part('weekday')} ${part('day')} ${part('month')}`;
 }
 
+/** As `dayTitle`, with the year when it isn't this one. */
+export function dateTitle(day: string, today: string, length: 'short' | 'long' = 'short') {
+	const year = day.slice(0, 4);
+	return dayTitle(day, length) + (year === today.slice(0, 4) ? '' : ` ${year}`);
+}
+
 export const weekday = (day: string, length: 'long' | 'narrow') => parts(day, length)('weekday');

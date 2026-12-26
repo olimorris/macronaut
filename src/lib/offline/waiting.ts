@@ -203,6 +203,8 @@ export function emptyDay(day: string, today: string, newest: DayData | undefined
 				incomplete: false,
 				logged: false
 			})),
-		average: newest?.average ?? null
+		average: newest?.average ?? null,
+		weight: newest?.weight ?? null,
+		weightUnit: newest?.weightUnit ?? 'kg'
 	};
 }
