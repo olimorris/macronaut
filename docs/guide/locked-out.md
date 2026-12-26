@@ -24,9 +24,11 @@ Sign in with your password, then press **Use a recovery code** and enter one of 
 
 Then move 2FA to your new phone:
 
-1. In Settings, press **Manage two-factor**, then **Turn it off**. Enter your password and another recovery code
-2. Press **Set up two-factor**, then **Set up**, and scan the new code with the new phone
-3. Save the new recovery codes
+1. In Settings, press **Manage two-factor**, then **Turn it off**
+2. Enter your password, press **Use a recovery code** and enter another of your codes. Press **Turn off**
+3. Press **Set up**, and scan the QR code with the authenticator app on your new phone
+4. Enter the six digits the app shows, then press **Turn on**
+5. Save the new recovery codes. They're only shown once
 
 A lost phone that was signed in to Macronaut stays signed in. In Settings, press **Sign out of all devices**, then sign in again.
 
@@ -35,7 +37,7 @@ A lost phone that was signed in to Macronaut stays signed in. In Settings, press
 If you still have your authenticator app, make new ones:
 
 1. In Settings, press **Manage two-factor**, then **Make new recovery codes**
-2. Enter your password and a code from the app
+2. Enter your password and a code from the app, then press **Make new codes**
 3. Save the new codes. The old ones stop working
 
 ## Lost both

@@ -236,11 +236,20 @@ You're signed in as the admin, and sign-up closes. To let others in, [invite the
 
 ## Log your first food
 
-1. On Today, press **Add food**
-2. The meal is at the top of the screen. Change it if it's wrong
+On a computer, or any wide screen:
+
+1. On Today, type a food in **Search foods**, such as `banana`, and pick a result
+2. The meal is above the food's name. Change it if it's wrong
+3. Set the amount, or pick a portion such as **1 medium banana**
+4. Press the **Add to breakfast** button under the amount (it names the meal you picked)
+
+On a phone:
+
+1. On Today, tap **Add food**
+2. The meal is at the top of the screen. Tap it to change it
 3. Type a food in **Search foods**, such as `banana`, and tap a result
 4. Set the amount, or tap a portion such as **1 medium banana**
-5. Press **Add to breakfast** (it names the meal you picked)
+5. Tap **Add to breakfast** (it names the meal you picked)
 
 It's now on Today, and counts in the day's totals. Set your daily targets in Settings to see how much you have left.
 
