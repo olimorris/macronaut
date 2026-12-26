@@ -5,11 +5,13 @@ import { openDatabase, type Db } from '#lib/server/db/index.ts';
 import { addUser } from '#lib/server/db/testing.ts';
 import { setGoal } from '#lib/server/goals/goals.ts';
 import { setMainNumber } from '#lib/server/goals/preferences.ts';
-import { addLogEntry } from '#lib/server/log/entries.ts';
+import { isMarkedComplete } from '#lib/server/log/complete.ts';
+import { addLogEntry, entriesForDay, removeEntry, updateEntry } from '#lib/server/log/entries.ts';
 import { setWeightUnit } from '#lib/server/weight/unit.ts';
 import { addWeight } from '#lib/server/weight/weights.ts';
+import Day from '#lib/ui/Day.svelte';
 import type { PageData } from './$types';
-import { load } from './+page.server.ts';
+import { actions, load } from './+page.server.ts';
 import Page from './+page.svelte';
 
 let db: Db;
@@ -219,4 +221,106 @@ test('an empty meal offers to copy it when the day before the one shown has it',
 	expect(data.meals.map((meal) => meal.copy.length)).toEqual([0, 0, 2, 0]);
 	expect(page).toContain("Copy yesterday's dinner");
 	expect(page).not.toContain("Copy yesterday's breakfast");
+});
+
+describe('marking a day complete', () => {
+	const TODAY = '2026-12-26';
+	const PAST = '2026-12-22';
+	const MARKED = 'Day marked complete';
+	const BUTTON = 'Mark day complete';
+
+	type Who = { userId?: number; account?: number };
+	function mark(day: string, complete = true, { userId = ann, account = userId }: Who = {}) {
+		const event = new Device().event('/');
+		event.locals.user = { id: userId, username: 'Ann', role: 'member' };
+		const body = new URLSearchParams({ day, complete: `${complete}`, account: `${account}` });
+		Object.assign(event, { request: new Request(event.url, { method: 'POST', body }) });
+		return actions.mark(event as unknown as Parameters<typeof actions.mark>[0]);
+	}
+
+	const average = async (path?: string) => (await open(path)).average?.calories;
+
+	test.each([
+		['today', TODAY, '/'],
+		['a past day', PAST, `/?day=${PAST}`]
+	])('%s says so once marked, and can be undone', async (_, day, path) => {
+		const page = async () => text(show(await open(path)).body);
+		const before = await page();
+		expect(before).toContain(BUTTON);
+		expect(before).not.toContain(MARKED);
+
+		await mark(day);
+		expect(await page()).toMatch(/Day marked complete\s+Undo/);
+		expect(await page()).not.toContain(BUTTON);
+		const other = day === TODAY ? PAST : TODAY;
+		expect(text(show(await open(`/?day=${other}`)).body)).not.toContain(MARKED);
+
+		await mark(day, false);
+		expect(await page()).toBe(before);
+	});
+
+	test('the day stays complete when its food is added to, changed or removed', async () => {
+		await mark(TODAY);
+		add(TODAY);
+		const [{ id }] = entriesForDay(db, ann, TODAY);
+		expect((await open()).markedComplete).toBe(true);
+		updateEntry(db, ann, id, { nutrition: { calories: null } });
+		// A total with an unknown value is still incomplete: that's a separate thing.
+		expect(await open()).toMatchObject({
+			markedComplete: true,
+			totals: { calories: { incomplete: true } }
+		});
+		removeEntry(db, ann, id);
+		expect((await open()).markedComplete).toBe(true);
+	});
+
+	test('today counts in the average only while it is marked, whichever day is open', async () => {
+		add('2026-12-24', { calories: 3000 });
+		add(TODAY, { calories: 1000 });
+
+		for (const path of ['/', '/?day=2026-12-01']) {
+			expect(await average(path)).toBe(3000);
+			await mark(TODAY);
+			expect(await average(path)).toBe(2000);
+			await mark(TODAY, false);
+			expect(await average(path)).toBe(3000);
+		}
+	});
+
+	test('a mark on a past or empty day leaves the average alone', async () => {
+		add('2026-12-23', { calories: 1000 });
+		add('2026-12-24', { calories: 3000 });
+		await mark('2026-12-24');
+		await mark('2026-12-25');
+		await mark(TODAY);
+
+		expect(await average()).toBe(2000);
+	});
+
+	test('a later day has no button and is refused, but a mark left on one can be undone', async () => {
+		const later = '2026-12-27';
+		expect(text(show(await open(`/?day=${later}`)).body)).not.toContain(BUTTON);
+		expect(await mark(later)).toMatchObject({ status: 400 });
+		expect(isMarkedComplete(db, ann, later)).toBe(false);
+
+		vi.setSystemTime(new Date('2026-12-27T11:00:00Z'));
+		await mark(later);
+		vi.setSystemTime(new Date('2026-12-26T11:00:00Z'));
+		await mark(later, false);
+		expect(isMarkedComplete(db, ann, later)).toBe(false);
+	});
+
+	test('a page left open by someone else changes nothing', async () => {
+		const ben = addUser(db);
+
+		expect(await mark(TODAY, true, { userId: ben, account: ann })).toMatchObject({ status: 400 });
+
+		expect([ann, ben].map((id) => isMarkedComplete(db, id, TODAY))).toEqual([false, false]);
+	});
+
+	test('a day that was never saved on the device says nothing about it', async () => {
+		const props = { data: await open(), account: String(ann), saved: true, partial: true };
+
+		expect(text(render(Day, { props }).body)).not.toMatch(/mark(ed|ing)/i);
+	});
 });

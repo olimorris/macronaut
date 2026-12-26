@@ -9,6 +9,7 @@ import {
 	disconnect,
 	eat,
 	emptyLogs,
+	kept,
 	page,
 	press,
 	reopen,
@@ -198,4 +199,35 @@ test('copying and searching on Today say so too', async () => {
 	await page.setViewport({ width: 1200, height: 900 });
 	await see('Searching for food needs a connection.');
 	expect(await page.$$('main input, main button:not([aria-label*="Show calories"])')).toEqual([]);
+});
+
+test('a day is marked complete on Today, and still says so offline, where it cannot change', async () => {
+	const MARK = '.mark button';
+	await use();
+	await press('a[aria-label="Previous day"]');
+	await see(title(ago(1)));
+	await press(MARK);
+	await see('Day marked complete');
+	await reopen(`/?day=${ago(1)}`);
+	await see('Day marked complete');
+	await press(MARK);
+	await see('Mark day complete');
+	await press(MARK);
+	await see('Day marked complete');
+	// The device takes its copy just after the page has the answer.
+	await vi.waitFor(async () => {
+		const days = (await kept()).days?.days as { day: string; markedComplete: boolean }[];
+		expect(days.filter((one) => one.markedComplete).map((one) => one.day)).toEqual([ago(1)]);
+	}, 20_000);
+
+	await site.set('stopped');
+	await reopen(`/?day=${ago(1)}`);
+	await see('Day marked complete');
+	await see('Undoing this needs a connection');
+	expect(await page.$(MARK)).toBeNull();
+	await press('a[aria-label="Next day"]');
+	await see(title(today));
+	await see('Marking a day complete needs a connection');
+	expect(await text()).not.toContain('Day marked complete');
+	expect(await page.$(MARK)).toBeNull();
 });
