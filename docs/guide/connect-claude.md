@@ -15,16 +15,16 @@ This hasn't been tested with the real Claude app yet. It's been tested with a st
 
   Without it, connecting apps is off, and `docker compose logs app` says so. The rest of Macronaut still works
 
-- What Claude reads is sent to Anthropic. That's the days you ask about, with what you ate, the totals and your goals. When it searches, it's also the foods, recipes and saved meals it finds. Anthropic sees what Claude logs too
+- What Claude reads is sent to Anthropic. That's the days you ask about, with what you ate, the totals and your goals. If you ask about your weight, it's your weights and their dates too. When it searches, it's also the foods, recipes and saved meals it finds. Anthropic sees what Claude logs too
 
 ## What you can allow
 
 You pick one when you connect:
 
-- **Read only**: Claude can read your log, goals and saved meals, and search the foods in Macronaut. It can't add, change or remove anything
+- **Read only**: Claude can read your log, goals, saved meals and weight, and search the foods in Macronaut. It can't add, change or remove anything
 - **Read and add**: Claude can also add to your log, change and remove entries, and create foods. That includes entries you added yourself. Everyone on your Macronaut can find the foods it creates
 
-It can't change your goals, delete foods or touch your account with either.
+It can't add or change your weight, change your goals, delete foods or touch your account with either.
 
 ## Add it on the web
 
@@ -46,7 +46,7 @@ These steps are for the Free, Pro, Max and Ultra plans. On Team and Enterprise, 
 7. Check that the page names Claude, your account and `claude.ai`
 8. Pick **Read only** or **Read and add**, then press **Allow**. Read only is selected to start with
 
-You're sent back to Claude, and it's connected. Each person who uses your Macronaut does this with their own Claude account, and only ever sees their own log.
+You're sent back to Claude, and it's connected. Each person who uses your Macronaut does this with their own Claude account, and only ever sees their own log and weight.
 
 ## Use it on your phone
 
@@ -79,10 +79,14 @@ To look back:
 - "How am I doing this month?"
 - "How often did I go over my calories last week?"
 - "What do I eat most?"
+- "How is my weight going this month?"
+- "Is what I'm eating showing in my weight?"
 
 Claude looks for what you ate in Macronaut first, and Macronaut works out the numbers. If nothing matches, it can log its own estimate. Everything it adds says "Added by AI" on Today, and an estimate says so too. Check what it logged, because it can pick the wrong food or amount. You can change or remove any of it in Macronaut.
 
 Macronaut also works out the averages for a week or a month. Today is left out of them, because it isn't finished. Days with nothing logged don't lower them.
+
+For your weight, it works out the change from the first to the last one in the period. Today's counts. It uses the unit you picked in Settings. With fewer than two weights, there's no change to show.
 
 ## Check the answer
 

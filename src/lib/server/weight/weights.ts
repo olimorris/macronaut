@@ -3,7 +3,7 @@
  * say whose weights. Everything here is limited to that person, so someone else's weight ID finds
  * nothing.
  */
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, between, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { Db } from '../db/index.ts';
 import { weights } from '../db/schema.ts';
 
@@ -30,6 +30,10 @@ export const allWeights = (db: Db, userId: number): Weight[] => newestFirst(db, 
 export const latestWeight = (db: Db, userId: number): Weight | undefined =>
 	newestFirst(db, userId).limit(1).get();
 
+/** The weights from one day to another, both included, newest first. */
+export const weightsBetween = (db: Db, userId: number, from: string, to: string): Weight[] =>
+	newestFirst(db, userId, between(weights.day, from, to)).all();
+
 /** One weight for each day that has any, its latest. Takes them newest first, and gives oldest first. */
 export function latestOfEachDay<T extends { day: string }>(newestFirst: T[]): T[] {
 	return newestFirst.filter(({ day }, index) => day !== newestFirst[index - 1]?.day).reverse();
@@ -54,11 +58,11 @@ export function removeWeight(db: Db, userId: number, id: string): boolean {
 	return db.delete(weights).where(owned(userId, id)).run().changes > 0;
 }
 
-const newestFirst = (db: Db, userId: number) =>
+const newestFirst = (db: Db, userId: number, within?: SQL) =>
 	db
 		.select()
 		.from(weights)
-		.where(eq(weights.userId, userId))
+		.where(and(eq(weights.userId, userId), within))
 		// Two can have the same minute. Then the one added last is the newest.
 		.orderBy(desc(weights.day), desc(weights.time), sql`rowid desc`);
 
