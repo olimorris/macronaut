@@ -1,19 +1,27 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import type { NavLink } from './navigation';
 
 	let { links, current }: { links: NavLink[]; current: string | null } = $props();
+
+	// From Today, "Add food" adds to the day on screen.
+	const query = (href: string) =>
+		href === '/add' && current === '/' ? `?day=${page.data.day}` : '';
 </script>
 
 <nav class="bottom-bar phone-only" aria-label="Main">
 	{#each links.filter((link) => link.places.includes('bottom-bar')) as link (link.href)}
+		<!-- Built with `resolve`, then given its query. -->
+		<!-- eslint-disable svelte/no-navigation-without-resolve -->
 		<a
-			href={resolve(link.href as '/')}
+			href={resolve(link.href as '/') + query(link.href)}
 			class={{ prominent: link.prominent }}
 			aria-current={link.href === current ? 'page' : undefined}
 		>
 			{link.label}
 		</a>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	{/each}
 </nav>
 

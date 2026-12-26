@@ -172,3 +172,17 @@ test("shows none of another person's entries or targets", async () => {
 	expect(data.hasGoal).toBe(false);
 	expect(data.average).toBeNull();
 });
+
+test('an empty meal offers to copy it when the day before the one shown has it', async () => {
+	add('2026-12-20', { meal: 'dinner' });
+	add('2026-12-20', { meal: 'dinner' });
+	add('2026-12-20', { meal: 'breakfast' });
+	add('2026-12-21', { meal: 'breakfast' });
+
+	const data = await open('/?day=2026-12-21');
+	const page = text(show(data).body);
+
+	expect(data.meals.map((meal) => meal.copy.length)).toEqual([0, 0, 2, 0]);
+	expect(page).toContain("Copy yesterday's dinner");
+	expect(page).not.toContain("Copy yesterday's breakfast");
+});

@@ -7,18 +7,26 @@
 		detail?: string;
 		/** A value or button at the end of the row. */
 		end?: Snippet;
+		/** Makes the words a button. */
+		onclick?: () => void;
 	}
 
-	let { title, detail, end }: Props = $props();
+	let { title, detail, end, onclick }: Props = $props();
 </script>
 
+{#snippet words()}
+	<span class="title">{title}</span>
+	{#if detail}
+		<span class="detail">{detail}</span>
+	{/if}
+{/snippet}
+
 <div class="row">
-	<div class="words">
-		<span class="title">{title}</span>
-		{#if detail}
-			<span class="detail">{detail}</span>
-		{/if}
-	</div>
+	{#if onclick}
+		<button type="button" class="words" {onclick}>{@render words()}</button>
+	{:else}
+		<div class="words">{@render words()}</div>
+	{/if}
 	{@render end?.()}
 </div>
 
@@ -41,6 +49,14 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-1);
+	}
+
+	button {
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(--color-text);
+		text-align: left;
 	}
 
 	.title {

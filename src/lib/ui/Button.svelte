@@ -24,6 +24,8 @@
 		HTMLAttributes<HTMLElement> & {
 			/** With an `href` it's a link, otherwise a button. */
 			href?: PageRouteId;
+			/** Put after a link's address, such as `?day=2026-12-26`. */
+			query?: string;
 			type?: HTMLButtonAttributes['type'];
 			disabled?: boolean;
 			children: Snippet;
@@ -35,6 +37,7 @@
 		tinted = false,
 		label,
 		href,
+		query = '',
 		type = 'button',
 		disabled,
 		class: extra,
@@ -46,7 +49,8 @@
 </script>
 
 {#if href !== undefined}
-	<a aria-label={label} {...rest} href={resolve(href as '/')} class={classes}>
+	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
+	<a aria-label={label} {...rest} href={resolve(href as '/') + query} class={classes}>
 		{@render children()}
 	</a>
 {:else}

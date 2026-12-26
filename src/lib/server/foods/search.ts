@@ -45,3 +45,22 @@ export function searchFoods(
 		.slice(0, limit)
 		.map((match) => match.result);
 }
+
+/** The food with this ID in a source, as the person should see it. */
+export function foodFinder(db: Db, userId: number, sources = foodSources) {
+	// Each source is only read once, however many of its foods are asked for.
+	const read = new Map<string, SourceFood[]>();
+
+	return (sourceName: string, id: number): FoodResult | undefined => {
+		const source = sources.find((source) => source.name === sourceName);
+		if (!source) return;
+		let foods = read.get(sourceName);
+		if (!foods) read.set(sourceName, (foods = source.foods(db, userId)));
+		const food = foods.find((food) => food.id === id);
+		if (!food) return;
+		const portions = source
+			.portions(db, [id])
+			.map(({ name, multiplier }) => ({ name, multiplier }));
+		return { source: sourceName, ...food, portions };
+	};
+}

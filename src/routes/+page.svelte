@@ -1,9 +1,18 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
+	import type { FoodResult } from '#lib/server/foods/search.ts';
+	import AmountPanel from '#lib/ui/AmountPanel.svelte';
+	import Button from '#lib/ui/Button.svelte';
 	import CalorieRing from '#lib/ui/CalorieRing.svelte';
 	import ChevronIcon from '#lib/ui/ChevronIcon.svelte';
+	import CloseIcon from '#lib/ui/CloseIcon.svelte';
+	import FoodSearch from '#lib/ui/FoodSearch.svelte';
 	import { dayTitle, fine, whole } from '#lib/ui/format.ts';
+	import { addToLog } from '#lib/ui/log.svelte.ts';
 	import MacroBar from '#lib/ui/MacroBar.svelte';
+	import { MEAL_LABELS, mealAt, MEALS, type Meal } from '#lib/ui/meals.ts';
+	import Notice from '#lib/ui/Notice.svelte';
 	import { settingsLink } from '#lib/ui/navigation.ts';
 	import SettingsIcon from '#lib/ui/SettingsIcon.svelte';
 	import TimeZone from '#lib/ui/TimeZone.svelte';
@@ -35,6 +44,54 @@
 	const amount = (entry: Entry) =>
 		entry.amount === null ? '' : `${fine(entry.amount)} ${entry.amountUnit}`;
 
+	// The wide screen's search bar. The meal is the device's to pick, so it waits for the browser.
+	let meal = $state<Meal | null>(null);
+	let query = $state('');
+	let picked = $state<FoodResult | null>(null);
+	/** The meal whose copy is waiting for the server. */
+	let copying = $state<Meal | null>(null);
+
+	// A new search puts the panel away, so the matches can be seen.
+	$effect(() => {
+		if (typeof query === 'string') picked = null;
+	});
+
+	onMount(() => {
+		meal = mealAt(new Date());
+	});
+
+	async function addPicked(amount: number) {
+		const food = picked!;
+		const added = await addToLog({
+			action: 'add',
+			day: data.day,
+			meal: meal!,
+			what: food.name,
+			fields: [
+				['source', food.source],
+				['foodId', String(food.id)],
+				['amount', String(amount)]
+			]
+		});
+		if (added) {
+			picked = null;
+			query = '';
+		}
+	}
+
+	async function copy({ meal, label, copy }: (typeof data.meals)[number]) {
+		copying = meal;
+		await addToLog({
+			action: 'copy',
+			day: data.day,
+			meal,
+			what: `yesterday's ${label.toLowerCase()}`,
+			fields: copy.map((id) => ['from', id]),
+			count: copy.length
+		});
+		copying = null;
+	}
+
 	let dayHref = $derived((day: string) => `${resolve('/')}?day=${day}`);
 	let firstWithEntries = $derived(data.meals.find((meal) => meal.entries.length > 0)?.meal);
 </script>
@@ -44,6 +101,24 @@
 </svelte:head>
 
 <TimeZone known={data.timeZone} />
+
+{#snippet amountPanel()}
+	<div class="picked">
+		<div class="picked-controls">
+			<select aria-label="Meal" bind:value={meal}>
+				{#each MEALS as option (option)}
+					<option value={option}>{MEAL_LABELS[option]}</option>
+				{/each}
+			</select>
+			<Button variant="round" label="Close" onclick={() => (picked = null)}>
+				<CloseIcon />
+			</Button>
+		</div>
+		{#key `${picked!.source}-${picked!.id}`}
+			<AmountPanel food={picked!} meal={meal!} onadd={addPicked} />
+		{/key}
+	</div>
+{/snippet}
 
 <!-- The links below are all built with `resolve`, then given their query. -->
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
@@ -131,9 +206,16 @@
 	<div class="meals phone-only">
 		{#each data.meals as meal (meal.meal)}
 			{#if meal.entries.length === 0}
-				<div class="meal">
-					<h2>{meal.label}</h2>
-					<p class="quiet">Nothing logged yet</p>
+				<div class="meal blank">
+					<div>
+						<h2>{meal.label}</h2>
+						<p class="quiet">Nothing logged yet</p>
+					</div>
+					{#if meal.copy.length > 0}
+						<Button variant="outlined" disabled={copying !== null} onclick={() => copy(meal)}>
+							Copy yesterday
+						</Button>
+					{/if}
 				</div>
 			{:else}
 				<details class="meal">
@@ -164,6 +246,20 @@
 	</div>
 
 	<div class="tables wide-only">
+		<div class="finder">
+			<FoodSearch
+				bind:query
+				onpick={(food) => (picked = food)}
+				instead={picked && meal ? amountPanel : undefined}
+			>
+				{#snippet beside()}
+					<Button size="large" href="/add" query="?day={data.day}{meal ? `&meal=${meal}` : ''}">
+						{meal ? `Add to ${MEAL_LABELS[meal].toLowerCase()}` : 'Add food'}
+					</Button>
+				{/snippet}
+			</FoodSearch>
+		</div>
+
 		{#each data.meals as meal (meal.meal)}
 			<section>
 				<div class="title">
@@ -175,7 +271,14 @@
 					{/if}
 				</div>
 				{#if meal.entries.length === 0}
-					<p class="empty quiet">Nothing logged yet</p>
+					<div class="empty">
+						<p class="quiet">Nothing logged yet</p>
+						{#if meal.copy.length > 0}
+							<Button variant="outlined" disabled={copying !== null} onclick={() => copy(meal)}>
+								Copy yesterday's {meal.label.toLowerCase()}
+							</Button>
+						{/if}
+					</div>
 				{:else}
 					<table>
 						<thead class={{ 'visually-hidden': meal.meal !== firstWithEntries }}>
@@ -211,6 +314,8 @@
 		{/each}
 	</div>
 </div>
+
+<Notice day={data.day} />
 
 <style>
 	header {
@@ -380,8 +485,56 @@
 		font-size: var(--text-logo);
 	}
 
+	.blank {
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+	}
+
+	.blank > div {
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+	}
+
+	.finder,
+	.picked {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
+	}
+
+	.picked {
+		padding: var(--space-5);
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-large);
+	}
+
+	.picked-controls {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+	}
+
+	select {
+		min-height: var(--tap);
+		padding: 0 var(--space-3);
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-small);
+		background: var(--color-bg);
+		color: var(--color-text);
+		font: inherit;
+	}
+
 	.empty {
-		padding: var(--space-4) 18px;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		min-height: 4.25rem;
+		padding: var(--space-3) var(--space-3) var(--space-3) 18px;
 		border-radius: var(--radius-medium);
 		background: var(--color-soft);
 	}
