@@ -13,17 +13,23 @@
 
 	const uid = $props.id();
 
-	let status = $state('');
+	/** How the last copy went, and what was copied. It says nothing about any other text. */
+	let last = $state<{ text: string; result: string }>();
+	let status = $derived(last?.text === text ? last.result : '');
 	let code: HTMLElement;
 
 	async function copyText() {
+		const copied = text;
 		try {
-			await navigator.clipboard.writeText(text);
-			status = 'Copied.';
+			await navigator.clipboard.writeText(copied);
+			last = { text: copied, result: 'Copied.' };
 		} catch {
 			// Browsers can refuse, and only offer this over HTTPS.
 			getSelection()?.selectAllChildren(code);
-			status = "Your browser didn't allow copying. The text is selected, so copy it yourself.";
+			last = {
+				text: copied,
+				result: "Your browser didn't allow copying. The text is selected, so copy it yourself."
+			};
 		}
 	}
 </script>
