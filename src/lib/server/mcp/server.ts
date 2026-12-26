@@ -34,6 +34,7 @@ import {
 	logFoodInput,
 	logOutput
 } from './log-food.ts';
+import { markDay, markInput, markOutput } from './mark-day.ts';
 import { dayInput, dayOutput, readDay } from './read-day.ts';
 import { readSummary, summaryInput, summaryOutput } from './read-summary.ts';
 import { readWeight, weightInput, weightOutput } from './read-weight.ts';
@@ -110,9 +111,10 @@ const INSTRUCTIONS =
 	'whether one caused the other. ';
 
 const CAN_ADD =
-	'To log food, find it with search_foods and log it with log_food. Only if nothing matches, log ' +
-	'your own estimate with log_estimate. Afterwards, tell the person what was logged and which day ' +
-	'and meal it went to.';
+	'To log food, find it with search_foods and log it with log_food. Only if nothing it ' +
+	'finds is what was eaten, log your own estimate with log_estimate. Afterwards, tell the person ' +
+	'what was logged and which day and meal it went to. When they say they have finished logging a ' +
+	'day, mark it with mark_day_complete.';
 
 const CAN_ONLY_READ =
 	'This connection can only read, so the tools that add, change or remove will be refused. To allow ' +
@@ -137,6 +139,8 @@ const READS = {
 };
 /** Sending the same call twice adds nothing the second time. */
 const ADDS = { ...READS, readOnlyHint: false };
+/** Undoing a mark loses nothing, because it can be set again. */
+const MARKS = ADDS;
 const CREATES = { ...ADDS, idempotentHint: false };
 const CHANGES = { ...ADDS, destructiveHint: true };
 
@@ -196,10 +200,13 @@ function serverFor(userId: number, canAdd: boolean) {
 	register('read', 'read_summary', {
 		title: 'Sum up a period',
 		description:
-			"Sums up this person's food log from one date to another, such as a week or a month: averages " +
-			'per logged day, days over and under goal, how calories split between macros, and the foods ' +
-			'logged most. Use this instead of reading each day and adding up yourself. Days with nothing ' +
-			'logged are counted apart. When an average is incomplete, or a day is one it cannot tell, say so.',
+			"Sums up this person's food log from one date to another, such as a week or a month: each " +
+			"logged day's figures and goals, averages, days over and under goal, how calories split " +
+			'between macros, and the foods logged most. Averages and goal counts are given for all logged ' +
+			'days, and again for only the days the person marked complete. Say which you are using. A day ' +
+			"that isn't marked may still have everything logged, so don't call it incomplete. Use this " +
+			'instead of reading each day and adding up yourself. Days with nothing logged are counted ' +
+			'apart. When a total or an average is incomplete, or a day is one it cannot tell, say so.',
 		input: summaryInput,
 		output: summaryOutput,
 		annotations: READS,
@@ -251,12 +258,27 @@ function serverFor(userId: number, canAdd: boolean) {
 		description:
 			"Adds something to this person's log with your own estimate of its nutrition, for when " +
 			'search_foods finds nothing that fits. It searches for the name first. If anything matches, ' +
-			'it saves nothing and returns the matches. Leave out any value you cannot estimate, and it is ' +
+			'it saves nothing and returns the matches with a noneFitCode. If one of them is what was ' +
+			'eaten, use log_food. Only if none is, send the same call again with that code, and the ' +
+			'estimate is saved. Leave out any value you cannot estimate, and it is ' +
 			'saved as unknown. The entry is marked as an estimate.',
 		input: estimateInput,
 		output: estimateOutput,
 		annotations: ADDS,
 		run: logEstimate
+	});
+
+	register('add', 'mark_day_complete', {
+		title: 'Mark a day complete',
+		description:
+			"Marks a day of this person's log complete, or undoes it. Use it when they say they've " +
+			'finished logging a day, such as "that\'s me done for today", or ask to undo it. Never use ' +
+			"it because you assume a day is finished. It's only a mark: food can still be added " +
+			'afterwards. Leave the date out for today.',
+		input: markInput,
+		output: markOutput,
+		annotations: MARKS,
+		run: markDay
 	});
 
 	register('add', 'create_food', {

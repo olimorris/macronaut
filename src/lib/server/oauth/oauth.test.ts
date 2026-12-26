@@ -12,6 +12,7 @@ import {
 	createdFoods,
 	users
 } from '../db/schema.ts';
+import { isMarkedComplete } from '../log/complete.ts';
 import { addLogEntry, entriesForDay } from '../log/entries.ts';
 import { addWeight } from '../weight/weights.ts';
 import { eq, sql } from 'drizzle-orm';
@@ -449,13 +450,15 @@ describe('the permissions an app asks for', () => {
 		const { id } = db.insert(createdFoods).values(food).returning().get();
 		const saved = () => ({
 			entries: entriesForDay(db, user.id, '2026-12-26'),
-			foods: db.select().from(createdFoods).all()
+			foods: db.select().from(createdFoods).all(),
+			complete: isMarkedComplete(db, user.id, '2026-12-26')
 		});
 		const before = saved();
 		const [{ id: entryId }] = before.entries;
 		const calls: [string, object][] = [
 			['log_food', { callId: 'call-0001', id: `created-${id}`, amount: 100, meal: 'lunch' }],
 			['log_estimate', { callId: 'call-0002', name: 'Stew', calories: 300, meal: 'lunch' }],
+			['mark_day_complete', { complete: true }],
 			['create_food', { name: 'Oat bar', unit: 'g' }],
 			['edit_entry', { entryId, meal: 'dinner' }],
 			['remove_entry', { entryId }]

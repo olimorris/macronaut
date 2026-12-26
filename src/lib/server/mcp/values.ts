@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import { MEALS } from '../../ui/meals.ts';
 import { isDay } from '../goals/days.ts';
+import type { Targets } from '../goals/goals.ts';
 import type { LogEntry } from '../log/entries.ts';
 import { NUTRIENTS, type Nutrient, type Nutrition } from '../log/nutrition.ts';
 
@@ -27,6 +28,19 @@ export const eachNutrient = <T>(value: (nutrient: Nutrient) => T) => each(NUTRIE
 
 /** The numbers that a person can have a goal for. */
 export const GOALS = ['calories', 'protein', 'carbs', 'fat'] as const;
+
+const target = z.union([z.number(), z.literal('not set')]);
+
+export const goalsOutput = z.union([
+	z.object(each(GOALS, () => target)),
+	z.literal('No goal is set for this day')
+]);
+
+/** The goals for a day, given the one that applied on it. */
+export function describeGoals(goal: Targets | undefined): z.infer<typeof goalsOutput> {
+	if (!goal || GOALS.every((name) => goal[name] === null)) return 'No goal is set for this day';
+	return each(GOALS, (name) => goal[name] ?? 'not set');
+}
 
 export const date = z.string().refine(isDay, 'Use a real date written as YYYY-MM-DD');
 

@@ -1,15 +1,29 @@
 import { z } from 'zod';
 import type { Db } from '../db/index.ts';
 import { addDays, countDays } from '../goals/days.ts';
-import { goalForDay } from '../goals/goals.ts';
+import { goalForDay, type Targets } from '../goals/goals.ts';
 import { todayFor } from '../goals/today.ts';
+import { markedCompleteBetween } from '../log/complete.ts';
 import { entriesBetween, type LogEntry } from '../log/entries.ts';
 import { mostLogged } from '../log/foods.ts';
 import { total } from '../log/nutrition.ts';
-import { date, each, GOALS, known, round, totalOutput, UNITS } from './values.ts';
+import {
+	date,
+	describeGoals,
+	each,
+	GOALS,
+	goalsOutput,
+	known,
+	round,
+	totalOutput,
+	UNITS
+} from './values.ts';
 
 /** How many of the most-logged foods it lists. */
 const MOST_LOGGED = 10;
+
+/** How many days it lists. Any calendar month fits. */
+const MOST_DAYS = 31;
 
 export const summaryInput = z
 	.object({
@@ -21,19 +35,11 @@ export const summaryInput = z
 const count = z.number().int();
 
 const NOTHING = 'Nothing is logged on the finished days of this period';
+const NONE_MARKED = 'No logged day in this period is marked complete';
 
-export const summaryOutput = z.object({
-	from: z.string(),
-	to: z.string(),
-	units: z.string(),
-	days: z
-		.object({
-			finished: count.describe('Days in the period before today. Everything below is about these.'),
-			logged: count,
-			nothingLogged: count.describe('Left out of the averages and the goal counts')
-		})
-		.describe('Today and later days are not counted here'),
-	averagePerLoggedDay: z.union([
+const figuresOutput = z.object({
+	days: count.describe('How many days these figures cover'),
+	averagePerDay: z.union([
 		z.object(
 			each(GOALS, () =>
 				z.object({
@@ -60,7 +66,39 @@ export const summaryOutput = z.object({
 				})
 			)
 		)
-		.describe('How many logged days were over or under the goal that applied on that day'),
+		.describe('How many of these days were over or under the goal that applied on that day')
+});
+
+export const summaryOutput = z.object({
+	from: z.string(),
+	to: z.string(),
+	units: z.string(),
+	days: z
+		.object({
+			finished: count.describe(
+				"Days in the period before today, and today too once it's marked complete. Everything " +
+					'below is about these.'
+			),
+			logged: count,
+			nothingLogged: count.describe('Left out of the list, the averages and the goal counts')
+		})
+		.describe('Later days are not counted here, and nor is today until it is marked complete'),
+	loggedDays: z
+		.array(
+			z.object({
+				date: z.string(),
+				...each(GOALS, () => totalOutput),
+				goals: goalsOutput.describe('The goals that applied on this day'),
+				markedComplete: z
+					.boolean()
+					.describe('True when the person said they had finished logging this day')
+			})
+		)
+		.describe(`The most recent logged days, up to ${MOST_DAYS}, oldest first`),
+	allLoggedDays: figuresOutput.describe('For every logged day, marked complete or not'),
+	markedCompleteDays: z
+		.union([figuresOutput, z.literal(NONE_MARKED)])
+		.describe('The same, for only the logged days that the person marked complete'),
 	macroSplit: z
 		.object({
 			proteinPercent: known,
@@ -81,7 +119,8 @@ export const summaryOutput = z.object({
 		})
 		.optional()
 		.describe(
-			'Today so far, when the period includes it. It is not finished, so it is kept apart.'
+			'Today so far, when the period includes it and it is not marked complete. It is kept apart ' +
+				'from everything above except the most-logged foods.'
 		),
 	notes: z.array(z.string())
 });
@@ -99,39 +138,43 @@ export function readSummary(
 	const upToToday = to < today ? to : today;
 
 	const all = entriesBetween(db, userId, from, upToToday);
-	const finished = all.filter((entry) => entry.day !== today);
-	const days = Map.groupBy(finished, (entry) => entry.day);
-	const finishedDays = countDays(from, lastFinished);
+	const marked = markedCompleteBetween(db, userId, from, upToToday);
+	const hasToday = from <= today && today <= to;
+	const todayApart = hasToday && !marked.has(today);
 
-	const averages = each(GOALS, (nutrient) => {
-		const { value, incomplete } = totalOf(finished, nutrient);
-		return { value: value === 'unknown' ? value : round(value / days.size), incomplete };
-	});
-
-	const against = each(GOALS, () => ({
-		over: 0,
-		under: 0,
-		exactlyOn: 0,
-		cannotTell: 0,
-		noGoal: 0
-	}));
-	for (const [day, entries] of days) {
-		const goal = goalForDay(db, userId, day);
-		for (const nutrient of GOALS) {
-			against[nutrient][verdict(entries, nutrient, goal?.[nutrient] ?? null)]++;
-		}
-	}
+	const counted = todayApart ? all.filter((entry) => entry.day !== today) : all;
+	const finished = countDays(from, lastFinished) + (hasToday && !todayApart ? 1 : 0);
+	const days = [...Map.groupBy(counted, (entry) => entry.day)]
+		.map(([day, entries]) => ({
+			day,
+			entries,
+			goal: goalForDay(db, userId, day),
+			markedComplete: marked.has(day)
+		}))
+		.sort((a, b) => (a.day < b.day ? -1 : 1));
+	const markedDays = days.filter(({ markedComplete }) => markedComplete);
 
 	const notes = [];
 	if (from > today) notes.push('This period has not started yet.');
 	else if (to > today) notes.push('Days after today are left out.');
-	if (from <= today && today <= to) {
-		notes.push('Today is not finished, so it is left out of the averages and the goal counts.');
+	if (todayApart) {
+		notes.push(
+			'Today is not marked complete, so it is given apart, and left out of the averages and the ' +
+				'goal counts.'
+		);
 	}
-	const incomplete = days.size > 0 ? GOALS.filter((name) => averages[name].incomplete) : [];
+	const unlisted = days.length - MOST_DAYS;
+	if (unlisted > 0) {
+		notes.push(
+			`Only the most recent ${MOST_DAYS} logged days are listed. The averages and counts also ` +
+				`cover the earlier ones, and this many were left out of the list: ${unlisted}.`
+		);
+	}
+	const incomplete = GOALS.filter((name) => totalOf(counted, name).incomplete);
 	if (incomplete.length > 0) {
 		notes.push(
-			`These averages are incomplete, because some entries have no value: ${incomplete.join(', ')}.`
+			'These averages for all logged days are incomplete, because some entries have no value: ' +
+				`${incomplete.join(', ')}.`
 		);
 	}
 
@@ -139,14 +182,16 @@ export function readSummary(
 		from,
 		to,
 		units: UNITS,
-		days: {
-			finished: finishedDays,
-			logged: days.size,
-			nothingLogged: finishedDays - days.size
-		},
-		averagePerLoggedDay: days.size > 0 ? averages : NOTHING,
-		daysAgainstGoal: against,
-		macroSplit: macroSplit(finished),
+		days: { finished, logged: days.length, nothingLogged: finished - days.length },
+		loggedDays: days.slice(-MOST_DAYS).map(({ day, entries, goal, markedComplete }) => ({
+			date: day,
+			...each(GOALS, (nutrient) => totalOf(entries, nutrient)),
+			goals: describeGoals(goal),
+			markedComplete
+		})),
+		allLoggedDays: figuresFor(days),
+		markedCompleteDays: markedDays.length > 0 ? figuresFor(markedDays) : NONE_MARKED,
+		macroSplit: macroSplit(counted),
 		mostLogged: mostLogged(all)
 			.slice(0, MOST_LOGGED)
 			.map(({ source, foodId, name, times }) => ({
@@ -154,23 +199,51 @@ export function readSummary(
 				name: name ?? 'unknown',
 				times
 			})),
-		...(from <= today &&
-			today <= to && {
-				today: {
-					date: today,
-					totals: each(GOALS, (nutrient) =>
-						totalOf(
-							all.filter((entry) => entry.day === today),
-							nutrient
-						)
+		...(todayApart && {
+			today: {
+				date: today,
+				totals: each(GOALS, (nutrient) =>
+					totalOf(
+						all.filter((entry) => entry.day === today),
+						nutrient
 					)
-				}
-			}),
+				)
+			}
+		}),
 		notes
 	};
 }
 
 type Goal = (typeof GOALS)[number];
+
+interface LoggedDay {
+	entries: LogEntry[];
+	goal: Targets | undefined;
+}
+
+/** The averages and goal counts for some logged days. */
+function figuresFor(days: LoggedDay[]): z.infer<typeof figuresOutput> {
+	const entries = days.flatMap((day) => day.entries);
+	const daysAgainstGoal = each(GOALS, () => ({
+		over: 0,
+		under: 0,
+		exactlyOn: 0,
+		cannotTell: 0,
+		noGoal: 0
+	}));
+	for (const { entries, goal } of days) {
+		for (const nutrient of GOALS) {
+			daysAgainstGoal[nutrient][verdict(entries, nutrient, goal?.[nutrient] ?? null)]++;
+		}
+	}
+	if (days.length === 0) return { days: 0, averagePerDay: NOTHING, daysAgainstGoal };
+
+	const averagePerDay = each(GOALS, (nutrient) => {
+		const { value, incomplete } = totalOf(entries, nutrient);
+		return { value: value === 'unknown' ? value : round(value / days.length), incomplete };
+	});
+	return { days: days.length, averagePerDay, daysAgainstGoal };
+}
 
 /** Unknown only if every value is. */
 function totalOf(entries: LogEntry[], nutrient: Goal) {

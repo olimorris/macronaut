@@ -6,6 +6,7 @@ import { cofidFoods, createdFoods, offFoods } from '../db/schema.ts';
 import { addUser } from '../db/testing.ts';
 import { saveFix } from '../foods/manage.ts';
 import { createKey } from '../keys/keys.ts';
+import { isMarkedComplete, setMarkedComplete } from '../log/complete.ts';
 import { addLogEntry, entriesBetween, entriesForDay, findEntry } from '../log/entries.ts';
 import { deleteMeal, findMeal, saveMeal } from '../meals/index.ts';
 import { appFetch, ORIGIN } from '../oauth/testing.ts';
@@ -142,6 +143,7 @@ describe('permission', () => {
 		const calls: Record<string, object> = {
 			log_food: riceCall(),
 			log_estimate: estimateCall(),
+			mark_day_complete: { complete: true },
 			create_food: { name: 'Oat bar', unit: 'g' },
 			edit_entry: { entryId, meal: 'dinner' },
 			remove_entry: { entryId }
@@ -158,6 +160,7 @@ describe('permission', () => {
 		}
 
 		expect(everything()).toEqual(before);
+		expect(isMarkedComplete(db, ann, TODAY)).toBe(false);
 		expect(db.select().from(createdFoods).all()).toEqual([]);
 		expect(client.getInstructions()).toContain('can only read');
 		// The same calls work with the other permission, so that was why they were refused.
@@ -198,6 +201,7 @@ describe('permission', () => {
 			search_foods: 'read,repeats',
 			log_food: 'repeats',
 			log_estimate: 'repeats',
+			mark_day_complete: 'repeats',
 			create_food: '',
 			edit_entry: 'destroys,repeats',
 			remove_entry: 'destroys,repeats'
@@ -456,6 +460,91 @@ describe('log_estimate', () => {
 	test("another person's saved meal is not a match", async () => {
 		savedMeal(ben, 'Mystery stew');
 		expect((await call('log_estimate', estimateCall())).data.result).toBe('logged');
+	});
+
+	const RICE = { name: 'Boiled rice' };
+
+	/** What a first call for a name comes back with. */
+	const codeFor = async (name: string, userId = ann) =>
+		(await call('log_estimate', estimateCall({ name }), userId)).data.noneFitCode as string;
+
+	test('saves over a match once it is sent the code that came with it, and only once', async () => {
+		const first = await call('log_estimate', estimateCall(RICE));
+		const { noneFitCode } = first.data;
+		expect(first.data.notes.join()).toMatch(/log_food.*only if none/i);
+		expect(everything()).toEqual([[], []]);
+
+		const again = estimateCall({ ...RICE, noneFitCode });
+		expect((await call('log_estimate', again)).data).toMatchObject({
+			result: 'logged',
+			entries: [{ name: 'Boiled rice', calories: 450, isEstimate: true, addedByAi: true }]
+		});
+		expect((await call('log_estimate', again)).data.result).toBe('already logged');
+
+		expect(entriesForDay(db, ann, TODAY)).toMatchObject([
+			{ name: 'Boiled rice', isEstimate: true, addedBy: 'ai', cofidFoodId: null }
+		]);
+	});
+
+	test.each([
+		['made up', async () => 'none of them fit'],
+		['for another name', () => codeFor('rice')],
+		['for another person', () => codeFor(RICE.name, ben)],
+		[
+			'from before something else matched',
+			async () => {
+				const code = await codeFor(RICE.name);
+				savedMeal(ann, 'Boiled rice and peas');
+				return code;
+			}
+		]
+	])('a code that is %s saves nothing, and returns the matches', async (_, code) => {
+		const noneFitCode = await code();
+		expect(noneFitCode).toBeTruthy();
+
+		const { data } = await call('log_estimate', estimateCall({ ...RICE, noneFitCode }));
+
+		expect(data.result).toMatch(/^not logged/);
+		expect(data.matches.foods).toMatchObject([{ id: `cofid-${rice}` }]);
+		expect(everything()).toEqual([[], []]);
+	});
+});
+
+describe('mark_day_complete', () => {
+	test("marks the person's today or a given day, undoes it, and can be sent twice", async () => {
+		const YESTERDAY = '2026-12-25';
+		for (const complete of [true, true, false, false]) {
+			const { data } = await call('mark_day_complete', { complete });
+			expect(data).toEqual({ date: TODAY, markedComplete: complete });
+			expect(isMarkedComplete(db, ann, TODAY)).toBe(complete);
+		}
+
+		const { data } = await call('mark_day_complete', { complete: true, date: YESTERDAY });
+		expect(data).toEqual({ date: YESTERDAY, markedComplete: true });
+		expect(isMarkedComplete(db, ann, TODAY)).toBe(false);
+	});
+
+	test("never changes or shows another person's mark", async () => {
+		eat(ann);
+		setMarkedComplete(db, ben, TODAY, true);
+
+		expect((await call('mark_day_complete', { complete: true, userId: ben })).isError).toBe(true);
+		await call('mark_day_complete', { complete: false });
+		const { data } = await call('read_summary', { from: TODAY, to: TODAY });
+
+		expect(isMarkedComplete(db, ben, TODAY)).toBe(true);
+		expect(data.loggedDays).toEqual([]);
+		expect(data.markedCompleteDays).toMatch(/^No logged day/);
+	});
+
+	test('a later day cannot be marked, but a mark left on one can be undone', async () => {
+		const date = '2026-12-27';
+		expect((await call('mark_day_complete', { complete: true, date })).isError).toBe(true);
+		expect(isMarkedComplete(db, ann, date)).toBe(false);
+
+		setMarkedComplete(db, ann, date, true);
+		await call('mark_day_complete', { complete: false, date });
+		expect(isMarkedComplete(db, ann, date)).toBe(false);
 	});
 });
 
