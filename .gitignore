@@ -1,2 +1,18 @@
 docs/duo-test
 docs/mockups
+
+node_modules
+
+# SvelteKit and Vite output
+/.svelte-kit
+/build
+vite.config.ts.timestamp-*
+
+# Env
+.env
+.env.*
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db
