@@ -3,6 +3,7 @@ import {
 	ago,
 	ann,
 	eat,
+	onServer,
 	open,
 	page,
 	press,
@@ -87,7 +88,7 @@ test('typed-in calories stay after a failed add', async () => {
 	expect(await valueOf('form input[inputmode="decimal"]')).toBe('321');
 });
 
-test('a saved meal that fails to add says so, and the list stays', async () => {
+test('a saved meal added as the connection drops waits on the device', async () => {
 	await use();
 	await open('/meals/new');
 	await press('.ways button:last-child');
@@ -101,7 +102,11 @@ test('a saved meal that fails to add says so, and the list stays', async () => {
 	await site.set(502);
 	await press('button[aria-label="Add Usual breakfast"]');
 
-	await see("Couldn't save.");
+	await see('1 waiting to send');
 	await see("You're offline");
-	expect(await text()).toContain('Usual breakfast');
+	expect(onServer(ann)).toEqual([]);
+
+	await site.set('up');
+	await vi.waitFor(() => expect(onServer(ann)).toMatchObject([{ calories: 300 }]), 20_000);
+	await vi.waitFor(async () => expect(await text()).not.toContain('waiting to send'), 20_000);
 });

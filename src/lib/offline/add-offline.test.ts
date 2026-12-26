@@ -1,0 +1,237 @@
+import type { Page } from 'puppeteer-core';
+import { expect, test, vi } from 'vitest';
+import { saveMeal } from '#lib/server/meals/index.ts';
+import {
+	ago,
+	ann,
+	db,
+	eat,
+	eatOften,
+	onServer,
+	open,
+	page,
+	press,
+	queued,
+	reopen,
+	see,
+	site,
+	startApp,
+	text,
+	title,
+	today,
+	use
+} from './testing.ts';
+
+/** Adding without a connection, and sending it once there is one. */
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+startApp();
+
+const SOON = { timeout: 20_000, interval: 50 };
+const gone = (words: string) =>
+	vi.waitFor(async () => expect(await text()).not.toContain(words), SOON);
+const stored = (entries: object[], day = today) =>
+	vi.waitFor(() => expect(onServer(ann, day)).toMatchObject(entries), SOON);
+
+/** Adds an often-logged food at its usual amount. */
+async function add(name: string, query = '?meal=breakfast') {
+	await open(`/add${query}`);
+	await press(`button[aria-label="Add ${name}"]`);
+}
+
+/** Moves the clock of a page that's about to open, by whole days. */
+const later = (days: number) => (page: Page) =>
+	page.evaluateOnNewDocument((days) => {
+		const Real = Date;
+		const moved = days * 24 * 60 * 60 * 1000;
+		globalThis.Date = class extends Real {
+			constructor(...args: []) {
+				super(...((args.length ? args : [Real.now() + moved]) as []));
+			}
+		} as DateConstructor;
+	}, days);
+
+test('a food added offline shows in Today, survives closing the app, and is stored once', async () => {
+	eat(ann, today, 'Toast', 230);
+	eatOften(ann, 'Flat white');
+	// Add food is never opened first.
+	await use();
+	await site.set('stopped');
+	await reopen();
+	await press('nav[aria-label="Main"] a[href^="/add"]');
+	await see('You can add foods you often log');
+	await page.waitForSelector('select[aria-label="Meal"]');
+	await page.select('select[aria-label="Meal"]', 'breakfast');
+	await press('button[aria-label="Add Flat white"]');
+
+	await see('1 waiting to send');
+	await see('330');
+	await reopen();
+	await see('1 waiting to send');
+	await page.setViewport({ width: 1200, height: 900 });
+	await see('Waiting to send');
+	await see('330 kcal');
+	// The food's fat isn't known.
+	await see('Incomplete');
+
+	await site.set('up');
+	await stored([
+		{ name: 'Toast' },
+		{ name: 'Flat white', meal: 'breakfast', amount: 200, calories: 100, fat: null }
+	]);
+	await gone('Waiting to send');
+	await see('330 kcal');
+	await reopen();
+	await see('Toast, Flat white');
+	expect(onServer(ann)).toHaveLength(2);
+});
+
+test('another amount can be added, at another meal', async () => {
+	eatOften(ann, 'Oat latte', 'dinner');
+	await use();
+	await site.set(502);
+	await open('/add?meal=dinner');
+	await see('Oat latte');
+	await page.evaluate(() =>
+		[...document.querySelectorAll('button')]
+			.find((button) => button.textContent!.includes('200 ml'))!
+			.click()
+	);
+	await press('button[aria-label="More"]');
+	await press('form button[type="submit"]');
+	await see('1 waiting to send');
+
+	await site.set('up');
+	await stored([{ meal: 'dinner', amount: 210, calories: 105 }]);
+});
+
+test('a saved meal waits as one entry for each of its foods', async () => {
+	const milk = eatOften(ann, 'Oat milk');
+	saveMeal(db, ann, {
+		name: 'Usual',
+		items: [
+			{ kind: 'food', source: 'created', foodId: milk, amount: 100 },
+			{
+				kind: 'typed',
+				name: 'Muffin',
+				amount: null,
+				amountUnit: null,
+				...{ calories: 300, protein: null, carbs: null, fat: null },
+				...{ saturatedFat: null, sugar: null, fibre: null, salt: 1 },
+				isEstimate: true
+			}
+		]
+	});
+	await use();
+	await site.set('stopped');
+	await reopen('/meals?meal=lunch');
+	await press('button[aria-label="Add Usual"]');
+	await see('2 waiting to send');
+
+	await site.set('up');
+	await stored([
+		{ name: 'Oat milk', meal: 'lunch', amount: 100, calories: 50, createdFoodId: milk },
+		{ name: 'Muffin', meal: 'lunch', amount: null, calories: 300, salt: 1, isEstimate: true }
+	]);
+	await gone('waiting to send');
+});
+
+test('a day that was never loaded can be opened and added to', async () => {
+	eatOften(ann, 'Espresso');
+	await use();
+	await site.set('stopped');
+	await reopen('/', later(1));
+	await see(title(ago(-1)));
+	await press('nav[aria-label="Main"] a[href^="/add"]');
+	await page.waitForSelector('select[aria-label="Meal"]');
+	await page.select('select[aria-label="Meal"]', 'breakfast');
+	await press('button[aria-label="Add Espresso"]');
+
+	await see('1 waiting to send');
+	await see(title(ago(-1)));
+	expect(await queued()).toMatchObject([{ day: ago(-1) }]);
+});
+
+test('an entry keeps its day and meal when sent on a later day from another time zone', async () => {
+	eatOften(ann, 'Cortado', 'snacks');
+	await use();
+	await site.set('stopped');
+	await add('Cortado', '?meal=snacks');
+	await see('1 waiting to send');
+
+	await site.set('up');
+	await reopen('/', async (page) => {
+		await page.emulateTimezone('Pacific/Kiritimati');
+		await later(3)(page);
+	});
+	await stored([{ name: 'Cortado', day: today, meal: 'snacks' }]);
+});
+
+test('if the connection drops before the server saves, it is sent when that returns', async () => {
+	eatOften(ann, 'Mocha');
+	await use();
+	await open('/add?meal=breakfast');
+	await site.set('silent');
+	await press('button[aria-label="Add Mocha"]');
+	// Still being sent when the app is closed.
+	await vi.waitFor(() => expect(site.requests.join()).toContain('GET /health'), SOON);
+	await vi.waitFor(async () => expect(await queued()).toHaveLength(1), SOON);
+	expect(onServer(ann)).toEqual([]);
+
+	await site.set('up');
+	await reopen();
+	await stored([{ name: 'Mocha' }]);
+	await gone('waiting to send');
+});
+
+/** Adds a food that the server stores, and loses the answer. */
+async function loseTheAnswer(name: string) {
+	await open('/add?meal=breakfast');
+	const answer = site.hold('/api/entries');
+	await press(`button[aria-label="Add ${name}"]`);
+	await answer.answered;
+	await site.set('stopped');
+	answer.release();
+	expect(onServer(ann)).toMatchObject([{ name }]);
+	await see('1 waiting to send');
+}
+
+test('if it drops after the server saves, the entry is stored and shown once', async () => {
+	eatOften(ann, 'Macchiato');
+	await use();
+	await loseTheAnswer('Macchiato');
+
+	await site.set('up');
+	await vi.waitFor(async () => expect((await queued())[0]?.state).not.toBe('waiting'), SOON);
+	await gone('waiting to send');
+	await reopen();
+	await see('Macchiato');
+	expect(onServer(ann)).toHaveLength(1);
+	expect((await text()).match(/Macchiato/g)).toHaveLength(1);
+});
+
+test("removing one the server may have removes the server's copy too", async () => {
+	eatOften(ann, 'Ristretto');
+	await use();
+	await loseTheAnswer('Ristretto');
+	await press('button[aria-label="Remove Ristretto"]');
+	// The message that it was added goes too.
+	await gone('Ristretto');
+
+	await site.set('up');
+	await stored([]);
+	await reopen();
+	await see('Nothing logged yet');
+	expect(await text()).not.toContain('Ristretto');
+});
+
+test('one that was never sent can be removed offline', async () => {
+	eatOften(ann, 'Lungo');
+	await use();
+	await site.set('stopped');
+	await add('Lungo');
+	await see('1 waiting to send');
+	await press('button[aria-label="Remove Lungo"]');
+	await gone('waiting to send');
+	expect(await queued()).toEqual([]);
+});

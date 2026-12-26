@@ -2,8 +2,14 @@
 import { ACCOUNT_HEADER } from './format.ts';
 import { readDays } from './store.ts';
 
-export const connection = $state<{ offline: boolean; updatedAt: number | null }>({
+export const connection = $state<{
+	offline: boolean;
+	updatedAt: number | null;
+	busy: boolean;
+}>({
 	offline: false,
+	/** Set while something on an offline page would be lost by opening the page again. */
+	busy: false,
 	/** When the saved days were last updated, if there are any. */
 	updatedAt: null
 });
@@ -15,15 +21,20 @@ export async function lostConnection() {
 	connection.offline = true;
 }
 
-/** Whether Macronaut itself answers. A proxy or a Wi-Fi sign-in page doesn't count. */
-export async function canReachServer() {
+/**
+ * The account that's signed in, or `NOBODY`. Undefined if Macronaut itself doesn't answer: a proxy
+ * or a Wi-Fi sign-in page doesn't count.
+ */
+export async function askWho(): Promise<string | undefined> {
 	try {
 		const reply = await fetch('/health', {
 			cache: 'no-store',
 			signal: AbortSignal.timeout(10_000)
 		});
-		return reply.ok && reply.headers.has(ACCOUNT_HEADER);
+		return (reply.ok && reply.headers.get(ACCOUNT_HEADER)) || undefined;
 	} catch {
-		return false;
+		return undefined;
 	}
 }
+
+export const canReachServer = async () => (await askWho()) !== undefined;

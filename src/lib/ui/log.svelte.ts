@@ -2,7 +2,9 @@
 import { deserialize } from '$app/forms';
 import { goto, invalidateAll } from '$app/navigation';
 import { resolve } from '$app/paths';
-import { lostConnection } from '#lib/offline/connection.svelte.ts';
+import { connection, lostConnection } from '#lib/offline/connection.svelte.ts';
+import { entriesOf, keepEntries, removeEntries, sendWaiting } from '#lib/offline/send.svelte.ts';
+import type { ToLog } from '#lib/offline/waiting.ts';
 import { MEAL_LABELS, type Meal } from './meals.ts';
 import { makeSender, type Fields, type Post } from './sender.ts';
 
@@ -21,12 +23,22 @@ const send = makeSender(post);
 
 /** What just happened, for `Notice.svelte`. */
 export const notice = $state<{
-	added: { day: string; ids: string[]; text: string } | null;
+	added: {
+		/** Whose log it went to. Nobody else is told. */
+		account?: string;
+		day: string;
+		ids: string[];
+		text: string;
+		/** It was saved on this device first, so it can be undone without a connection. */
+		kept?: boolean;
+	} | null;
 	problem: string | null;
 }>({ added: null, problem: null });
 
 interface Add {
 	action: 'add' | 'copy' | 'saved';
+	/** Who's adding it, from the page's own data. The server refuses it from anyone else. */
+	account?: string;
 	day: string;
 	meal: Meal;
 	/** What was added, such as "Lentil dal". */
@@ -34,12 +46,24 @@ interface Add {
 	fields?: Fields;
 	/** How many entries it makes. */
 	count?: number;
+	/** Given for what can wait on this device: often-logged foods and saved meals. */
+	items?: ToLog[];
 }
 
-/** Returns true once it's saved, with the page's data up to date. */
-export async function addToLog({ action, day, meal, what, fields = [], count = 1 }: Add) {
+/** How long to stay on the page for the server to answer, for what's already on this device. */
+const BRIEFLY = 1500;
+
+/**
+ * Returns true once it's saved. That's on this device if `items` is given, and otherwise on the
+ * server, with the page's data up to date.
+ */
+export async function addToLog(add: Add) {
+	const { action, account, day, meal, what, fields = [], count = 1 } = add;
 	notice.problem = null;
-	const sent = await send(action, [['day', day], ['meal', meal], ...fields], count);
+	if (await addToDevice(add)) return true;
+
+	const whose: Fields = account === undefined ? [] : [['account', account]];
+	const sent = await send(action, [...whose, ['day', day], ['meal', meal], ...fields], count);
 	if (!sent.ok) {
 		notice.problem = sent.message;
 		// Otherwise the problem would show with an Undo for the add before it.
@@ -51,13 +75,41 @@ export async function addToLog({ action, day, meal, what, fields = [], count = 1
 		return false;
 	}
 	notice.added = {
+		account,
 		day,
 		ids: sent.ids,
 		// A copy's `what` already names the meal.
-		text:
-			action === 'copy' ? `Added ${what}` : `Added ${what} to ${MEAL_LABELS[meal].toLowerCase()}`
+		text: action === 'copy' ? `Added ${what}` : addedText(what, meal)
 	};
 	await invalidateAll();
+	return true;
+}
+
+const addedText = (what: string, meal: Meal) =>
+	`Added ${what} to ${MEAL_LABELS[meal].toLowerCase()}`;
+
+/**
+ * Saves what's added on this device, then starts sending it. Returns false if it can't be: the
+ * browser may not allow storage, and then it has to go straight to the server.
+ */
+async function addToDevice({ account, day, meal, what, items }: Add) {
+	if (!account || !items) return false;
+	let ids: string[];
+	try {
+		ids = await keepEntries({ account, day, meal }, items);
+	} catch {
+		return false;
+	}
+	notice.added = { account, day, ids, text: addedText(what, meal), kept: true };
+
+	if (!connection.offline) {
+		await Promise.race([sendWaiting(), new Promise((done) => setTimeout(done, BRIEFLY))]);
+	}
+	const added = entriesOf(account).filter((entry) => ids.includes(entry.id));
+	// Today shows why, so it shouldn't also say that it was added.
+	if (added.some((entry) => entry.state === 'refused')) notice.added = null;
+	// Asks the browser not to clear these to save space.
+	if (added.some((entry) => entry.state === 'waiting')) void navigator.storage?.persist?.();
 	return true;
 }
 
@@ -66,8 +118,15 @@ export async function undoLastAdd() {
 	if (!added) return;
 	notice.problem = null;
 
+	const ids = added.kept ? await removeEntries(added.ids).catch(() => added.ids) : added.ids;
+	if (ids.length === 0) {
+		if (notice.added === added) notice.added = null;
+		return;
+	}
+
 	const body = new FormData();
-	for (const id of added.ids) body.append('id', id);
+	if (added.account !== undefined) body.append('account', added.account);
+	for (const id of ids) body.append('id', id);
 	const result = await post('undo', body).catch(() => null);
 
 	if (result?.type !== 'success') {

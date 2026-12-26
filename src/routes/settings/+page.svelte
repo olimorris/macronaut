@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import SignOut from '#lib/offline/SignOut.svelte';
 	import { readAppearance, setAppearance, type Appearance } from '#lib/ui/appearance.ts';
 	import Button from '#lib/ui/Button.svelte';
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
@@ -105,15 +106,7 @@
 <section>
 	<h2>Account</h2>
 	<p>Signed in as {data.username}.</p>
-	<!-- Plain forms, so the browser reloads and keeps nothing the person had open. -->
-	<div class="buttons">
-		<form method="POST" action="?/signOut">
-			<Button type="submit" variant="outlined">Sign out</Button>
-		</form>
-		<form method="POST" action="?/signOutEverywhere">
-			<Button type="submit" variant="outlined">Sign out of all devices</Button>
-		</form>
-	</div>
+	<SignOut account={data.account} />
 </section>
 
 <section>

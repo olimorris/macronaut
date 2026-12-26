@@ -3,6 +3,8 @@
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { connection } from '#lib/offline/connection.svelte.ts';
+	import { entriesOf } from '#lib/offline/send.svelte.ts';
+	import { withWaiting, type ShownEntry } from '#lib/offline/waiting.ts';
 	import type { FoodResult } from '#lib/server/foods/search.ts';
 	import type { DayData } from '#lib/server/offline/days.ts';
 	import AmountPanel from './AmountPanel.svelte';
@@ -15,21 +17,42 @@
 	import { addToLog } from './log.svelte.ts';
 	import MacroBar from './MacroBar.svelte';
 	import { MEAL_LABELS, mealAt, MEALS, type Meal } from './meals.ts';
+	import RefusedElsewhere from './RefusedElsewhere.svelte';
+	import WaitingEntry from './WaitingEntry.svelte';
 	import WeekChart from './WeekChart.svelte';
 
 	interface Props {
 		data: DayData;
-		/** Shown from the device, without the server. Nothing can be changed. */
+		/** Whose day it is, to add what they have waiting on this device. */
+		account: string;
+		/** Shown from the device, without the server. Only what's waiting can be changed. */
 		saved?: boolean;
+		/** When a saved day was loaded, in milliseconds. */
+		savedAt?: number;
+		/** The day was never loaded, so only what's waiting on this device is known. */
+		partial?: boolean;
 		/** False when a saved week no longer ends today. */
 		endsToday?: boolean;
 	}
 
-	let { data, saved = false, endsToday = true }: Props = $props();
+	let {
+		data: loaded,
+		account,
+		saved = false,
+		savedAt,
+		partial = false,
+		endsToday = true
+	}: Props = $props();
+
+	// Worked out again each time the server sends the day.
+	let loadedAt = $derived.by(() => savedAt ?? (loaded && Date.now()));
+	let data = $derived(withWaiting(loaded, entriesOf(account), loadedAt));
+	// A meal with nothing here may still have something on the server.
+	let meals = $derived(data.meals.filter((meal) => !partial || meal.entries.length > 0));
 
 	let offline = $derived(saved || connection.offline);
 
-	type Entry = DayData['meals'][number]['entries'][number];
+	type Entry = ShownEntry;
 
 	// Tapping the ring swaps it for now. It doesn't change the setting.
 	let showEaten = $derived(data.showEaten);
@@ -50,12 +73,25 @@
 	const COLUMNS = ['Food', 'Amount', 'kcal', 'Protein', 'Carbs', 'Fat'];
 
 	const name = (entry: Entry) => entry.name ?? 'Typed-in calories';
+
+	/** Said beside a meal's foods, because a phone shows them without their entries. */
+	function unsent(entries: Entry[]) {
+		const count = (state: string) =>
+			entries.filter(({ waiting }) => waiting?.state === state).length;
+		const [waiting, refused] = [count('waiting'), count('refused')];
+		return [
+			waiting > 0 && `${waiting} waiting to send`,
+			refused > 0 && `${refused} couldn't be saved`
+		]
+			.filter(Boolean)
+			.join(', ');
+	}
+
 	const amount = (entry: Entry) =>
 		entry.amount === null ? '' : `${fine(entry.amount)} ${entry.amountUnit}`;
 
 	/** How many of a meal's entries AI added, for a phone, where the entries are folded away. */
-	const byAi = ({ entries }: DayData['meals'][number]) =>
-		entries.filter((entry) => entry.addedByAi).length;
+	const byAi = (entries: Entry[]) => entries.filter((entry) => entry.addedByAi).length;
 
 	// The wide screen's search bar. The meal is the device's to pick, so it waits for the browser.
 	let meal = $state<Meal | null>(null);
@@ -77,6 +113,7 @@
 		const food = picked!;
 		const added = await addToLog({
 			action: 'add',
+			account,
 			day: data.day,
 			meal: meal!,
 			what: food.name,
@@ -92,10 +129,11 @@
 		}
 	}
 
-	async function copy({ meal, label, copy }: DayData['meals'][number]) {
+	async function copy({ meal, label, copy }: { meal: Meal; label: string; copy: string[] }) {
 		copying = meal;
 		await addToLog({
 			action: 'copy',
+			account,
 			day: data.day,
 			meal,
 			what: `yesterday's ${label.toLowerCase()}`,
@@ -111,7 +149,7 @@
 	let firstWithEntries = $derived(data.meals.find((meal) => meal.entries.length > 0)?.meal);
 </script>
 
-{#snippet copyButton(meal: DayData['meals'][number], label: string)}
+{#snippet copyButton(meal: (typeof meals)[number], label: string)}
 	{#if offline}
 		<p class="quiet">Copying needs a connection</p>
 	{:else}
@@ -121,14 +159,31 @@
 	{/if}
 {/snippet}
 
-{#snippet saveButton(meal: Meal)}
-	<div class="save">
-		{#if offline}
-			<p class="quiet">Saving a meal needs a connection</p>
-		{:else}
-			<Button variant="outlined" href="/meals/new" query={saveQuery(meal)}>Save as a meal</Button>
-		{/if}
-	</div>
+<!-- The server makes a saved meal from what it has, so there has to be something there. -->
+{#snippet saveButton({ meal, entries }: (typeof meals)[number])}
+	{#if entries.some((entry) => !entry.waiting)}
+		<div class="save">
+			{#if offline}
+				<p class="quiet">Saving a meal needs a connection</p>
+			{:else}
+				<Button variant="outlined" href="/meals/new" query={saveQuery(meal)}>Save as a meal</Button>
+			{/if}
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet line(entry: Entry)}
+	<span>
+		{name(entry)} <span class="quiet">{amount(entry)}</span>
+		{#if entry.label}<span class="quiet label">{entry.label}</span>{/if}
+	</span>
+	<span>{entry.calories === null ? 'Unknown' : whole(entry.calories)} kcal</span>
+{/snippet}
+
+{#snippet addButton()}
+	<Button size="large" href="/add" query="?day={data.day}{meal ? `&meal=${meal}` : ''}">
+		{meal ? `Add to ${MEAL_LABELS[meal].toLowerCase()}` : 'Add food'}
+	</Button>
 {/snippet}
 
 {#snippet amountPanel()}
@@ -150,6 +205,15 @@
 {/snippet}
 
 <DayHeader day={data.day} previous={data.previous} next={data.next} />
+
+<RefusedElsewhere {account} day={data.day} />
+
+{#if partial}
+	<p class="quiet">
+		This day isn't saved on this device, so only what you've added here shows. You need a connection
+		to see the rest.
+	</p>
+{/if}
 
 <div class="day">
 	<aside aria-label="Day summary">
@@ -184,7 +248,7 @@
 			</div>
 		</div>
 
-		{#if !data.hasGoal}
+		{#if !data.hasGoal && !partial}
 			<p class="quiet">
 				No targets for this day. <a href={resolve('/settings')}>Set your daily targets</a>
 			</p>
@@ -213,7 +277,7 @@
 
 	<!-- Phones list each meal's foods, and open to the entries. -->
 	<div class="meals phone-only">
-		{#each data.meals as meal (meal.meal)}
+		{#each meals as meal (meal.meal)}
 			{#if meal.entries.length === 0}
 				<div class="meal blank">
 					<div>
@@ -225,7 +289,7 @@
 					{/if}
 				</div>
 			{:else}
-				<details class="meal">
+				<details class="meal" open={meal.entries.some((e) => e.waiting?.state === 'refused')}>
 					<summary>
 						<span class="title">
 							<span>{meal.label}</span>
@@ -234,26 +298,28 @@
 							</span>
 						</span>
 						<span class="quiet">{meal.entries.map(name).join(', ')}</span>
-						{#if byAi(meal) > 0}
-							<span class="quiet">{byAi(meal)} added by AI</span>
+						{#if byAi(meal.entries) > 0}
+							<span class="quiet">{byAi(meal.entries)} added by AI</span>
+						{/if}
+						{#if unsent(meal.entries)}
+							<span class="unsent">{unsent(meal.entries)}</span>
 						{/if}
 					</summary>
 					<ul>
 						{#each meal.entries as entry (entry.id)}
 							<li>
-								<a href={resolve('/today/entry/[id]', { id: entry.id })}>
-									<span>
-										{name(entry)} <span class="quiet">{amount(entry)}</span>
-										{#if entry.label}<span class="quiet label">{entry.label}</span>{/if}
-									</span>
-									<span>
-										{entry.calories === null ? 'Unknown' : whole(entry.calories)} kcal
-									</span>
-								</a>
+								{#if entry.waiting}
+									<div class="line">{@render line(entry)}</div>
+									<WaitingEntry entry={entry.waiting} />
+								{:else}
+									<a class="line" href={resolve('/today/entry/[id]', { id: entry.id })}>
+										{@render line(entry)}
+									</a>
+								{/if}
 							</li>
 						{/each}
 					</ul>
-					{@render saveButton(meal.meal)}
+					{@render saveButton(meal)}
 				</details>
 			{/if}
 		{/each}
@@ -262,25 +328,25 @@
 	<div class="tables wide-only">
 		<div class="finder">
 			{#if offline}
-				<p class="quiet">Searching for food and adding it need a connection.</p>
+				<p class="quiet">Searching for food needs a connection.</p>
 			{/if}
 			<!-- Kept if the connection drops, with whatever was typed. -->
-			{#if !saved}
+			{#if saved}
+				<div>{@render addButton()}</div>
+			{:else}
 				<FoodSearch
 					bind:query
 					onpick={(food) => (picked = food)}
 					instead={picked && meal ? amountPanel : undefined}
 				>
 					{#snippet beside()}
-						<Button size="large" href="/add" query="?day={data.day}{meal ? `&meal=${meal}` : ''}">
-							{meal ? `Add to ${MEAL_LABELS[meal].toLowerCase()}` : 'Add food'}
-						</Button>
+						{@render addButton()}
 					{/snippet}
 				</FoodSearch>
 			{/if}
 		</div>
 
-		{#each data.meals as meal (meal.meal)}
+		{#each meals as meal (meal.meal)}
 			<section>
 				<div class="title">
 					<h2>{meal.label}</h2>
@@ -310,7 +376,11 @@
 							{#each meal.entries as entry (entry.id)}
 								<tr>
 									<th scope="row">
-										<a href={resolve('/today/entry/[id]', { id: entry.id })}>{name(entry)}</a>
+										{#if entry.waiting}
+											<span class="name">{name(entry)}</span>
+										{:else}
+											<a href={resolve('/today/entry/[id]', { id: entry.id })}>{name(entry)}</a>
+										{/if}
 										{#if entry.label}<span class="label">{entry.label}</span>{/if}
 									</th>
 									<td>{amount(entry)}</td>
@@ -325,10 +395,15 @@
 										</td>
 									{/each}
 								</tr>
+								{#if entry.waiting}
+									<tr class="under">
+										<td colspan={COLUMNS.length}><WaitingEntry entry={entry.waiting} /></td>
+									</tr>
+								{/if}
 							{/each}
 						</tbody>
 					</table>
-					{@render saveButton(meal.meal)}
+					{@render saveButton(meal)}
 				{/if}
 			</section>
 		{/each}
@@ -455,14 +530,22 @@
 		list-style: none;
 	}
 
-	li a {
+	li {
+		border-top: 1px solid var(--color-line);
+	}
+
+	.unsent {
+		font-size: var(--text-small);
+		font-weight: 600;
+	}
+
+	.line {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-3);
 		min-height: var(--tap);
 		padding: var(--space-1) 0;
-		border-top: 1px solid var(--color-line);
 		color: var(--color-text);
 		text-decoration: none;
 	}
@@ -561,6 +644,11 @@
 		overflow-wrap: anywhere;
 	}
 
+	.under td {
+		padding: 0;
+		border-top: 0;
+	}
+
 	thead th {
 		padding: 0 0 var(--space-2);
 		border-top: 0;
@@ -590,6 +678,7 @@
 		font-weight: 600;
 	}
 
+	.name,
 	tbody a {
 		color: var(--color-text);
 		text-decoration: none;

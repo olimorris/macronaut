@@ -14,8 +14,11 @@
 
 	let { children } = $props();
 
-	// Without a connection Today is shown by the error page, which has no route.
-	let current = $derived(page.error?.offline && page.url.pathname === '/' ? '/' : page.route.id);
+	/** Shown by the error page when there's no connection, and that has no route. */
+	const OFFLINE = ['/', '/add', '/meals'];
+	let current = $derived(
+		page.error?.offline && OFFLINE.includes(page.url.pathname) ? page.url.pathname : page.route.id
+	);
 	// Nothing in the navigation works until someone has signed in.
 	let signedOut = $derived(current?.startsWith('/(auth)/') ?? false);
 </script>

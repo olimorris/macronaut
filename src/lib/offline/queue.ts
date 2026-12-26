@@ -1,0 +1,135 @@
+/**
+ * The only code that keeps entries waiting to be sent. They're in a database of their own, because
+ * nothing else has them: the saved days in `store.ts` can be thrown away, and these can't. See
+ * docs/adr/0014-added-food-waits-on-the-device-until-the-account-that-logged-it-can-send-it.md.
+ *
+ * `send.svelte.ts` calls these, and tells the open pages about each change.
+ */
+import { NUTRIENTS } from '#lib/ui/nutrition.ts';
+import type { Meal } from '#lib/ui/meals.ts';
+import { database, result } from './database.ts';
+import { isUnsent, type ToLog, type Waiting } from './waiting.ts';
+
+const transact = database('macronaut-waiting', 'entries', { keyPath: 'id' });
+
+const all = async (store: IDBObjectStore): Promise<Waiting[]> => await result(store.getAll());
+const find = async (store: IDBObjectStore, id: string): Promise<Waiting | undefined> =>
+	await result(store.get(id));
+
+/** Everyone's, in the order they were added. */
+export const readAll = async () =>
+	(await transact('readonly', all)).sort((a, b) => a.place - b.place);
+
+/** Saves new entries, and returns their IDs. */
+export const keep = (to: { account: string; day: string; meal: Meal }, items: ToLog[]) =>
+	transact('readwrite', async (store) => {
+		const now = Date.now();
+		return items.map(({ food, values }, index) => {
+			const id: string = crypto.randomUUID();
+			const place = now + index / 1000;
+			store.add({ ...to, id, food, values, place, state: 'waiting' } satisfies Waiting);
+			return id;
+		});
+	});
+
+/** Call this just before sending an entry. Undefined if it has since been removed or sent. */
+export const startSending = (id: string) =>
+	transact('readwrite', async (store) => {
+		const entry = await find(store, id);
+		if (entry?.state === 'removing') return entry;
+		if (entry?.state !== 'waiting') return;
+		const tried: Waiting = { ...entry, triedAt: entry.triedAt ?? Date.now() };
+		store.put(tried);
+		return tried;
+	});
+
+/** The server has stored it. If it was removed meanwhile, the server's copy still has to go. */
+export const stored = (id: string) =>
+	transact('readwrite', async (store) => {
+		const entry = await find(store, id);
+		if (entry?.state === 'waiting') {
+			store.put({ ...entry, state: 'sent', settledAt: Date.now() } satisfies Waiting);
+		}
+	});
+
+export const refused = (id: string, problem: Waiting['problem']) =>
+	transact('readwrite', async (store) => {
+		const entry = await find(store, id);
+		if (entry?.state === 'removing') store.delete(id);
+		else if (entry?.state === 'waiting') {
+			store.put({ ...entry, state: 'refused', problem, triedAt: undefined } satisfies Waiting);
+		}
+	});
+
+/** The server's copy is gone. */
+export const removed = (id: string) =>
+	transact('readwrite', async (store) => {
+		const entry = await find(store, id);
+		if (entry) store.put({ ...entry, state: 'removed', settledAt: Date.now() } satisfies Waiting);
+	});
+
+/**
+ * Removes entries. Any the server may have are hidden, and kept until its copy is removed too.
+ * Returns the IDs that aren't on this device.
+ */
+export const removeEntries = (ids: string[]) =>
+	transact('readwrite', async (store) => {
+		const missing: string[] = [];
+		for (const id of ids) {
+			const entry = await find(store, id);
+			if (!entry) missing.push(id);
+			else if (entry.triedAt) store.put({ ...entry, state: 'removing' } satisfies Waiting);
+			else store.delete(id);
+		}
+		return missing;
+	});
+
+export interface Fix {
+	meal: Meal;
+	/** Only for an entry that has an amount. */
+	amount?: number;
+	/** Saves the values shown, in place of a food that no longer exists. */
+	asTyped: boolean;
+}
+
+/** Changes a refused entry, and lets it be sent again. */
+export const fix = (id: string, { meal, amount, asTyped }: Fix) =>
+	transact('readwrite', async (store) => {
+		const entry = await find(store, id);
+		if (entry?.state !== 'refused') return;
+		const values = { ...entry.values };
+		if (amount !== undefined && values.amount) {
+			for (const nutrient of NUTRIENTS) {
+				const value = values[nutrient];
+				if (value !== null) values[nutrient] = (value * amount) / values.amount;
+			}
+			values.amount = amount;
+		}
+		store.put({
+			...entry,
+			meal,
+			values,
+			food: asTyped ? null : entry.food,
+			state: 'waiting',
+			problem: undefined
+		} satisfies Waiting);
+	});
+
+/** Drops what was sent or removed before the days on this device were loaded. */
+export const forgetSettled = (before: number) =>
+	transact('readwrite', async (store) => {
+		for (const { id, settledAt } of await all(store)) {
+			if (settledAt && settledAt < before) store.delete(id);
+		}
+	});
+
+/** Removes everything of one person's. Anyone else's stay for them. */
+export const forgetAccount = (account: string) =>
+	transact('readwrite', async (store) => {
+		for (const entry of await all(store)) if (entry.account === account) store.delete(entry.id);
+	});
+
+export const needsSending = ({ state }: Waiting) => state === 'waiting' || state === 'removing';
+
+export const countUnsent = (entries: Waiting[], account: string) =>
+	entries.filter((entry) => entry.account === account && isUnsent(entry)).length;

@@ -153,9 +153,16 @@ test('pages that need the server say so', async () => {
 	await reopen();
 
 	await press('nav[aria-label="Main"] a[href^="/add"]');
-	await see('Adding food needs a connection.');
+	await see(
+		'Searching, scanning, typing in calories, recipes and creating a food need a connection.'
+	);
+	expect(await page.$$('main input')).toEqual([]);
+	expect(await text()).not.toContain('Create a food');
 	await reopen('/meals');
-	await see('Saved meals need a connection.');
+	await see('Creating and changing saved meals needs a connection.');
+	expect(await text()).not.toContain('New meal');
+	await reopen('/scan');
+	await see('Scanning and looking up barcodes needs a connection.');
 	await reopen('/foods');
 	await see('Creating and changing foods needs a connection.');
 	await reopen('/settings');
@@ -166,7 +173,7 @@ test('pages that need the server say so', async () => {
 	await see('Changing or removing an entry needs a connection.');
 });
 
-test('copying, searching and adding on Today say so too', async () => {
+test('copying and searching on Today say so too', async () => {
 	emptyLogs();
 	eat(ann, ago(1), 'Porridge');
 	await use();
@@ -174,6 +181,6 @@ test('copying, searching and adding on Today say so too', async () => {
 	await reopen();
 	await see('Copying needs a connection');
 	await page.setViewport({ width: 1200, height: 900 });
-	await see('Searching for food and adding it need a connection.');
+	await see('Searching for food needs a connection.');
 	expect(await page.$$('main input, main button:not([aria-label*="Show calories"])')).toEqual([]);
 });

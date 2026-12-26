@@ -18,6 +18,7 @@ export const load: PageServerLoad = ({ locals, cookies }) => {
 	const goal = goalForDay(db, id, today);
 
 	return {
+		account: String(id),
 		username,
 		isAdmin: role === 'admin',
 		twoFactor: hasTwoFactor(db, id),

@@ -1,10 +1,15 @@
-<!-- Says when there's no connection, and puts things right once it's back. In every page. -->
+<!--
+	Says when there's no connection, and puts things right once it's back. Sends what's waiting on this
+	device, and saves what can be added without a connection. In every page.
+-->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { afterNavigate, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { canReachServer, connection, lostConnection } from './connection.svelte.ts';
+	import { updateLists } from './lists.ts';
 	import { momentText } from './moment.ts';
+	import { sendWaiting, watchWaiting } from './send.svelte.ts';
 
 	/** How often to try the server, in milliseconds. */
 	const EVERY = 5000;
@@ -39,23 +44,53 @@
 		};
 	});
 
-	function backOnline() {
-		if (page.error?.offline) {
+	/** An offline page whose server is back. */
+	let canReopen = $state(false);
+
+	$effect(() => {
+		if (canReopen && page.error?.offline && !connection.busy) {
 			// Opened again, not reloaded: a reload could send a form a second time. A query that starts
 			// with a slash is the form's.
 			const { pathname, search } = page.url;
 			location.replace(pathname + (search.startsWith('?/') ? '' : search));
-			return;
 		}
+	});
+
+	function backOnline() {
 		connection.offline = false;
+		canReopen = true;
+		void sendWaiting();
 		// Other pages may have something typed in them.
 		if (page.route.id === '/') invalidateAll();
 	}
 
 	// A page that opened shows that the server is back.
 	afterNavigate(() => {
-		if (!page.error) tryNow();
+		canReopen = false;
+		if (page.error) return;
+		tryNow();
+		void sendWaiting();
 	});
+
+	/** The pages that load the same lists, or follow a change to them. */
+	const LISTS = ['/', '/add', '/meals'];
+	let hasLists = false;
+
+	// Again each time a page's data changes, and once wherever the app is opened.
+	$effect(() => {
+		const { id } = page.route;
+		if (!page.data || page.error || !id || id.startsWith('/(auth)')) return;
+		if (hasLists && !LISTS.includes(id)) return;
+		hasLists = true;
+		void updateLists();
+	});
+
+	function inFront() {
+		tryNow();
+		if (document.visibilityState === 'visible' && !connection.offline) void sendWaiting();
+	}
+
+	onMount(watchWaiting);
 
 	onMount(() => {
 		if (!navigator.onLine) lostConnection();
@@ -72,8 +107,8 @@
 	});
 </script>
 
-<svelte:window onoffline={lostConnection} ononline={() => tryNow()} />
-<svelte:document onvisibilitychange={() => tryNow()} />
+<svelte:window onoffline={lostConnection} ononline={inFront} />
+<svelte:document onvisibilitychange={inFront} />
 
 <!-- Always here, because screen readers only announce changes to a region they know about. -->
 <div role="status">

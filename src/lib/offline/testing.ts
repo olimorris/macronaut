@@ -17,10 +17,12 @@ import puppeteer, { type Browser, type BrowserContext, type Page } from 'puppete
 import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest';
 import { addAccount, PASSWORD } from '#lib/server/auth/testing.ts';
 import { openDatabase, type Db } from '#lib/server/db/index.ts';
-import { goals, sessions } from '#lib/server/db/schema.ts';
+import { createdFoods, goals, sessions } from '#lib/server/db/schema.ts';
 import { addLogEntry, entriesBetween, removeEntry } from '#lib/server/log/entries.ts';
 import { dayTitle } from '#lib/ui/format.ts';
+import type { Meal } from '#lib/ui/meals.ts';
 import { dayAfter, localDay } from './moment.ts';
+import type { Waiting } from './waiting.ts';
 
 /**
  * Only a real browser has a service worker, and only a build has the list of files it keeps.
@@ -260,6 +262,29 @@ export function eat(userId: number, day: string, name: string, calories = 100) {
 	});
 }
 
+/** Creates a food with 50 kcal in 100 ml, and logs 200 ml of it, so that it's often logged. */
+export function eatOften(userId: number, name: string, meal: Meal = 'breakfast') {
+	const food = { name, per: 'ml', calories: 50, protein: 3, carbs: 4, fat: null } as const;
+	const createdFoodId = db.insert(createdFoods).values(food).returning().get().id;
+	addLogEntry(db, {
+		id: crypto.randomUUID(),
+		userId,
+		day: ago(2),
+		meal,
+		addedBy: 'person',
+		isEstimate: false,
+		name,
+		createdFoodId,
+		amount: 200,
+		amountUnit: 'ml',
+		calories: 100
+	});
+	return createdFoodId;
+}
+
+/** Everything the server has for someone on a day. */
+export const onServer = (userId: number, day = today) => entriesBetween(db, userId, day, day);
+
 /** Opens a page and waits for its script, so that forms and buttons work. */
 export async function open(path = '/') {
 	await page.goto(site.origin + path);
@@ -286,6 +311,7 @@ export async function signIn(username: string) {
 export interface Kept {
 	owner?: { account: string | null };
 	days?: { format: number; days: { day: string }[] };
+	lists?: object;
 }
 
 /** Everything in the saved days' database. */
@@ -307,11 +333,34 @@ export const kept = (from = page) =>
 			})
 	);
 
+/** Everyone's entries on the device, sent ones too until they're forgotten. */
+export const queued = () =>
+	page.evaluate(
+		() =>
+			new Promise<Waiting[]>((done) => {
+				const opening = indexedDB.open('macronaut-waiting');
+				opening.onupgradeneeded = () =>
+					opening.result.createObjectStore('entries', { keyPath: 'id' });
+				opening.onsuccess = () => {
+					const all = opening.result.transaction('entries').objectStore('entries').getAll();
+					all.onsuccess = () => {
+						opening.result.close();
+						done(all.result);
+					};
+				};
+			})
+	);
+
+/** Waits until the days are on the device, and what can be added. */
 export const saved = () =>
-	vi.waitFor(async () => expect((await kept()).days?.days).toHaveLength(7), {
-		timeout: 20_000,
-		interval: 50
-	});
+	vi.waitFor(
+		async () => {
+			const { days, lists } = await kept();
+			expect(days?.days).toHaveLength(7);
+			expect(lists).toBeDefined();
+		},
+		{ timeout: 20_000, interval: 50 }
+	);
 
 /** Signs in, opens Today once, and waits for the days to be saved. */
 export async function use(username = 'Ann') {

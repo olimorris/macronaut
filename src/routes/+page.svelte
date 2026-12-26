@@ -12,6 +12,6 @@
 
 <TimeZone known={data.timeZone} />
 
-<Day {data} />
+<Day {data} account={data.account} />
 
-<Notice day={data.day} />
+<Notice day={data.day} account={data.account} />

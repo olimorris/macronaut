@@ -1,0 +1,177 @@
+import { expect, test, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { createdFoods, sessions } from '#lib/server/db/schema.ts';
+import {
+	ago,
+	ann,
+	bob,
+	db,
+	eatOften,
+	onServer,
+	open,
+	page,
+	press,
+	queued,
+	reopen,
+	see,
+	signIn,
+	site,
+	startApp,
+	takeSessionOf,
+	text,
+	today,
+	use
+} from './testing.ts';
+
+/** Entries that are refused, and entries whose owner isn't the one signed in. */
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+startApp();
+
+const SOON = { timeout: 20_000, interval: 50 };
+const gone = (words: string) =>
+	vi.waitFor(async () => expect(await text()).not.toContain(words), SOON);
+const stored = (entries: object[], day = today, userId = ann) =>
+	vi.waitFor(() => expect(onServer(userId, day)).toMatchObject(entries), SOON);
+
+/** Signs Ann in, and adds foods with the server stopped. It's left stopped. */
+async function waitWith(names: string[], day = today) {
+	await use();
+	await site.set('stopped');
+	for (const name of names) {
+		await open(`/add?meal=breakfast&day=${day}`);
+		await press(`button[aria-label="Add ${name}"]`);
+		await see('waiting to send');
+	}
+}
+
+const hide = (foodId: number) =>
+	db.update(createdFoods).set({ deletedAt: new Date() }).where(eq(createdFoods.id, foodId)).run();
+
+test('a refused entry stays with the reason, others send, and it can be saved as typed', async () => {
+	const secret = eatOften(ann, 'Flat white');
+	eatOften(ann, 'Croissant');
+	await waitWith(['Flat white', 'Croissant'], ago(1));
+	hide(secret);
+	await site.set('up');
+	await stored([{ name: 'Croissant' }], ago(1));
+
+	await reopen();
+	await see("1 entry couldn't be saved on");
+	await page.evaluate(() =>
+		[...document.querySelectorAll('a')]
+			.find((link) => link.textContent!.includes("couldn't be saved"))!
+			.click()
+	);
+	await see("This food doesn't exist any more.");
+	await press('details form button[type="submit"]');
+
+	await stored(
+		[
+			{ name: 'Croissant' },
+			{ name: 'Flat white', amount: 200, calories: 100, createdFoodId: null }
+		],
+		ago(1)
+	);
+	await gone("Couldn't be saved.");
+});
+
+test('a refused entry can be discarded', async () => {
+	const food = eatOften(ann, 'Flat white');
+	await waitWith(['Flat white']);
+	hide(food);
+	await site.set('up');
+	await see("Couldn't be saved.");
+	await press('button[aria-label="Discard Flat white"]');
+	await see('Nothing logged yet');
+	expect(await queued()).toEqual([]);
+	expect(onServer(ann)).toEqual([]);
+});
+
+test("an error or a proxy's page isn't a refusal", async () => {
+	eatOften(ann, 'Flat white');
+	await use();
+	await open('/add?meal=breakfast');
+	await site.set(500);
+	await press('button[aria-label="Add Flat white"]');
+	await vi.waitFor(async () => expect(await queued()).toMatchObject([{ state: 'waiting' }]), SOON);
+	await site.set('up');
+	await reopen();
+	await stored([{ name: 'Flat white' }]);
+});
+
+test('entries survive the session ending, and send after signing in again', async () => {
+	eatOften(ann, 'Flat white');
+	await waitWith(['Flat white']);
+	db.delete(sessions).run();
+	await site.set('up');
+	await page.waitForSelector('input[name="login"]', { timeout: 20_000 });
+	expect(await queued()).toHaveLength(1);
+	expect(onServer(ann)).toEqual([]);
+
+	await signIn('Ann');
+	await stored([{ name: 'Flat white' }]);
+});
+
+test("someone else never sees or stores them, and they're sent once their owner is back", async () => {
+	eatOften(ann, 'Flat white');
+	await waitWith(['Flat white']);
+	await site.set('up');
+	// Before the open page can send it.
+	await page.goto('about:blank');
+	await takeSessionOf('Bob');
+	await open();
+	await see('Nothing logged yet');
+	await page.waitForNetworkIdle({ idleTime: 500 }).catch(() => {});
+	expect(await text()).not.toContain('Flat white');
+	expect(await text()).not.toContain('waiting to send');
+	expect(onServer(bob)).toEqual([]);
+	await site.set('stopped');
+	await reopen();
+	await see("You're offline");
+	expect(await text()).not.toContain('Flat white');
+	expect(await queued()).toMatchObject([{ account: String(ann), state: 'waiting' }]);
+
+	await site.set('up');
+	await takeSessionOf('Ann');
+	await reopen();
+	await stored([{ name: 'Flat white' }]);
+	expect(onServer(bob)).toEqual([]);
+});
+
+test('a page left open while the account changes keeps the entry for whoever added it', async () => {
+	eatOften(ann, 'Flat white');
+	await use();
+	await open('/add?meal=breakfast');
+	await takeSessionOf('Bob');
+	await press('button[aria-label="Add Flat white"]');
+
+	await see('Nothing logged yet');
+	expect(await text()).not.toContain('Flat white');
+	expect(await queued()).toMatchObject([{ account: String(ann), state: 'waiting' }]);
+	expect([onServer(ann), onServer(bob)]).toEqual([[], []]);
+});
+
+test.each(['signOut', 'signOutEverywhere'])(
+	'%s says how many entries would be lost, and only loses them if told to',
+	async (action) => {
+		const food = eatOften(ann, 'Flat white');
+		await waitWith(['Flat white']);
+		// Refused, so that it can't be sent first.
+		hide(food);
+		await site.set('up');
+		await see("Couldn't be saved.");
+		await open('/settings');
+		await press(`form[action="?/${action}"] button`);
+		await see("1 entry on this device hasn't been sent.");
+		await press('[role="alert"] button:last-child');
+		await gone("hasn't been sent");
+		expect(await queued()).toHaveLength(1);
+		expect(db.select().from(sessions).all()).toHaveLength(1);
+
+		await press(`form[action="?/${action}"] button`);
+		await press('[role="alert"] button');
+		await page.waitForSelector('input[name="login"]');
+		expect(await queued()).toEqual([]);
+	}
+);

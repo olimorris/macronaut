@@ -6,8 +6,9 @@ import { foodFinder, searchFoods } from '#lib/server/foods/search.ts';
 import { ingredientSources } from '#lib/server/foods/sources.ts';
 import { isDay } from '#lib/server/goals/days.ts';
 import { todayFor } from '#lib/server/goals/today.ts';
-import { addLogEntry, copyEntries, removeEntry } from '#lib/server/log/entries.ts';
-import { eaten, isFoodSource, oftenLogged } from '#lib/server/log/foods.ts';
+import { addLogEntry, copyEntries, findEntry, removeEntry } from '#lib/server/log/entries.ts';
+import { eaten, isFoodSource } from '#lib/server/log/foods.ts';
+import { oftenFoods } from '#lib/server/log/often.ts';
 import { logMeal } from '#lib/server/meals/index.ts';
 import {
 	lookUp,
@@ -17,12 +18,9 @@ import {
 } from '#lib/server/open-food-facts/index.ts';
 import { readBarcode } from '#lib/ui/barcode.ts';
 import { parseNumber } from '#lib/ui/format.ts';
-import { isMeal, MEALS, type Meal } from '#lib/ui/meals.ts';
+import { isMeal } from '#lib/ui/meals.ts';
 import { TIME_ZONE_COOKIE } from '#lib/ui/time-zone.ts';
 import type { Actions, PageServerLoad } from './$types';
-
-/** How many often-logged foods the screen lists. */
-const OFTEN = 5;
 
 export const load: PageServerLoad = ({ locals, cookies, url }) => {
 	const db = getDb();
@@ -32,19 +30,11 @@ export const load: PageServerLoad = ({ locals, cookies, url }) => {
 	const meal = url.searchParams.get('meal');
 
 	const find = foodFinder(db, userId);
-	const often = (meal: Meal) =>
-		oftenLogged(db, userId, meal)
-			.flatMap(({ source, foodId, amount, amountUnit }) => {
-				const food = find(source, foodId);
-				// Someone's fix can change a food between grams and millilitres.
-				return food && food.per === amountUnit ? [{ food, amount }] : [];
-			})
-			.slice(0, OFTEN);
-
 	// A food to open the amount panel on, such as "created-5", after editing or fixing it.
 	const [source, foodId] = (url.searchParams.get('food') ?? '').split('-');
 
 	return {
+		account: String(userId),
 		picked: find(source, Number(foodId)) ?? null,
 		timeZone,
 		today,
@@ -52,10 +42,7 @@ export const load: PageServerLoad = ({ locals, cookies, url }) => {
 		/** Null to have the device pick one from its own clock. */
 		meal: isMeal(meal) ? meal : null,
 		// Every meal's, so that changing the meal doesn't wait for the server.
-		often: Object.fromEntries(MEALS.map((meal) => [meal, often(meal)])) as Record<
-			Meal,
-			ReturnType<typeof often>
-		>
+		often: oftenFoods(db, userId)
 	};
 };
 
@@ -85,6 +72,15 @@ function target(form: FormData) {
 	const meal = field('meal');
 	return isDay(day) && isMeal(meal) ? { day, meal } : undefined;
 }
+
+/**
+ * A page left open can outlast its account, if someone else signs in from another tab. Pages say
+ * whose they are, so that nothing is added to the wrong person's log.
+ */
+const isForSomeoneElse = (form: FormData, userId: number) =>
+	form.has('account') && form.get('account') !== String(userId);
+
+const SOMEONE_ELSE = 'Someone else is signed in now. Reload the page.';
 
 export const actions: Actions = {
 	async search({ locals, request }) {
@@ -140,10 +136,13 @@ export const actions: Actions = {
 		const userId = locals.user!.id;
 		const form = await request.formData();
 		const field = reader(form);
+		if (isForSomeoneElse(form, userId)) return refuse(SOMEONE_ELSE);
 
 		const to = target(form);
 		const id = field('id');
 		if (!to || !UUID.test(id)) return refuse("That couldn't be added.");
+		// Sent before, and the answer was lost. Its food may have been deleted since.
+		if (findEntry(db, userId, id)) return;
 		const entry = { id, userId, ...to, addedBy: 'person', isEstimate: false } as const;
 
 		if (form.has('source')) {
@@ -176,6 +175,7 @@ export const actions: Actions = {
 	/** `from` and `id` come in pairs: each entry to copy, and the copy's ID. */
 	async copy({ locals, request }) {
 		const form = await request.formData();
+		if (isForSomeoneElse(form, locals.user!.id)) return refuse(SOMEONE_ELSE);
 		const to = target(form);
 		const ids = form.getAll('id').map(String);
 		const from = form.getAll('from').map(String);
@@ -194,9 +194,13 @@ export const actions: Actions = {
 		}
 	},
 
-	/** `from` and `id` come in pairs: each item of the saved meal `saved`, and its entry's ID. */
+	/**
+	 * `from` and `id` come in pairs: each item of the saved meal `saved`, and its entry's ID. Only for
+	 * a browser that can't keep entries to send. The others use `/api/entries`.
+	 */
 	async saved({ locals, request }) {
 		const form = await request.formData();
+		if (isForSomeoneElse(form, locals.user!.id)) return refuse(SOMEONE_ELSE);
 		const to = target(form);
 		const ids = form.getAll('id').map(String);
 		const from = form.getAll('from').map(Number);
@@ -218,6 +222,7 @@ export const actions: Actions = {
 	/** Removing one that's already gone is fine, so this can be sent again. */
 	async undo({ locals, request }) {
 		const form = await request.formData();
+		if (isForSomeoneElse(form, locals.user!.id)) return refuse(SOMEONE_ELSE);
 		for (const id of form.getAll('id')) removeEntry(getDb(), locals.user!.id, String(id));
 	}
 };

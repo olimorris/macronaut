@@ -5,7 +5,9 @@ import {
 	buildCopy,
 	chrome,
 	eat,
+	eatOften,
 	kept,
+	onServer,
 	open,
 	page,
 	press,
@@ -112,7 +114,7 @@ test("nothing sits under a phone's status bar or home indicator", async () => {
 	}
 });
 
-test('only files, the empty page and the saved days are stored', async () => {
+test('only files, the empty page, the saved days and what can be added are stored', async () => {
 	eat(ann, today, 'Secret snack');
 	await use();
 	const paths = [
@@ -165,8 +167,8 @@ test('only files, the empty page and the saved days are stored', async () => {
 		'/offline'
 	]);
 	expect(stored.files.find(({ path }) => path === '/offline')!.body).not.toMatch(/Ann|Secret/);
-	expect(stored.databases).toEqual(['macronaut-offline']);
-	expect(Object.keys(await kept()).sort()).toEqual(['days', 'owner']);
+	expect(stored.databases.sort()).toEqual(['macronaut-offline', 'macronaut-waiting']);
+	expect(Object.keys(await kept()).sort()).toEqual(['days', 'lists', 'owner']);
 });
 
 test('days saved in a format this version does not know are thrown away', async () => {
@@ -202,6 +204,7 @@ test('a new version is used straight away, and takes over once the old one is cl
 		['src/lib/offline/format.ts', 'FORMAT = 2', 'FORMAT = 3']
 	]);
 	const cacheNames = () => page.evaluate(() => caches.keys());
+	eatOften(ann, 'Flat white');
 	try {
 		await use();
 		const [oldCache] = await cacheNames();
@@ -212,9 +215,19 @@ test('a new version is used straight away, and takes over once the old one is cl
 		await see(title(ago(1)));
 		await press('nav[aria-label="Main"] a[href^="/add"]');
 		await see('Type in calories');
+		await site.set('stopped');
+		await page.select('select[aria-label="Meal"]', 'breakfast');
+		await press('button[aria-label="Add Flat white"]');
+		await see('1 waiting to send');
+		await site.set('up');
 
 		await open();
 		await see('Nothing eaten yet');
+		// What waited in the old version is still there for the new one.
+		await vi.waitFor(
+			() => expect(onServer(ann, ago(1))).toMatchObject([{ name: 'Flat white' }]),
+			20_000
+		);
 		await vi.waitFor(async () => expect(await cacheNames()).toHaveLength(2), 20_000);
 		expect(await cacheNames()).toContain(oldCache);
 		// The old service worker leaves the new server's days alone.
