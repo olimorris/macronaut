@@ -7,7 +7,7 @@
 
 	// From Today, "Add food" adds to the day on screen.
 	const query = (href: string) =>
-		href === '/add' && current === '/' ? `?day=${page.data.day}` : '';
+		href === '/add' && current === '/' && page.data.day ? `?day=${page.data.day}` : '';
 </script>
 
 <nav class="bottom-bar phone-only" aria-label="Main">
@@ -32,7 +32,8 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-3);
-		padding: var(--space-3) var(--space-5) var(--space-7);
+		padding: var(--space-3) var(--space-5)
+			max(var(--space-7), calc(var(--safe-bottom) + var(--space-2)));
 		border-top: 1px solid var(--color-line);
 		background: var(--color-bg);
 		font-size: var(--text-base);

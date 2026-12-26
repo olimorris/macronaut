@@ -11,6 +11,7 @@
 	import FoodSearch from '#lib/ui/FoodSearch.svelte';
 	import { sendForm } from '#lib/ui/forms.ts';
 	import ListRow from '#lib/ui/ListRow.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import { forAmount, kcal, quantity } from '#lib/ui/portion.ts';
 	import type { Fields } from '#lib/ui/sender.ts';
@@ -206,6 +207,8 @@
 		{/if}
 	</div>
 {/if}
+
+<Notice />
 
 <style>
 	.screen {

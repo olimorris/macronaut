@@ -85,7 +85,8 @@ describe('signed out', () => {
 		'/.well-known/oauth-protected-resource/mcp',
 		'/.well-known/oauth-authorization-server',
 		'/oauth/token',
-		'/oauth/revoke'
+		'/oauth/revoke',
+		'/offline'
 	])('%s is open', async (path) => {
 		expect((await send(new Device(), path)).reached).toBe(true);
 	});
@@ -118,6 +119,23 @@ test('signed in, a page and an API route can be reached', async () => {
 
 	expect((await send(device, '/settings')).reached).toBe(true);
 	expect((await send(device, '/api/made-up')).reached).toBe(true);
+});
+
+test('a reply says whose it is, and is only kept by the browser when nobody is signed in', async () => {
+	const headers = async (device: Device, path: string) => {
+		const { headers } = await handle({
+			event: device.event(path) as never,
+			resolve: async () => new Response()
+		});
+		return [headers.get('x-macronaut-account'), headers.get('cache-control')];
+	};
+	const device = new Device();
+	expect(await headers(device, '/sign-in')).toEqual(['none', null]);
+	expect(await headers(device, '/api/days')).toEqual(['none', null]);
+
+	const { id } = await addAccount(db);
+	finishSignIn(db, device.cookies, { id } as never);
+	expect(await headers(device, '/')).toEqual([String(id), 'private, no-store']);
 });
 
 describe('a form from another site', () => {

@@ -1,0 +1,107 @@
+import { expect, test, vi } from 'vitest';
+import {
+	ago,
+	ann,
+	eat,
+	open,
+	page,
+	press,
+	reopen,
+	see,
+	site,
+	startApp,
+	text,
+	today,
+	use
+} from './testing.ts';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+startApp();
+
+test('a server that never answers counts as offline', async () => {
+	eat(ann, today, 'Food 0');
+	eat(ann, ago(1), 'Food 1');
+	await use();
+	await site.set('silent');
+	const started = Date.now();
+	await reopen();
+	await see('Food 0');
+	expect(Date.now() - started).toBeLessThan(14_000);
+
+	await press('a[aria-label="Previous day"]');
+	await see('Food 1');
+});
+
+/* The rest lose the connection while a page is open. */
+
+const valueOf = (field: string) => page.$eval(field, (input) => (input as HTMLInputElement).value);
+
+test('targets that fail to save say so, and stay as typed', async () => {
+	await use();
+	await open('/settings');
+	await site.set('stopped');
+	await page.type('input[name="fat"]', '77');
+	await press('form[action="?/targets"] button');
+
+	await see("That wasn't saved.");
+	await see("You're offline");
+	expect(await valueOf('input[name="fat"]')).toBe('77');
+
+	// Coming back mustn't take it away either.
+	await site.set('up');
+	await vi.waitFor(async () => expect(await text()).not.toContain("You're offline"), 15_000);
+	expect(await valueOf('input[name="fat"]')).toBe('77');
+});
+
+test('the main number goes back to the saved one', async () => {
+	await use();
+	await open('/settings');
+	await site.set(502);
+	await press('input[value="eaten"]');
+
+	await see("That wasn't saved.");
+	await page.waitForSelector('input[value="left"]:checked');
+});
+
+test('a changed entry stays as typed', async () => {
+	eat(ann, today, 'Toast');
+	await use();
+	await open(await page.$eval('details a', (link) => link.getAttribute('href')!));
+	await site.set('stopped');
+	await page.type('input[name="sugar"]', '3');
+	await press('form[action="?/save"] button');
+
+	await see("That wasn't saved.");
+	expect(await valueOf('input[name="sugar"]')).toBe('3');
+});
+
+test('typed-in calories stay after a failed add', async () => {
+	await use();
+	await open('/add');
+	await press('.other-ways button');
+	await site.set('stopped');
+	await page.type('form input[inputmode="decimal"]', '321');
+	await press('form button[type="submit"]');
+
+	await see("Couldn't save.");
+	expect(await valueOf('form input[inputmode="decimal"]')).toBe('321');
+});
+
+test('a saved meal that fails to add says so, and the list stays', async () => {
+	await use();
+	await open('/meals/new');
+	await press('.ways button:last-child');
+	await page.waitForSelector('form input[inputmode="decimal"]');
+	await page.type('form input[inputmode="decimal"]', '300');
+	await press('form button[type="submit"]');
+	await page.waitForSelector('input[name="name"]');
+	await page.type('input[name="name"]', 'Usual breakfast');
+	await press('button[form="meal"]');
+	await see('Usual breakfast');
+	await site.set(502);
+	await press('button[aria-label="Add Usual breakfast"]');
+
+	await see("Couldn't save.");
+	await see("You're offline");
+	expect(await text()).toContain('Usual breakfast');
+});

@@ -1,8 +1,10 @@
+import { readFileSync, writeFileSync } from 'node:fs';
 import adapter from '@sveltejs/adapter-node';
+import type { Adapter } from '@sveltejs/kit';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
 	plugins: [
 		sveltekit({
 			compilerOptions: {
@@ -10,10 +12,38 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter(),
+			adapter: checkServiceWorkerEachTime(adapter()),
 			// SvelteKit's cross-site check has no way to let the token endpoint through. The same check is
 			// in `src/lib/server/auth/cross-site.ts`, which `src/hooks.server.ts` runs on every request.
-			csrf: { trustedOrigins: ['*'] }
+			csrf: { trustedOrigins: ['*'] },
+			// The offline page is opened at any address, so its links to files can't be relative to it.
+			paths: { relative: false },
+			// Only the offline page is prerendered. Following its links would reach closed pages.
+			prerender: { crawl: false },
+			// The dev server has no list of files to keep.
+			serviceWorker: { register: command === 'build' }
 		})
 	]
-});
+}));
+
+/**
+ * Has `/service-worker.js` served with `no-cache`. Cloudflare keeps `.js` files for hours
+ * otherwise, and people would go on getting the old version. The adapter has no option for this,
+ * and serves the file without going through our hooks, so this adds it to the adapter's own list.
+ */
+function checkServiceWorkerEachTime(adapter: Adapter): Adapter {
+	return {
+		...adapter,
+		async adapt(builder) {
+			await adapter.adapt(builder);
+			const list = 'build/adapter-node.js';
+			const before = readFileSync(list, 'utf8');
+			const entry = String.raw`{\"file\":\"service-worker.js\",`;
+			if (!before.includes(entry)) throw new Error(`The service worker isn't in ${list}`);
+			writeFileSync(
+				list,
+				before.replace(entry, () => entry + String.raw`\"cache_control\":\"no-cache\",`)
+			);
+		}
+	};
+}

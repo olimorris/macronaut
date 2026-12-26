@@ -4,6 +4,7 @@
 	import Button from '#lib/ui/Button.svelte';
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
 	import { sendForm } from '#lib/ui/forms.ts';
+	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
 	import TimeZone from '#lib/ui/TimeZone.svelte';
@@ -12,6 +13,7 @@
 	let { data, form } = $props();
 
 	let mainNumberForm: HTMLFormElement;
+	let mainNumber = $derived(data.mainNumber);
 
 	// The server can't know the choice, so nothing is selected until the page is in the browser.
 	let appearance = $state<Appearance>();
@@ -41,7 +43,7 @@
 		method="POST"
 		action="?/mainNumber"
 		bind:this={mainNumberForm}
-		{@attach sendForm({ reset: false })}
+		{@attach sendForm({ reset: false, onlost: () => (mainNumber = data.mainNumber) })}
 	>
 		<Switch
 			label="Main number"
@@ -50,7 +52,7 @@
 				{ value: 'left', label: 'Calories left' },
 				{ value: 'eaten', label: 'Calories eaten' }
 			]}
-			value={data.mainNumber}
+			bind:value={mainNumber}
 			onchange={() => mainNumberForm.requestSubmit()}
 		/>
 	</form>
@@ -127,6 +129,8 @@
 		</Button>
 	</div>
 </section>
+
+<Notice />
 
 <style>
 	section {

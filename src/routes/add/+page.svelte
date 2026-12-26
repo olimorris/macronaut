@@ -298,8 +298,8 @@
 
 	/* On a phone the panel sits at the bottom of the screen. */
 	.sheet {
-		margin: auto calc(-1 * var(--space-5)) calc(-1 * var(--space-7));
-		padding: var(--space-7) var(--space-5);
+		margin: auto calc(-1 * var(--space-5)) calc(-1 * (var(--space-7) + var(--safe-bottom)));
+		padding: var(--space-7) var(--space-5) calc(var(--space-7) + var(--safe-bottom));
 		border-top: 1px solid var(--color-line);
 		border-radius: 28px 28px 0 0;
 	}
@@ -313,6 +313,7 @@
 			margin: 0;
 			border: 1px solid var(--color-line);
 			border-radius: 28px;
+			padding-bottom: var(--space-7);
 		}
 	}
 </style>

@@ -14,6 +14,12 @@ Follow the [install guide](docs/guide/install.md). There's no published image, s
 
 The app saves a full copy of its database every night and keeps the last 14. It also saves one before an upgrade changes the database. The [backup guide](docs/guide/backups.md) covers restoring one and copying them off the box.
 
+## Put it on your phone
+
+Macronaut installs to the home screen on iPhone and Android. Without a connection it still shows your last 7 days, but you can't change anything.
+
+Follow the [phone guide](docs/guide/phone.md). It's been tested in Chrome, but not on a real iPhone yet.
+
 ## Connect Claude
 
 The Claude app can read your food log and goals, and answer "what have I eaten today?". It can't change anything. Your install has to be reachable from the internet, and what Claude reads is sent to Anthropic.
@@ -135,6 +141,8 @@ bun run lint    # formatting and lint rules (`bun run format` fixes formatting)
 bun run test
 bun run build
 ```
+
+Some tests run the built app in Google Chrome, in a separate headless copy with its own profile. If Chrome isn't in the usual place, set `CHROME_PATH`.
 
 ## Food data
 

@@ -2,6 +2,7 @@
 import { deserialize } from '$app/forms';
 import { goto, invalidateAll } from '$app/navigation';
 import { resolve } from '$app/paths';
+import { lostConnection } from '#lib/offline/connection.svelte.ts';
 import { MEAL_LABELS, type Meal } from './meals.ts';
 import { makeSender, type Fields, type Post } from './sender.ts';
 
@@ -43,6 +44,7 @@ export async function addToLog({ action, day, meal, what, fields = [], count = 1
 		notice.problem = sent.message;
 		// Otherwise the problem would show with an Undo for the add before it.
 		notice.added = null;
+		if (sent.lost) await lostConnection();
 		// Signed out. The location comes from the server, so it's already resolved.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		if (sent.redirect) await goto(sent.redirect);
@@ -72,6 +74,7 @@ export async function undoLastAdd() {
 		notice.problem = "Couldn't undo. Check your connection, then try again.";
 		// Undo tries this one again, even if something else was added meanwhile.
 		notice.added = added;
+		if (!result) await lostConnection();
 		return;
 	}
 	if (notice.added === added) notice.added = null;

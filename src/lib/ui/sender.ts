@@ -8,7 +8,9 @@ export type Fields = [name: string, value: string][];
 
 export type Post = (action: string, body: FormData, signal?: AbortSignal) => Promise<ActionResult>;
 
-export type Sent = { ok: true; ids: string[] } | { ok: false; message: string; redirect?: string };
+/** `lost` means the server never answered. */
+export type Sent =
+	{ ok: true; ids: string[] } | { ok: false; message: string; redirect?: string; lost?: boolean };
 
 const NOT_SENT = "Couldn't save. Check your connection, then try again.";
 
@@ -54,6 +56,6 @@ export function makeSender(
 				return { ok: false, message: NOT_SENT, redirect: result.location };
 			}
 		}
-		return { ok: false, message: NOT_SENT };
+		return { ok: false, message: NOT_SENT, lost: true };
 	};
 }

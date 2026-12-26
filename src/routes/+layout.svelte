@@ -7,13 +7,15 @@
 	import '@fontsource/space-grotesk/700.css';
 	import '../app.css';
 	import { page } from '$app/state';
+	import Connection from '#lib/offline/Connection.svelte';
 	import BottomBar from '#lib/ui/BottomBar.svelte';
 	import { links, pagesWithoutBottomBar } from '#lib/ui/navigation.ts';
 	import Sidebar from '#lib/ui/Sidebar.svelte';
 
 	let { children } = $props();
 
-	let current = $derived(page.route.id);
+	// Without a connection Today is shown by the error page, which has no route.
+	let current = $derived(page.error?.offline && page.url.pathname === '/' ? '/' : page.route.id);
 	// Nothing in the navigation works until someone has signed in.
 	let signedOut = $derived(current?.startsWith('/(auth)/') ?? false);
 </script>
@@ -23,6 +25,7 @@
 		<Sidebar {links} {current} />
 	{/if}
 	<div class="column">
+		<Connection />
 		<main>
 			{@render children()}
 		</main>
@@ -43,6 +46,7 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
+		padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
 	}
 
 	main {
@@ -53,10 +57,20 @@
 		padding: var(--space-7) var(--space-5);
 	}
 
+	/* The bottom bar leaves this room itself. */
+	main:last-child {
+		padding-bottom: calc(var(--space-7) + var(--safe-bottom));
+	}
+
 	@media (min-width: 768px) {
 		main {
 			gap: var(--space-7);
-			padding: var(--space-8) var(--space-10) var(--space-10);
+			padding: var(--space-8) var(--space-10);
+		}
+
+		main,
+		main:last-child {
+			padding-bottom: calc(var(--space-10) + var(--safe-bottom));
 		}
 	}
 </style>

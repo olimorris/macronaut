@@ -9,24 +9,27 @@
 	}
 
 	interface Props {
-		/** Seven days, ending today. */
+		/** Seven days. */
 		days: Day[];
 		/** Over the earlier days with something logged. Null when there are none. */
 		average: { calories: number; incomplete: boolean } | null;
+		/** False for a saved week from an earlier day. */
+		endsToday?: boolean;
 	}
 
-	let { days, average }: Props = $props();
+	let { days, average, endsToday = true }: Props = $props();
 
 	/** The height of the tallest bar, in pixels. */
 	const HEIGHT = 115;
 
+	let isToday = $derived((index: number) => endsToday && index === days.length - 1);
 	let most = $derived(Math.max(...days.map((day) => day.calories), 1));
 	let someIncomplete = $derived(days.some((day) => day.incomplete));
 
 	let spoken = $derived(
 		days
 			.map((day, index) => {
-				const name = index === days.length - 1 ? 'Today so far' : weekday(day.day, 'long');
+				const name = isToday(index) ? 'Today so far' : weekday(day.day, 'long');
 				return `${name} ${whole(day.calories)}${day.incomplete ? ', incomplete' : ''}`;
 			})
 			.join('; ')
@@ -44,7 +47,7 @@
 	</div>
 	<div class="chart quiet" role="img" aria-label="Daily kcal. {spoken}">
 		{#each days as day, index (day.day)}
-			<div class={['day', { today: index === days.length - 1 }]}>
+			<div class={['day', { today: isToday(index) }]}>
 				<div
 					class={['bar', { incomplete: day.incomplete }]}
 					style:height="{Math.round((day.calories / most) * HEIGHT)}px"

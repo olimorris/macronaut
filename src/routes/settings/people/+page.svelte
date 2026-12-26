@@ -4,7 +4,9 @@
 	import { refreshAll } from '$app/navigation';
 	import Button from '#lib/ui/Button.svelte';
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
+	import { notSent, wasLost } from '#lib/ui/forms.ts';
 	import ListRow from '#lib/ui/ListRow.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
 
@@ -41,8 +43,9 @@
 	const linkField = () => document.getElementById(`${uid}-link`) as HTMLInputElement | null;
 
 	const makeLink = () =>
-		enhance(() => async ({ update }) => {
+		enhance(() => async ({ result, update }) => {
 			say('');
+			if (wasLost(result)) return notSent();
 			await update();
 			await tick();
 			linkField()?.focus();
@@ -58,6 +61,9 @@
 			} else if (result.type === 'failure') {
 				await refreshAll();
 				say(alreadyStopped);
+			} else if (wasLost(result)) {
+				await notSent();
+				return;
 			} else {
 				await applyAction(result);
 				return;
@@ -187,6 +193,8 @@
 		{/each}
 	</ul>
 </section>
+
+<Notice />
 
 <style>
 	section {

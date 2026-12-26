@@ -38,3 +38,12 @@ describe.each(['light', 'dark'] as const)('%s theme', (theme) => {
 		expect((higher + 0.05) / (lower + 0.05)).toBeGreaterThanOrEqual(4.5);
 	});
 });
+
+test("the browser's bars are the colour of the page", () => {
+	const html = readFileSync('src/app.html', 'utf8');
+	const bars = [...html.matchAll(/data-theme="(\w+)"\s+media="[^"]+"\s+content="(#\w+)"/g)];
+
+	expect(Object.fromEntries(bars.map(([, theme, colour]) => [theme, colour]))).toEqual(
+		colours.get('bg')
+	);
+});
