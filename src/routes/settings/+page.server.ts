@@ -6,6 +6,7 @@ import { mainNumber, setMainNumber } from '#lib/server/goals/preferences.ts';
 import { todayFor } from '#lib/server/goals/today.ts';
 import { parseNumber } from '#lib/ui/format.ts';
 import { TIME_ZONE_COOKIE } from '#lib/ui/time-zone.ts';
+import { hasTwoFactor } from '#lib/server/two-factor/store.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 // `locals.user` is set on every page that isn't public. See `src/hooks.server.ts`.
@@ -19,6 +20,7 @@ export const load: PageServerLoad = ({ locals, cookies }) => {
 	return {
 		username,
 		isAdmin: role === 'admin',
+		twoFactor: hasTwoFactor(db, id),
 		today,
 		timeZone,
 		mainNumber: mainNumber(db, id),

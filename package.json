@@ -48,6 +48,8 @@
 	},
 	"dependencies": {
 		"better-sqlite3": "^13.2.0",
-		"drizzle-orm": "^0.45.4"
+		"drizzle-orm": "^0.45.4",
+		"otpauth": "^9.6.0",
+		"uqr": "^0.1.3"
 	}
 }

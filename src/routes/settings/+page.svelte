@@ -104,6 +104,20 @@
 	</div>
 </section>
 
+<section>
+	<h2>Two-factor sign-in</h2>
+	<p>
+		{data.twoFactor
+			? "It's on. Signing in needs a code as well as your password."
+			: "It's off. Turn it on to need a code from an authenticator app as well as your password."}
+	</p>
+	<div class="buttons">
+		<Button variant="outlined" href="/settings/two-factor">
+			{data.twoFactor ? 'Manage two-factor' : 'Set up two-factor'}
+		</Button>
+	</div>
+</section>
+
 <style>
 	section {
 		display: flex;

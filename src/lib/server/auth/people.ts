@@ -1,7 +1,7 @@
 import { asc, eq } from 'drizzle-orm';
 import type { Db } from '../db/index.ts';
 import { users } from '../db/schema.ts';
-import { clearAccountLimits } from './limits.ts';
+import { clearAccountLimits, clearCodeLimits } from './limits.ts';
 
 /** What the admin sees about a person. */
 const person = {
@@ -32,6 +32,7 @@ export function removePerson(db: Db, adminId: number, id: number): 'removed' | '
 			if (!user) return 'missing';
 			// These are found through the person's devices, so they have to go first.
 			clearAccountLimits(db, user);
+			clearCodeLimits(db, id);
 			db.delete(users).where(eq(users.id, id)).run();
 			return 'removed';
 		},

@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { timingSafeEqual } from 'node:crypto';
 import type { Db } from '../db/index.ts';
 import {
 	createAccount,
@@ -7,10 +7,7 @@ import {
 	type NewAccount,
 	type User
 } from './accounts.ts';
-import { sha256 } from './tokens.ts';
-
-/** Leaves out I, L, O and U, which are easy to misread. */
-const LETTERS = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+import { hashTypedCode, newTypedCode } from './tokens.ts';
 
 /** Only this server process knows the code, so a restart makes a new one. */
 let codeHash: string | undefined;
@@ -21,11 +18,11 @@ export function printSetupCode(db: Db) {
 	if (hasAccounts(db)) return;
 
 	// 24 characters of 5 bits each, so 120 bits.
-	const code = Array.from(randomBytes(24), (byte) => LETTERS[byte % 32]).join('');
-	codeHash = sha256(code);
+	const code = newTypedCode(4, 6);
+	codeHash = hashTypedCode(code);
 	console.log(
 		`\nMacronaut has no accounts yet. Open it in a browser and enter this setup code:\n\n` +
-			`    ${code.match(/.{6}/g)!.join('-')}\n`
+			`    ${code}\n`
 	);
 }
 
@@ -50,6 +47,6 @@ export async function createFirstAccount(
 
 function isSetupCode(input: string) {
 	if (!codeHash) return false;
-	const typed = sha256(input.toUpperCase().replace(/[\s-]/g, ''));
+	const typed = hashTypedCode(input);
 	return timingSafeEqual(Buffer.from(typed), Buffer.from(codeHash));
 }

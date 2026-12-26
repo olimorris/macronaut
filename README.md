@@ -2,7 +2,7 @@
 
 A self-hosted nutrition and calorie tracker, to be installed with Docker.
 
-**In development.** So far you can create the admin account, sign in, invite people, see each day's meals and totals, change or remove what's logged, set daily targets, and choose Light, Dark or Match device. The database holds generic foods. There's no way to add food yet.
+**In development.** So far you can create the admin account, sign in, turn on two-factor sign-in, invite people, see each day's meals and totals, change or remove what's logged, set daily targets, and choose Light, Dark or Match device. The database holds generic foods. There's no way to add food yet.
 
 ## Install it
 
@@ -83,7 +83,25 @@ DATABASE_PATH=macronaut.db node scripts/reset-password.ts ann
 
 It asks for the new password. The server can stay running.
 
-The person is signed out on every device. Any wait after too many wrong guesses at their account is cleared too.
+The person is signed out on every device. Any wait after too many wrong passwords for their account is cleared too. If they have 2FA on, it stays on.
+
+## Turn off 2FA for someone
+
+Each person can turn on two-factor sign-in (2FA) in Settings. They then need a code from an authenticator app to sign in, as well as their password. If they lose their phone, a recovery code works instead.
+
+If they've lost both, whoever runs the server can turn 2FA off for them. Give the command the person's email or username. With Docker, while Macronaut is running:
+
+```sh
+docker compose exec app node scripts/turn-off-2fa.ts ann
+```
+
+From source, use the same `DATABASE_PATH` as the server:
+
+```sh
+DATABASE_PATH=macronaut.db node scripts/turn-off-2fa.ts ann
+```
+
+The command deletes the person's key and recovery codes, so they sign in with only their password. They can set 2FA up again in Settings. Devices that are signed in stay signed in. The server can stay running.
 
 ## Change the database
 
