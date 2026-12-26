@@ -38,7 +38,12 @@ type Rank = [
 	otherHeadWords: number,
 	/** 0 for a food with portions, which marks the ones people log most. */
 	noPortions: number,
-	/** Words anywhere that weren't typed, apart from "average", which marks CoFID's typical food. */
+	/**
+	 * 0 for the food in its most ordinary sense: the name is only what was typed, or CoFID calls it
+	 * its "average". So everyday milk comes before evaporated and goats' milk.
+	 */
+	notTypical: number,
+	/** Words anywhere that weren't typed, apart from "average". */
 	otherWords: number
 ];
 
@@ -67,6 +72,7 @@ export function matcher(query: string) {
 			partWords,
 			unused.filter((i) => i < headLength).length,
 			hasPortions ? 0 : 1,
+			unused.length === 0 || nameWords.includes('average') ? 0 : 1,
 			unused.filter((i) => nameWords[i] !== 'average').length
 		];
 	};

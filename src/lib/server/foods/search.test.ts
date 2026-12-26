@@ -37,6 +37,14 @@ describe('CoFID', () => {
 		);
 	});
 
+	test.each(['milk', 'mil'])('%s puts everyday cows’ milk first', (query) => {
+		expect(names(query).slice(0, 3).sort()).toEqual([
+			'Milk, semi-skimmed, pasteurised, average',
+			'Milk, skimmed, pasteurised, average',
+			'Milk, whole, pasteurised, average'
+		]);
+	});
+
 	test.each([
 		['semi skimmed milk', 'Milk, semi-skimmed, pasteurised, average'],
 		['milk SEMI skim', 'Milk, semi-skimmed, pasteurised, average'],
@@ -103,6 +111,16 @@ describe('other sources', () => {
 			{ source: 'off', id: offId, per: 'g', fibre: null, portions: [{ name: '1 bar' }] },
 			{ source: 'created', id: createdId, per: 'ml', portions: [{ name: '1 glass' }] }
 		]);
+	});
+
+	test('a food named just as typed comes before an average one', () => {
+		const userId = addUser();
+		for (const name of ['Soup, average', 'Soup']) {
+			db.insert(createdFoods).values({ name, per: 'g', createdBy: userId }).run();
+		}
+		db.insert(createdFoods).values({ name: 'Soup, leek', per: 'g', createdBy: userId }).run();
+
+		expect(names('soup')).toEqual(['Soup', 'Soup, average', 'Soup, leek']);
 	});
 
 	test('a fix shows only to the person who made it', () => {
