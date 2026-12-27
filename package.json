@@ -22,7 +22,8 @@
 		"test": "vitest run",
 		"check:migrations": "node scripts/check-migrations/index.ts",
 		"db:generate": "drizzle-kit generate",
-		"data:cofid": "bun scripts/build-cofid.ts"
+		"data:cofid": "bun scripts/build-cofid.ts",
+		"screenshots": "node scripts/screenshots/index.ts"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
