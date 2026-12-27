@@ -127,9 +127,9 @@
 	p {
 		margin: 0;
 		padding: var(--space-2) var(--space-5);
-		background: var(--color-soft);
+		background: var(--color-card);
 		color: var(--color-quiet);
-		font-size: var(--text-small);
+		font-size: var(--text-label);
 		line-height: 1.4;
 		text-align: center;
 	}

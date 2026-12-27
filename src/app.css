@@ -110,13 +110,6 @@
 	 * The names from before docs/mockups/v2. Screens that haven't been restyled still use them. Don't
 	 * use them in anything new, and delete each once nothing does.
 	 */
-	--color-accent: var(--color-main);
-	--color-on-accent: var(--color-card);
-	--color-soft: var(--color-card);
-	--font-body: var(--font);
-	--font-display: var(--font);
-	--text-small: var(--text-label);
-	--text-logo: var(--text-heading);
 	--space-6: 1.5rem;
 	--space-10: 2.5rem;
 
@@ -271,7 +264,7 @@ button {
 	}
 
 	.split-day {
-		background: var(--color-soft);
+		background: var(--color-card);
 	}
 
 	/* The screen is as tall as the window, so that its two sides scroll and it doesn't. */
