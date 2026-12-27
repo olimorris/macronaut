@@ -49,7 +49,7 @@ Tracking what you eat usually means handing your food log to someone else's serv
 - :stew: Saves meals and recipes, so you log what you eat often in one tap
 - :balance_scale: Tracks your weight, typed in or sent by a scale
 - :iphone: Installs to your phone's home screen, and logs your usual food without a connection
-- :robot: Lets Claude or Codex log what you ate and answer questions, if you want it
+- :robot: Lets Claude or Codex log what you ate and answer questions through its MCP server, if you want it
 - :busts_in_silhouette: Gives each person you invite their own log, with optional two-factor sign-in
 - :floppy_disk: Backs up every night, and before an upgrade changes the database
 - :lock: Keeps your log on your own box and sends no usage statistics. The [privacy page](docs/privacy.md) says what can leave it
