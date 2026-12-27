@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { createdFoods, recipes, savedMeals } from '#lib/server/db/schema.ts';
+import { createdFoods, offFoods, recipes, savedMeals } from '#lib/server/db/schema.ts';
 import { addLogEntry } from '#lib/server/log/entries.ts';
 import { saveMeal } from '#lib/server/meals/index.ts';
 import { saveRecipe } from '#lib/server/recipes/index.ts';
@@ -292,6 +292,29 @@ test('the panel opens on the last amount, not the usual one, on and offline', as
 	await openRow('Soya drink');
 	await see('Last time you had 330 ml');
 	expect(await amount()).toBe('330');
+});
+
+test('"Often at" credits Open Food Facts, and Saved meals and Recipes do not', async () => {
+	const food = { barcode: '5012345678900', name: 'Oat bar', per: 'g', calories: 450 } as const;
+	const offFoodId = db.insert(offFoods).values(food).returning().get().id;
+	const eaten = { name: food.name, offFoodId, amount: 40, amountUnit: 'g', calories: 180 } as const;
+	const entry = { userId: ann, day: ago(2), meal: 'breakfast', addedBy: 'person' } as const;
+	addLogEntry(db, { ...entry, ...eaten, id: crypto.randomUUID(), isEstimate: false });
+	const item = { source: 'off' as const, foodId: offFoodId, amount: 40 };
+	saveMeal(db, ann, { name: 'Elevenses', items: [{ kind: 'food', ...item }] });
+	saveRecipe(db, ann, { name: 'Flapjacks', portions: 2, cookedWeight: null, ingredients: [item] });
+	await use();
+	await open('/add?meal=breakfast');
+	await see('Oat bar');
+	await see('Contains information from');
+
+	await tab('Saved meals');
+	await see('Elevenses');
+	expect(await text()).not.toContain('Contains information from');
+
+	await tab('Recipes');
+	await see('Flapjacks');
+	expect(await text()).not.toContain('Contains information from');
 });
 
 test('what was typed and the list are still there after a search and a panel', async () => {
