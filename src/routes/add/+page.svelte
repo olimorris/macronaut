@@ -10,8 +10,12 @@
 
 	let { data } = $props();
 
-	// Worked out again each time the server sends the page.
-	let loadedAt = $derived.by(() => data && Date.now());
+	let loadedAt = 0;
+	// Set each time the server sends the page. Not a `$derived`, which waits until it's first read:
+	// that can be after an entry was sent, which would then never be loaded.
+	$effect.pre(() => {
+		loadedAt = data && Date.now();
+	});
 
 	// The device forgets an entry a while after it's sent or removed. By then the day beside the list
 	// has to have it from the server, or it would come and go there.

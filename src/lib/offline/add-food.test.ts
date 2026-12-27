@@ -51,6 +51,12 @@ const amount = () =>
 		.waitForSelector(inPanel('.stepper input'))
 		.then((input) => input!.evaluate((input) => (input as HTMLInputElement).value));
 
+/** Waits until it's gone, because the page hears that it closed a moment later. */
+async function closePanel() {
+	await press(inPanel('button[aria-label="Close"]'));
+	await page.waitForFunction(() => !document.querySelector('dialog .stepper'));
+}
+
 /** Presses the row, not its +. */
 const openRow = (name: string) => press(`main li button.words ::-p-text(${name})`);
 
@@ -169,23 +175,25 @@ test('the panel opens on the last amount, not the usual one, on and offline', as
 	await openRow('Soya drink');
 	await see('Last time you had 330 ml');
 	expect(await amount()).toBe('330');
-	await press(inPanel('button[aria-label="Close"]'));
+	await closePanel();
 
 	// + adds the usual amount, and then that's the last one.
 	// Held back, so that the panel is first opened before the page has the entry from the server.
-	const reload = site.hold('/add/__data.json?meal=breakfast&x-sveltekit-invalidated=01');
+	const reloadPath = '/add/__data.json?meal=breakfast&x-sveltekit-invalidated=01';
+	const reload = site.hold(reloadPath);
 	await press('button[aria-label="Add Soya drink"]');
 	await stored([{ amount: 200 }]);
 	await reload.answered;
 	await vi.waitFor(async () => expect(await queued()).toMatchObject([{ state: 'sent' }]), SOON);
 	await openRow('Soya drink');
 	await see('Last time you had 200 ml');
-	await press(inPanel('button[aria-label="Close"]'));
+	await closePanel();
+	const reloaded = page.waitForResponse(site.origin + reloadPath);
 	reload.release();
-	await page.waitForNetworkIdle();
+	await reloaded;
 	await openRow('Soya drink');
 	await see('Last time you had 200 ml');
-	await press(inPanel('button[aria-label="Close"]'));
+	await closePanel();
 	await press('.message .undo');
 	await stored([]);
 
