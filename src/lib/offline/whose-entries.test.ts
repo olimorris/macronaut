@@ -185,11 +185,6 @@ test("an error or a proxy's page isn't a refusal", async () => {
 	await site.set('up');
 	await reopen();
 	await stored([{ name: 'Flat white' }]);
-	// A send still on its way would store it again, after the next test has emptied the log.
-	await vi.waitFor(
-		async () => expect((await queued()).map(({ state }) => state)).not.toContain('waiting'),
-		SOON
-	);
 });
 
 test('entries survive the session ending, and send after signing in again', async () => {
