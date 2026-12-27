@@ -1,13 +1,16 @@
-<!-- The ways to sign out. If this person has entries waiting here, it asks before losing them. -->
+<!-- Who's signed in, and the ways to sign out. If this person has entries waiting here, it asks before losing them. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Button from '#lib/ui/Button.svelte';
+	import Card from '#lib/ui/Card.svelte';
 	import { notSent, UNREACHABLE, wasLost } from '#lib/ui/forms.ts';
+	import ListRow from '#lib/ui/ListRow.svelte';
+	import WarningBox from '#lib/ui/WarningBox.svelte';
 	import { connection } from './connection.svelte.ts';
 	import { countUnsent, forgetAccount, sendWaiting } from './send.svelte.ts';
 	import { forgetDays } from './store.ts';
 
-	let { account }: { account: string } = $props();
+	let { account, username }: { account: string; username: string } = $props();
 
 	/** How long the server has to answer, in milliseconds. */
 	const WAIT = 10_000;
@@ -51,53 +54,56 @@
 	});
 </script>
 
-<div class="buttons">
-	<form method="POST" action="?/signOut" {@attach signOut}>
-		<Button type="submit" variant="outlined">Sign out</Button>
-	</form>
-	<form method="POST" action="?/signOutEverywhere" {@attach signOut}>
+<Card rows>
+	<ListRow title={username} detail="Signed in on this device">
+		{#snippet end()}
+			<form method="POST" action="?/signOut" {@attach signOut}>
+				<Button type="submit" variant="outlined">Sign out</Button>
+			</form>
+		{/snippet}
+	</ListRow>
+	<form class="everywhere" method="POST" action="?/signOutEverywhere" {@attach signOut}>
 		<Button type="submit" variant="outlined">Sign out of all devices</Button>
 	</form>
-</div>
+</Card>
 
 <!-- Always here, because screen readers only announce changes to an alert they know about. -->
-<div role="alert">
+<div class="question" role="alert">
 	{#if asking}
-		<div class="question">
-			<p>
-				{entries(asking.count)} on this device {asking.count === 1 ? "hasn't" : "haven't"} been sent.
-				If you sign out,
-				{asking.count === 1 ? 'it' : 'they'} will be lost.
-			</p>
+		<WarningBox
+			title="{entries(asking.count)} on this device {asking.count === 1
+				? "hasn't"
+				: "haven't"} been sent."
+		>
+			If you sign out, {asking.count === 1 ? 'it' : 'they'} will be lost.
 			<div class="buttons">
-				<Button onclick={() => asking?.form.requestSubmit()}>
+				<Button variant="delete" onclick={() => asking?.form.requestSubmit()}>
 					Sign out and lose {entries(asking.count)}
 				</Button>
 				<Button variant="outlined" onclick={() => (asking = null)}>Cancel</Button>
 			</div>
-		</div>
+		</WarningBox>
 	{/if}
 </div>
 
 <style>
-	.buttons {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-3);
+	.everywhere {
+		display: grid;
+		padding: var(--space-2) 0;
 	}
 
 	.question {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-3);
-		padding: var(--space-4);
-		border-radius: var(--radius-medium);
-		background: var(--color-soft);
+		margin-top: var(--gap-cards);
 	}
 
-	p {
-		margin: 0;
-		font-size: var(--text-base);
-		line-height: 1.4;
+	.question:not(:has(*)) {
+		display: none;
+	}
+
+	.buttons {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		margin-top: var(--space-3);
 	}
 </style>

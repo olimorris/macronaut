@@ -39,6 +39,7 @@ import { startConnection } from '#lib/server/oauth/connections.ts';
 import { actions, load } from './+page.server.ts';
 import Page from './+page.svelte';
 import { actions as removeActions, load as loadRemove } from './[id]/remove/+page.server.ts';
+import { timeOf } from './when.ts';
 
 let db: ReturnType<typeof openTestDatabase>;
 
@@ -162,9 +163,13 @@ describe('the People page', () => {
 		const { link } = (data as { made: { link: string } }).made;
 
 		expect(link).toMatch(/^http:\/\/localhost\/invite\?token=[\w-]{43}$/);
-		expect(await show(data)).toContain(`value="${link}"`);
+		const body = await show(data);
+		expect(body).toContain(`>${link}<`);
+		for (const words of ['only shown once', 'works once', 'expires']) {
+			expect(body).toContain(words);
+		}
 		const later = await show();
-		expect(later).toContain('Cancel link made');
+		expect(later).toContain('Cancel the link made');
 		expect(later).not.toContain('token=');
 	});
 
@@ -176,7 +181,7 @@ describe('the People page', () => {
 		});
 
 		expect(inviteState(db, token)).toBe('cancelled');
-		expect(await show()).not.toContain('Cancel link made');
+		expect(await show()).not.toContain('Cancel the link made');
 	});
 
 	test.each([
@@ -250,7 +255,7 @@ describe('emailing an invite', () => {
 		expect(text).toContain(day.format(reply.made.expiresAt));
 		const body = await show(reply);
 		expect(body).toContain('Invite sent to dan@example.com.');
-		expect(body).toContain(`value="${reply.made.link}"`);
+		expect(body).toContain(`>${reply.made.link}<`);
 	});
 
 	test.each([
@@ -274,7 +279,7 @@ describe('emailing an invite', () => {
 		expect(inviteState(db, token)).toBe('open');
 		const body = await show(reply);
 		expect(body).toContain("The email to dan@example.com wasn't sent.");
-		expect(body).toContain(`value="${link}"`);
+		expect(body).toContain(`>${link}<`);
 
 		const log = logged.flatMap(({ mock }) => mock.calls.map((call) => inspect(call))).join();
 		expect(log).toContain("wasn't sent");
@@ -300,7 +305,7 @@ describe('emailing an invite', () => {
 		const { env } = await setUp();
 		const withMail = await show();
 		expect(withMail).toContain('type="email"');
-		expect(withMail).toContain('Make an invite link');
+		expect(withMail).toContain('Make a link instead');
 
 		for (const name of Object.keys(env)) {
 			vi.stubEnv(name, '');
@@ -409,4 +414,14 @@ describe('removing someone', () => {
 		expect((await remove(device, admin.id)).status).toBe(403);
 		expect(db.select().from(users).where(eq(users.id, admin.id)).get()).toBeDefined();
 	});
+});
+
+test.each([
+	['2026-12-26T00:05:00', 'today at 00:05'],
+	['2026-12-25T23:55:00', 'yesterday at 23:55'],
+	['2026-12-24T23:55:00', '24 December at 23:55'],
+	['2025-12-26T12:00:00', '26 December 2025 at 12:00'],
+	['2027-01-01T12:00:00', '1 January 2027 at 12:00']
+])('%s, at noon on 26 December 2026, is %s', (moment, said) => {
+	expect(timeOf(new Date(moment), new Date('2026-12-26T12:00:00'))).toBe(said);
 });

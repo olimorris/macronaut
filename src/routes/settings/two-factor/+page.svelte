@@ -1,11 +1,11 @@
 <script lang="ts">
 	import Button from '#lib/ui/Button.svelte';
-	import CloseIcon from '#lib/ui/CloseIcon.svelte';
 	import { sendForm } from '#lib/ui/forms.ts';
-	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
+	import Screen from '../connections/Screen.svelte';
 	import QrCode from './QrCode.svelte';
 	import RecoveryCodes from './RecoveryCodes.svelte';
+	import SetupKey from './SetupKey.svelte';
 
 	let { data, form } = $props();
 </script>
@@ -14,78 +14,106 @@
 	<title>Two-factor sign-in - Macronaut</title>
 </svelte:head>
 
-<PageHeader title="Two-factor sign-in">
-	{#snippet actions()}
-		<Button variant="round" href="/settings" label="Back to settings">
-			<CloseIcon />
-		</Button>
-	{/snippet}
-</PageHeader>
-
-{#if form?.recoveryCodes}
-	<p>Two-factor sign-in is on. You'll be asked for a code each time you sign in.</p>
-	<RecoveryCodes codes={form.recoveryCodes} />
-{:else if data.on}
-	<p>It's on. Signing in needs a code as well as your password.</p>
-	<p>
-		You have {data.codesLeft} unused recovery {data.codesLeft === 1 ? 'code' : 'codes'}. Each one
-		signs you in once if you lose your phone.
-	</p>
-	<Button variant="outlined" href="/settings/two-factor/recovery-codes">
-		Make new recovery codes
-	</Button>
-	<Button variant="outlined" href="/settings/two-factor/turn-off">Turn it off</Button>
-{:else if data.setup}
-	<p>
-		Scan this with an authenticator app, such as 1Password. If you can't scan it, type the key into
-		the app instead.
-	</p>
-	<QrCode {...data.setup.qrCode} />
-	<div class="key">
-		<h2 id="key">Key</h2>
-		<code aria-labelledby="key">{data.setup.key.match(/.{1,4}/g)?.join(' ')}</code>
-	</div>
-	<form method="POST" action="?/turnOn" {@attach sendForm()}>
-		<TextField
-			variant="form"
-			label="Code"
-			hint="The six digits the app shows now. Nothing changes until you enter them."
-			name="code"
-			inputmode="numeric"
-			autocomplete="one-time-code"
-			spellcheck="false"
-			error={form?.problem}
-			required
-		/>
-		<Button type="submit" size="large">Turn on</Button>
-	</form>
-{:else}
-	<p>
-		Signing in will need a six-digit code from an authenticator app, such as 1Password, as well as
-		your password. So someone who learns your password can't sign in with it alone.
-	</p>
-	<p>Devices that are already signed in stay signed in.</p>
-	<form method="POST" action="?/start" {@attach sendForm()}>
-		<Button type="submit" size="large">Set up</Button>
-	</form>
-{/if}
+<Screen title="Two-factor sign-in" back={{ href: '/settings', label: 'Back to settings' }}>
+	{#if form?.recoveryCodes || data.on}
+		<div class="on">
+			<svg
+				width="24"
+				height="24"
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="2"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+				aria-hidden="true"
+			>
+				<circle cx="12" cy="12" r="9" />
+				<path d="m8 12.3 2.8 2.7L16 9.5" />
+			</svg>
+			<p>
+				<strong>It's on</strong>
+				<span class="small">Signing in needs a code as well as your password</span>
+			</p>
+		</div>
+		{#if form?.recoveryCodes}
+			<RecoveryCodes codes={form.recoveryCodes} />
+		{:else}
+			<section>
+				<h2>Recovery codes</h2>
+				<p class="quiet">
+					You have {data.codesLeft} unused recovery {data.codesLeft === 1 ? 'code' : 'codes'}. Each
+					one signs you in once if you lose your phone.
+				</p>
+			</section>
+		{/if}
+		<div class="buttons">
+			<Button variant="outlined" size="large" href="/settings/two-factor/recovery-codes">
+				Make new recovery codes
+			</Button>
+			<Button variant="delete" size="large" href="/settings/two-factor/turn-off">
+				Turn it off
+			</Button>
+		</div>
+	{:else if data.setup}
+		<p>Scan this with your authenticator app, or type in the key.</p>
+		<QrCode {...data.setup.qrCode} />
+		<SetupKey key={data.setup.key} />
+		<form method="POST" action="?/turnOn" {@attach sendForm()}>
+			<TextField
+				variant="form"
+				label="Code"
+				hint="The six digits the app shows now"
+				placeholder="123456"
+				name="code"
+				inputmode="numeric"
+				autocomplete="one-time-code"
+				spellcheck="false"
+				error={form?.problem}
+				required
+			/>
+			<Button type="submit" size="large">Turn on</Button>
+		</form>
+	{:else}
+		<p>
+			Signing in will also need a six-digit code from an authenticator app, such as 1Password.
+			Someone who learns your password can't get in with it alone.
+		</p>
+		<p class="quiet">Devices already signed in stay signed in.</p>
+		<form method="POST" action="?/start" {@attach sendForm()}>
+			<Button type="submit" size="large">Set up</Button>
+		</form>
+	{/if}
+</Screen>
 
 <style>
-	.key {
+	.on {
 		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
+		align-items: center;
+		gap: 10px;
+		padding: var(--space-3-5) var(--space-4);
+		border: 2px solid var(--color-main);
+		border-radius: var(--radius-button);
+		background: var(--color-tint);
 	}
 
-	h2 {
-		font-size: var(--text-base);
-		font-weight: 600;
+	.on svg {
+		flex: none;
+		color: var(--color-main);
 	}
 
-	/* One tap selects the whole key, for copying it on a phone. */
-	code {
-		font-size: var(--text-large);
-		line-height: 1.6;
-		user-select: all;
+	.on strong,
+	.on span {
+		display: block;
+	}
+
+	.buttons {
+		display: grid;
+		gap: var(--gap-cards);
+	}
+
+	form {
+		display: grid;
+		gap: var(--gap-sections);
 	}
 </style>

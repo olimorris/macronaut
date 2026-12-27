@@ -1,7 +1,5 @@
 <script lang="ts">
-	import Button from '#lib/ui/Button.svelte';
-	import CloseIcon from '#lib/ui/CloseIcon.svelte';
-	import PageHeader from '#lib/ui/PageHeader.svelte';
+	import Screen from '../../connections/Screen.svelte';
 	import ProofForm from '../ProofForm.svelte';
 	import RecoveryCodes from '../RecoveryCodes.svelte';
 
@@ -12,19 +10,15 @@
 	<title>New recovery codes - Macronaut</title>
 </svelte:head>
 
-<PageHeader title="New recovery codes">
-	{#snippet actions()}
-		<Button variant="round" href="/settings/two-factor" label="Back">
-			<CloseIcon />
-		</Button>
-	{/snippet}
-</PageHeader>
-
-{#if form?.recoveryCodes}
-	<p>Your old recovery codes no longer work.</p>
-	<RecoveryCodes codes={form.recoveryCodes} />
-{:else}
-	<p>This makes a new set. None of your old recovery codes will work after it.</p>
-
-	<ProofForm submit="Make new codes" problems={form?.problems} />
-{/if}
+<Screen
+	title="New recovery codes"
+	back={{ href: '/settings/two-factor', label: 'Back to two-factor sign-in' }}
+>
+	{#if form?.recoveryCodes}
+		<p>Your old recovery codes no longer work.</p>
+		<RecoveryCodes codes={form.recoveryCodes} />
+	{:else}
+		<p>This makes a new set. None of your old recovery codes will work after it.</p>
+		<ProofForm submit="Make new codes" problems={form?.problems} />
+	{/if}
+</Screen>

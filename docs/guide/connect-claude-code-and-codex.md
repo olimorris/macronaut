@@ -24,7 +24,7 @@ It can't add or change your weight, delete foods, saved meals or recipes, or tou
 
 ## Make a key
 
-1. In Macronaut, open Settings and press **Manage connections**
+1. In Macronaut, open Settings and press **Connections**
 2. Press **Make a key**
 3. Give it a name that tells you where it's used, such as "Codex on my laptop"
 4. Pick **Read only**, **Read and add** or **Read, add and manage**. Read only is selected to start with
@@ -157,7 +157,7 @@ For your weight, it works out the change from the first to the last one in the p
 
 ## End a key
 
-1. In Macronaut, open Settings and press **Manage connections**
+1. In Macronaut, open Settings and press **Connections**
 2. Find the key under **Keys** and press **End**. Macronaut says what it will no longer be able to do
 3. Press **End** again to confirm, or **Cancel** to keep it
 
