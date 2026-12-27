@@ -72,13 +72,15 @@
 		down = Math.max(along, 0);
 	}
 
-	function drop() {
+	function drop(event: PointerEvent) {
+		if (event.pointerId !== from?.pointer) return;
 		const far = (down ?? 0) > FAR;
 		from = down = null;
 		if (far) dialog.close();
 	}
 
-	function cancel() {
+	function cancel(event: PointerEvent) {
+		if (event.pointerId !== from?.pointer) return;
 		from = down = null;
 	}
 

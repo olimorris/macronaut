@@ -186,7 +186,11 @@ test('the + is explained once when Add food is open beside the day', async () =>
 	db.delete(savedMeals).run();
 	saveMeal(db, ann, {
 		name: 'Usual',
-		items: [{ kind: 'typed', ...chutney, ...unknown, ...others }]
+		// Only some of its calories are known, so it has a +.
+		items: [
+			{ kind: 'typed', ...chutney, ...unknown, ...others },
+			{ kind: 'typed', ...chutney, ...unknown, ...others, name: 'Crackers', calories: 100 }
+		]
 	});
 	await use();
 	const session = await page.createCDPSession();

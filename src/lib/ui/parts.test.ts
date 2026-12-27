@@ -110,6 +110,26 @@ describe('panel', () => {
 		await vi.waitFor(async () => expect(await top()).toBeCloseTo(before, 0));
 		expect(await isOpen()).toBe(true);
 	});
+
+	test('keeps following the first finger when a second one lifts or is cancelled', async () => {
+		const before = await top();
+		const finger = await drag(20, 60, 150);
+		const title = (await page.$('dialog h2'))!;
+		const { x, y } = await title.clickablePoint();
+
+		const second = await page.touchscreen.touchStart(x + 40, y);
+		await second.end();
+		await page.$eval('.panel', (panel) =>
+			panel.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 999, bubbles: true }))
+		);
+		expect(await isOpen()).toBe(true);
+		await finger.move(x, y + 30);
+		// The title has moved down with the panel, so `y` is 150px below where the drag began.
+		await vi.waitFor(async () => expect(await top()).toBeCloseTo(before + 180, 0));
+
+		await finger.end();
+		await vi.waitFor(async () => expect(await isOpen()).toBe(false));
+	});
 });
 
 describe('stepper', () => {

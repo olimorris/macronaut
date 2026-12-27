@@ -116,20 +116,9 @@
 	--font-body: var(--font);
 	--font-display: var(--font);
 	--text-small: var(--text-label);
-	--text-base: var(--text-body);
-	--text-medium: var(--text-button);
-	--text-large: var(--text-section);
 	--text-logo: var(--text-heading);
-	--text-title-wide: var(--text-title);
-	--text-ring: var(--text-figure-open);
-	--text-ring-wide: var(--text-figure);
 	--space-6: 1.5rem;
-	--space-8: 2rem;
 	--space-10: 2.5rem;
-	--radius-small: var(--radius-input-small);
-	--radius-medium: var(--radius-input-small);
-	--radius-large: var(--radius-input);
-	--radius-pill: var(--radius-round);
 
 	/* What a phone's status bar, home indicator and rounded corners cover. Usually nothing. */
 	--safe-top: env(safe-area-inset-top, 0px);

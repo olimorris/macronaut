@@ -126,6 +126,26 @@ test('+ on a saved meal adds every food in it, and Undo removes them all', async
 	await stored([]);
 });
 
+test('the note about + shows only when a meal has some calories known and some not', async () => {
+	const values = { calories: null, protein: null, carbs: null, fat: null, saturatedFat: null };
+	const others = { sugar: null, fibre: null, salt: null, alcohol: null, caffeine: null };
+	const unknown = { name: 'Chutney', amount: null, amountUnit: null, isEstimate: false };
+	const chutney = { kind: 'typed' as const, ...unknown, ...values, ...others };
+	saveMeal(db, ann, { name: 'All unknown', items: [chutney] });
+	await use();
+	await open('/add?meal=lunch');
+	await tab('Saved meals');
+	await see('All unknown');
+	expect(await text()).not.toContain('+ means');
+
+	const milk = eatOften(ann, 'Oat milk');
+	saveMeal(db, ann, { name: 'With a gap', items: [drink(milk, 100), chutney] });
+	await open('/add?meal=lunch');
+	await tab('Saved meals');
+	await see('50+ kcal');
+	await see('+ means');
+});
+
 test("a saved meal with a food that's gone says so, and + adds nothing", async () => {
 	const milk = eatOften(ann, 'Oat milk');
 	saveMeal(db, ann, { name: 'Usual', items: [drink(milk, 100)] });
