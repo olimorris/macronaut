@@ -9,6 +9,7 @@ paths:
   - 'src/lib/ui/BottomBar.svelte'
   - 'src/lib/ui/SplitDay.svelte'
   - 'src/lib/ui/viewport-gap.ts'
+amended_by: [45]
 ---
 
 # Folding phone layouts are chosen from the space and the safe areas, never the model

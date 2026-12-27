@@ -2,6 +2,8 @@
 	The navigation on a folding phone, closed or open on its side: icons in the strip that the clock and
 	camera take from the screen. They sit at its foot, clear of both. The app icon goes between, where
 	there's room for it.
+
+	In the left half of an open one, it's the same strip on the left, in room of its own.
 -->
 <script lang="ts">
 	import Logo from './Logo.svelte';
@@ -37,6 +39,13 @@
 
 	:global(:root:is([data-layout='column'], [data-layout='split'])) .side-column {
 		display: flex;
+	}
+
+	/* On the outer edge, with its line on the inner one. */
+	:global(:root[data-side='left']) .side-column {
+		order: -1;
+		border-right: 1px solid var(--color-line);
+		border-left: 0;
 	}
 
 	/* What the buttons leave over. The icon takes none of its own, so it can't move them. */

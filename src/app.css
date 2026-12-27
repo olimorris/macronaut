@@ -204,7 +204,8 @@ button {
  * leave out a folding phone opened on its side, which is that wide and keeps the phone's styles.
  *
  * A folding phone's layouts are `data-layout` on <html>, set by the script in app.html: "column" is
- * closed, "split" is open on its side, and "upright" is open upright.
+ * closed, "split" is open on its side, and "upright" is open upright. "column" is also either half of
+ * the open phone, with `data-side="left"` when the side strip goes on the left.
  */
 @media (min-width: 768px) {
 	:root:not([data-layout='split']) .phone-only {

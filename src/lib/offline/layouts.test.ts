@@ -56,6 +56,35 @@ async function fold(session: CDPSession, layout: Layout, wait = true) {
 	if (wait) await page.waitForSelector(NAVIGATION[layout], { visible: true });
 }
 
+/** Either half of an open phone on its side, as measured on a real one. */
+const HALF = { width: 469, height: 669 };
+const HALVES = { left: { right: 0, bottom: 34 }, right: { right: 84, bottom: 34 } };
+type Half = keyof typeof HALVES;
+
+/** Has every page opened after this be the installed app, which only it can be in the left half. */
+const install = () =>
+	page.evaluateOnNewDocument(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+
+/** Waits for the layout and the side, which are set just after what they're chosen from changes. */
+async function halfShows(half: Half) {
+	await page.waitForFunction(
+		(left) => {
+			const { layout, side } = document.documentElement.dataset;
+			return layout === 'column' && (side === 'left') === left;
+		},
+		{},
+		half === 'left'
+	);
+	await page.waitForSelector('.side-column', { visible: true });
+}
+
+/** Puts the app in one half of the screen. From the other half, only the safe areas change. */
+async function moveTo(session: CDPSession, half: Half) {
+	await page.setViewport({ ...HALF, isMobile: true, hasTouch: true });
+	await session.send('Emulation.setSafeAreaInsetsOverride', { insets: HALVES[half] });
+	await halfShows(half);
+}
+
 /** Where each one that shows is on the screen. */
 const boxes = (selector: string) =>
 	page.$$eval(selector, (all) =>
@@ -419,5 +448,150 @@ test('the day and time sit side by side, sized by the app and not by the browser
 			);
 			expect(looks, opener).toEqual(['none', 'none']);
 		}
+	}
+});
+
+test('the two halves of an open phone have the same strip, on the outer edge', async () => {
+	eatOften(ann, 'Flat white');
+	await install();
+	await use();
+	const session = await page.createCDPSession();
+	const measure = async (half: Half) => {
+		await moveTo(session, half);
+		const [strip] = await boxes('.side-column');
+		const [icon] = await boxes('.side-column .logo svg');
+		const [main] = await boxes('main');
+		const links = await boxes('.side-column a');
+		const middle = (box: { left: number; right: number }) => (box.left + box.right) / 2;
+		return {
+			strip,
+			main,
+			middles: [icon, ...links].map(middle),
+			// The same in both.
+			shared: {
+				width: strip.width,
+				top: strip.top,
+				bottom: strip.bottom,
+				heights: [icon, ...links].map(({ top, bottom }) => [top, bottom]),
+				names: await page.$$eval('.side-column a', (all) =>
+					all.map((link) => [link.getAttribute('href'), link.textContent!.trim()])
+				),
+				page: main.width
+			},
+			borders: await page.$eval('.side-column', (side) => {
+				const { borderLeftWidth, borderRightWidth } = getComputedStyle(side);
+				return [borderLeftWidth, borderRightWidth];
+			})
+		};
+	};
+	const right = await measure('right');
+	const left = await measure('left');
+
+	expect(left.shared).toEqual(right.shared);
+	expect(left.shared.names).toHaveLength(3);
+	expect([left.strip.left, left.strip.right]).toEqual([0, 84]);
+	expect([right.strip.left, right.strip.right]).toEqual([469 - 84, 469]);
+	expect([left.borders, right.borders]).toEqual([
+		['0px', '1px'],
+		['1px', '0px']
+	]);
+	for (const middle of left.middles) expect(middle).toBeCloseTo(83 / 2, 0);
+	expect([left.main.left, left.main.right]).toEqual([84, 469]);
+	expect([right.main.left, right.main.right]).toEqual([0, 469 - 84]);
+});
+
+test('in the left half, nothing is under the strip and no room is left on the right', async () => {
+	eatOften(ann, 'Flat white');
+	await install();
+	await use();
+	const session = await page.createCDPSession();
+	await moveTo(session, 'left');
+	/** How far everything in the page reaches, apart from what only screen readers get. */
+	const reach = () =>
+		page.$$eval('main, main *', (all) => {
+			const shown = all
+				.filter((element) => element.checkVisibility({ visibilityProperty: true }))
+				.filter((element) => !element.closest('.visually-hidden, dialog'))
+				.map((element) => element.getBoundingClientRect())
+				.filter(({ width, height }) => width > 1 && height > 1);
+			return [
+				Math.min(...shown.map(({ left }) => left)),
+				Math.max(...shown.map(({ right }) => right))
+			];
+		});
+
+	expect(await reach(), 'Today').toEqual([84, 469]);
+
+	await open('/add?meal=breakfast');
+	await halfShows('left');
+	await page.waitForSelector('main li button.words');
+	expect(await reach(), 'Add food').toEqual([84, 469]);
+	const [foot] = await boxes('.other-ways');
+	expect([foot.left, foot.right, foot.bottom]).toEqual([84, 469, 669]);
+
+	await press('main li button.words');
+	await page.waitForSelector('dialog[open] .panel');
+	const [panel] = await boxes('dialog[open] .panel');
+	expect([panel.left, panel.right]).toEqual([84, 469]);
+	const [field] = await boxes('dialog[open] .stepper');
+	// The same space on both sides of what's in it.
+	expect(field.left - 84).toBeCloseTo(469 - field.right, 0);
+	await press('dialog[open] button[aria-label="Close"]');
+
+	await press('button[aria-label="Add Flat white"]');
+	await see('Added Flat white to breakfast');
+	const [message] = await boxes('.message');
+	expect([message.left, message.right]).toEqual([84 + 12, 469 - 12]);
+	expect(message.bottom).toBeLessThanOrEqual(foot.top);
+});
+
+test('changing halves moves the strip, and keeps what was typed and the amount panel', async () => {
+	eatOften(ann, 'Flat white');
+	await install();
+	await use();
+	const session = await page.createCDPSession();
+	const value = (field: string) => page.$eval(field, (input) => (input as HTMLInputElement).value);
+	const stripAt = async () => (await boxes('.side-column'))[0].left;
+
+	/** Goes between the halves and the whole screen, checking that the field is as it was. */
+	async function goRound(field: string) {
+		const before = await value(field);
+		expect(before).toContain('5');
+		await page.evaluate(() => Object.assign(window, { sameLoad: true }));
+		for (const place of ['left', 'right', 'left', 'open', 'left'] as const) {
+			if (place === 'open') await fold(session, 'open');
+			else await moveTo(session, place);
+			expect(await stripAt(), place).toBe({ left: 0, right: 469 - 84, open: 951 - 84 }[place]);
+			expect(await value(field), place).toBe(before);
+		}
+		expect(await page.evaluate(() => 'sameLoad' in window)).toBe(true);
+	}
+
+	await open('/settings');
+	await page.type('input[name="calories"]', '5');
+	await goRound('input[name="calories"]');
+
+	await open('/add?meal=breakfast');
+	await press('main li button.words');
+	const amount = 'dialog[open] .stepper input';
+	await page.waitForSelector(amount);
+	await page.type(amount, '5');
+	await goRound(amount);
+});
+
+test('the installed app keeps its layout on a phone, a tablet and in split view', async () => {
+	await install();
+	await use();
+	const session = await page.createCDPSession();
+	await moveTo(session, 'left');
+	for (const [width, height, insets] of [
+		[440, 956, { top: 62, bottom: 34 }],
+		[507, 768, { top: 24, bottom: 20 }]
+	] as const) {
+		await page.setViewport({ width, height, isMobile: true, hasTouch: true });
+		await session.send('Emulation.setSafeAreaInsetsOverride', { insets });
+		await page.waitForSelector('html:not([data-layout], [data-side])');
+		await page.waitForSelector('.bottom-bar', { visible: true });
+		expect(await boxes('.side-column'), `${width}`).toEqual([]);
 	}
 });

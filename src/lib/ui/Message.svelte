@@ -89,6 +89,11 @@
 		bottom: max(2.625rem, calc(var(--safe-bottom) + var(--space-2)));
 	}
 
+	:global(:root[data-side='left']) .place {
+		right: var(--space-3);
+		left: calc(var(--side-column) + var(--space-3));
+	}
+
 	/* Over the right side, so that the day stays in view. */
 	:global(:root[data-layout='split']) .place {
 		left: calc(50vw + var(--space-3));

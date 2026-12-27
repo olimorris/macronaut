@@ -41,42 +41,87 @@
 		<script>
 			// Picks a folding phone's layout from the space and the safe areas, and sets it as
 			// data-layout on <html>. Without the attribute, screens use the phone and desktop layouts.
-			// The rules are in docs/adr.
+			// data-side="left" is added when the side strip goes on the left instead of the right.
+			// The rules are in docs/adr/0024 and docs/adr/0045.
 			(() => {
 				const root = document.documentElement;
-				// The only way for a script to read a safe area.
-				const probe = document.createElement('div');
-				probe.style.cssText =
-					'position:fixed;visibility:hidden;pointer-events:none;width:0;height:0;padding-right:env(safe-area-inset-right,0px)';
-				root.append(probe);
+				// The only way for a script to read a safe area. Opposite sides are in different elements,
+				// so that room moving from one side to the other always changes an element's size.
+				const probe = (...sides) => {
+					const element = document.createElement('div');
+					element.style.cssText =
+						'position:fixed;visibility:hidden;pointer-events:none;width:0;height:0;' +
+						sides.map((side) => `padding-${side}:env(safe-area-inset-${side},0px)`).join(';');
+					root.append(element);
+					return element;
+				};
+				const rightBottom = probe('right', 'bottom');
+				const leftTop = probe('left', 'top');
 				const fits = (query) => matchMedia(query).matches;
+				// The same as installed() in src/lib/ui/viewport-gap.ts.
+				const installed = () => navigator.standalone === true || fits('(display-mode: standalone)');
 				let width = 0;
 				let height = 0;
 
 				function choose() {
 					// src/lib/ui/viewport-gap.ts is nudging the viewport, and asks again after.
 					if ('layoutHeld' in root.dataset) return;
-					// An on-screen keyboard can make the page shorter. That isn't a fold.
+
+					const { paddingRight, paddingBottom } = getComputedStyle(rightBottom);
+					const { paddingLeft, paddingTop } = getComputedStyle(leftTop);
+					const [top, right, bottom, left] = [
+						paddingTop,
+						paddingRight,
+						paddingBottom,
+						paddingLeft
+					].map(parseFloat);
+					const strip = right > 0;
+					const bare = !top && !right && !left;
+
+					// An on-screen keyboard can make the page shorter, and cover the home bar. That isn't a
+					// fold.
 					const typing = document.activeElement?.matches('input, textarea');
-					if (typing && root.clientWidth === width && root.clientHeight < height) return;
+					if (typing && root.clientWidth === width) {
+						if (root.clientHeight < height) {
+							// The keyboard never adds room on the right, so the app has changed halves.
+							if (strip) delete root.dataset.side;
+							return;
+						}
+						const onLeft = root.dataset.side === 'left';
+						if (onLeft && root.clientHeight === height && bare && !bottom) return;
+					}
 					width = root.clientWidth;
 					height = root.clientHeight;
 
-					const strip = parseFloat(getComputedStyle(probe).paddingRight) > 0;
 					const tall = fits('(min-height: 500px)');
 					const wide = fits('(min-width: 768px)');
+					// The left half of an open folding phone. iOS makes no room for a strip there, so it's
+					// told apart by not being anything else.
+					const leftHalf =
+						bare &&
+						bottom > 0 &&
+						tall &&
+						fits('(max-height: 720px)') &&
+						fits('(min-width: 441px)') &&
+						fits('(max-width: 599.98px)') &&
+						installed();
 					let layout;
-					if (strip && tall) layout = wide ? 'split' : 'column';
+					if (leftHalf) layout = 'column';
+					else if (strip && tall) layout = wide ? 'split' : 'column';
 					else if (!strip && tall && !wide && fits('(min-width: 600px)')) layout = 'upright';
 
 					if (layout) root.dataset.layout = layout;
 					else delete root.dataset.layout;
+					if (leftHalf) root.dataset.side = 'left';
+					else delete root.dataset.side;
 				}
 
 				choose();
 				addEventListener('resize', choose);
 				// A safe area can move without the size changing.
-				new ResizeObserver(choose).observe(probe, { box: 'border-box' });
+				const observer = new ResizeObserver(choose);
+				observer.observe(rightBottom, { box: 'border-box' });
+				observer.observe(leftTop, { box: 'border-box' });
 			})();
 		</script>
 		%sveltekit.head%
