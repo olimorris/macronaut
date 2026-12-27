@@ -1,16 +1,15 @@
 ---
 date: 2026-12-27
-topics: [database, offline, security]
+topics: [undo, log, offline]
 paths:
-  [
-    'src/lib/server/undo.ts',
-    'src/lib/server/log/**',
-    'src/lib/offline/**',
-    'src/lib/ui/log.svelte.ts',
-    'src/lib/ui/day-order.ts',
-    'src/routes/+page.server.ts',
-    'src/routes/today/**'
-  ]
+  - 'src/lib/server/undo.ts'
+  - 'src/lib/server/log/**'
+  - 'src/lib/offline/**'
+  - 'src/lib/ui/log.svelte.ts'
+  - 'src/lib/ui/day-order.ts'
+  - 'src/routes/+page.server.ts'
+  - 'src/routes/today/**'
+amends: [23, 39]
 ---
 
 # A deleted food is put back from what the page holds, saved or waiting

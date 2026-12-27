@@ -1,7 +1,11 @@
 ---
 date: 2026-12-26
-topics: [database, time]
-paths: ['src/lib/server/log/**', 'src/lib/server/goals/**', 'src/routes/**']
+topics: [log]
+paths:
+  - 'src/lib/server/log/**'
+  - 'src/lib/server/goals/**'
+  - 'src/lib/ui/time-zone.ts'
+  - 'src/lib/ui/TimeZone.svelte'
 ---
 
 # Log entries go through one module, and today follows the person's time zone

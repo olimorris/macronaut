@@ -1,14 +1,14 @@
 ---
 date: 2026-12-26
-topics: [auth, security, database]
+topics: [sign-in, foods]
 paths:
-  [
-    'src/lib/server/invites/**',
-    'src/lib/server/auth/**',
-    'src/lib/server/db/schema.ts',
-    'src/routes/(auth)/invite/**',
-    'src/routes/settings/people/**'
-  ]
+  - 'src/lib/server/invites/**'
+  - 'src/lib/server/auth/**'
+  - 'src/lib/server/db/schema.ts'
+  - 'src/routes/(auth)/invite/**'
+  - 'src/routes/settings/people/**'
+amends: [2, 6]
+amended_by: [29]
 ---
 
 # People join through one-time invite links, and removing someone keeps the foods they created

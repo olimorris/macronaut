@@ -1,7 +1,12 @@
 ---
 date: 2026-12-26
 topics: [deployment]
-paths: ['Dockerfile', 'compose*.yaml', 'Caddyfile', 'package.json', '.env.example']
+paths:
+  - 'Dockerfile'
+  - 'compose*.yaml'
+  - 'Caddyfile'
+  - 'package.json'
+  - '.env.example'
 ---
 
 # Macronaut listens on port 6227 by default

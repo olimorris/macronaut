@@ -1,15 +1,14 @@
 ---
 date: 2026-12-26
-topics: [database, licensing]
+topics: [foods, licensing]
 paths:
-  [
-    'src/lib/server/open-food-facts/**',
-    'src/lib/ui/barcode.ts',
-    'src/lib/ui/OffCredit.svelte',
-    'src/lib/ui/OffSearch.svelte',
-    'src/routes/scan/**',
-    'src/routes/add/**'
-  ]
+  - 'src/lib/server/open-food-facts/**'
+  - 'src/lib/ui/barcode.ts'
+  - 'src/lib/ui/OffCredit.svelte'
+  - 'src/lib/ui/OffSearch.svelte'
+  - 'src/routes/scan/**'
+  - 'src/routes/add/**'
+amended_by: [28, 32]
 ---
 
 # Barcodes are looked up on the server, and Open Food Facts foods are kept in their own tables

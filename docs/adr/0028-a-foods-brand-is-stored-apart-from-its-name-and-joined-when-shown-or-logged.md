@@ -1,15 +1,15 @@
 ---
 date: 2026-12-26
-topics: [database, ui]
+topics: [foods]
 paths:
-  [
-    'src/lib/ui/food-name.ts',
-    'src/lib/ui/portion.ts',
-    'src/lib/server/open-food-facts/**',
-    'src/lib/server/foods/**',
-    'src/lib/server/mcp/search-foods.ts',
-    'src/lib/server/db/schema.ts'
-  ]
+  - 'src/lib/ui/food-name.ts'
+  - 'src/lib/ui/portion.ts'
+  - 'src/lib/server/open-food-facts/**'
+  - 'src/lib/server/foods/**'
+  - 'src/lib/server/mcp/search-foods.ts'
+  - 'src/lib/server/db/schema.ts'
+amends: [5, 21]
+amended_by: [32]
 ---
 
 # A food's brand is stored apart from its name, and joined when it's shown or logged

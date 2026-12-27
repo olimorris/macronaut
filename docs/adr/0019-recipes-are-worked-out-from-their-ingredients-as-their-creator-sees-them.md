@@ -1,7 +1,10 @@
 ---
 date: 2026-12-26
-topics: [database]
-paths: ['src/lib/server/recipes/**', 'src/lib/server/foods/**', 'src/routes/recipes/**']
+topics: [foods]
+paths:
+  - 'src/lib/server/recipes/**'
+  - 'src/lib/server/foods/**'
+  - 'src/routes/recipes/**'
 ---
 
 # Recipes are worked out from their ingredients, as their creator sees them

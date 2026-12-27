@@ -1,7 +1,10 @@
 ---
 date: 2026-12-26
-topics: [auth, security]
-paths: ['src/lib/server/oauth/**', 'src/routes/oauth/**']
+topics: [connected-apps]
+paths:
+  - 'src/lib/server/oauth/**'
+  - 'src/routes/oauth/**'
+amended_by: [22]
 ---
 
 # An app that asks for too much gets only the scopes Macronaut has

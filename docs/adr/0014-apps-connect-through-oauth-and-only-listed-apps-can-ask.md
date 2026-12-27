@@ -1,18 +1,18 @@
 ---
 date: 2026-12-26
-topics: [auth, security, database]
+topics: [connected-apps, sign-in]
 paths:
-  [
-    'src/lib/server/oauth/**',
-    'src/lib/server/mcp/**',
-    'src/lib/server/auth/cross-site.ts',
-    'src/lib/server/auth/return-to.ts',
-    'src/routes/oauth/**',
-    'src/routes/mcp/**',
-    'src/routes/.well-known/**',
-    'src/hooks.server.ts',
-    'vite.config.ts'
-  ]
+  - 'src/lib/server/oauth/**'
+  - 'src/lib/server/mcp/**'
+  - 'src/lib/server/auth/cross-site.ts'
+  - 'src/lib/server/auth/return-to.ts'
+  - 'src/routes/oauth/**'
+  - 'src/routes/mcp/**'
+  - 'src/routes/.well-known/**'
+  - 'src/hooks.server.ts'
+  - 'vite.config.ts'
+amends: [6]
+amended_by: [17, 22, 26, 30]
 ---
 
 # Apps connect through OAuth, and only the apps we list can ask
@@ -77,4 +77,4 @@ People want to ask Claude what they've eaten. The Claude app reads other service
 - Signing out or resetting a password doesn't end connections. There's no screen for ending one yet
 - `isCrossSiteForm` has to keep up with SvelteKit's own check. Removing it from the hook leaves every form open to other sites
 - `oidc-provider` won't accept an app without a signing key, so it gets one that's made at start and kept in memory. It signs nothing
-- The approval page can't be shown in a frame. It still has the app's navigation around it
+- The approval page can't be shown in a frame. It still has the app's navigation around it: the sidebar on a desktop, and the side strip on a folding phone that's closed or open on its side. There's no bottom bar, because `/oauth/authorize` is in `pagesWithoutBottomBar`

@@ -1,14 +1,16 @@
 ---
 date: 2026-12-26
-topics: [ui]
+topics: [layout]
 paths:
-  [
-    'src/app.css',
-    'src/app.html',
-    'src/lib/ui/**',
-    'src/routes/**/*.svelte',
-    'static/manifest.webmanifest'
-  ]
+  - 'src/app.css'
+  - 'src/routes/+layout.svelte'
+  - 'src/lib/ui/navigation.ts'
+  - 'src/lib/ui/NavLinks.svelte'
+  - 'src/lib/ui/Sidebar.svelte'
+  - 'src/lib/ui/BottomBar.svelte'
+  - 'src/lib/ui/SideColumn.svelte'
+  - 'static/manifest.webmanifest'
+amended_by: [37]
 ---
 
 # Screens follow the v2 mockups, and each layout has its own navigation

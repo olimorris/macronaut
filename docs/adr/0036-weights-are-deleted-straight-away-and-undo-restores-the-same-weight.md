@@ -1,7 +1,11 @@
 ---
 date: 2026-12-27
-topics: [ui, database, security]
-paths: ['src/routes/weight/**', 'src/lib/server/weight/**']
+topics: [weight, undo]
+paths:
+  - 'src/routes/weight/**'
+  - 'src/lib/server/weight/**'
+  - 'src/lib/server/undo.ts'
+amends: [25]
 ---
 
 # Weights are deleted straight away, and Undo restores the same weight

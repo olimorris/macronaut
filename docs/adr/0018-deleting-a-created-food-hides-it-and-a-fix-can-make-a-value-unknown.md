@@ -1,7 +1,11 @@
 ---
 date: 2026-12-26
-topics: [database]
-paths: ['src/lib/server/foods/**', 'src/lib/server/db/schema.ts', 'src/routes/foods/**']
+topics: [foods]
+paths:
+  - 'src/lib/server/foods/**'
+  - 'src/lib/server/db/schema.ts'
+  - 'src/routes/foods/**'
+amends: [2]
 ---
 
 # Deleting a created food hides it, and a fix records the values made unknown

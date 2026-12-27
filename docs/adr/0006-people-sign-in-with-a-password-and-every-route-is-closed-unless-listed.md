@@ -1,14 +1,13 @@
 ---
 date: 2026-12-26
-topics: [auth, security]
+topics: [sign-in]
 paths:
-  [
-    'src/hooks.server.ts',
-    'src/lib/server/auth/**',
-    'src/routes/(auth)/**',
-    'src/routes/settings/**',
-    'scripts/reset-password.ts'
-  ]
+  - 'src/hooks.server.ts'
+  - 'src/lib/server/auth/**'
+  - 'src/routes/(auth)/**'
+  - 'src/routes/settings/**'
+  - 'scripts/reset-password.ts'
+amended_by: [9, 14, 20, 31]
 ---
 
 # People sign in with a password, and every route is closed unless listed

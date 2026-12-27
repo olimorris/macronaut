@@ -2,13 +2,12 @@
 date: 2026-12-26
 topics: [database, licensing]
 paths:
-  [
-    'src/lib/server/db/**',
-    'src/hooks.server.ts',
-    'drizzle/**',
-    'drizzle.config.ts',
-    'scripts/check-migrations/**'
-  ]
+  - 'src/lib/server/db/**'
+  - 'src/hooks.server.ts'
+  - 'drizzle/**'
+  - 'drizzle.config.ts'
+  - 'scripts/check-migrations/**'
+amended_by: [9, 18]
 ---
 
 # Data lives in one SQLite database, accessed through Drizzle

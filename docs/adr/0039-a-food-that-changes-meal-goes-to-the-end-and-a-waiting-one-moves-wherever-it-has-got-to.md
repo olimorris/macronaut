@@ -1,17 +1,17 @@
 ---
 date: 2026-12-27
-topics: [database, offline]
+topics: [log, offline, undo]
 paths:
-  [
-    'src/lib/server/log/**',
-    'src/lib/server/db/schema.ts',
-    'src/lib/offline/**',
-    'src/lib/ui/log.svelte.ts',
-    'src/lib/ui/meal-order.ts',
-    'src/routes/+page.server.ts',
-    'src/routes/today/**',
-    'src/routes/api/entries/**'
-  ]
+  - 'src/lib/server/log/**'
+  - 'src/lib/server/db/schema.ts'
+  - 'src/lib/offline/**'
+  - 'src/lib/ui/log.svelte.ts'
+  - 'src/lib/ui/meal-order.ts'
+  - 'src/routes/+page.server.ts'
+  - 'src/routes/today/**'
+  - 'src/routes/api/entries/**'
+amends: [13, 23]
+amended_by: [40]
 ---
 
 # A food that changes meal goes to the end, and a waiting one moves wherever it has got to

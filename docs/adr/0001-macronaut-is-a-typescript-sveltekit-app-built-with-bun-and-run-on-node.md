@@ -1,7 +1,10 @@
 ---
 date: 2026-12-26
-topics: [stack, tooling]
-paths: ['package.json', 'vite.config.ts', 'tsconfig.json', 'src/**']
+topics: [stack]
+paths:
+  - 'package.json'
+  - 'vite.config.ts'
+  - 'tsconfig.json'
 ---
 
 # Macronaut is a TypeScript SvelteKit app, built with Bun and run on Node

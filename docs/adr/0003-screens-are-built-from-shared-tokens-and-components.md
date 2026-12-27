@@ -1,7 +1,12 @@
 ---
 date: 2026-12-26
-topics: [ui]
-paths: ['src/app.css', 'src/app.html', 'src/lib/ui/**', 'src/routes/**']
+topics: [layout]
+paths:
+  - 'src/app.css'
+  - 'src/app.html'
+  - 'src/lib/ui/navigation.ts'
+  - 'src/lib/ui/appearance.ts'
+  - 'src/routes/**/+page.svelte'
 ---
 
 # Screens are built from the shared tokens and components in src/lib/ui/
@@ -12,7 +17,7 @@ Every screen comes from mockups that repeat the same colours, type and parts, in
 
 ## Decision
 
-- Colours, type, spacing and corner shapes are tokens in `src/app.css`. Each colour is defined once, for both themes. Components use the tokens, not their own values for colour. The logo is the exception, as its colours are the same in both themes
+- Colours, type, spacing and corner shapes are tokens in `src/app.css`. Each colour is defined once, for both themes. Components use the tokens, not their own values for colour. The logo is the exception
 - Screens are built from the shared components in `src/lib/ui/`
 - Navigation links come from one list, `src/lib/ui/navigation.ts`
 - The Appearance choice (Light, Dark or Match device) is stored on the device, and applied before the first paint

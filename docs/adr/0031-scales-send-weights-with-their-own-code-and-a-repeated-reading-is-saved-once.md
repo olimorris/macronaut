@@ -1,16 +1,15 @@
 ---
 date: 2026-12-26
-topics: [auth, security, database]
+topics: [weight, sign-in]
 paths:
-  [
-    'src/routes/api/weight/**',
-    'src/lib/server/keys/weight-codes.ts',
-    'src/lib/server/weight/**',
-    'src/lib/server/auth/limits.ts',
-    'src/lib/server/auth/reset.ts',
-    'src/routes/settings/connections/**',
-    'src/hooks.server.ts'
-  ]
+  - 'src/routes/api/weight/**'
+  - 'src/lib/server/keys/weight-codes.ts'
+  - 'src/lib/server/weight/**'
+  - 'src/lib/server/auth/limits.ts'
+  - 'src/lib/server/auth/reset.ts'
+  - 'src/routes/settings/connections/**'
+  - 'src/hooks.server.ts'
+amends: [6, 13, 17]
 ---
 
 # Scales send weights with their own code, and a repeated reading is saved once

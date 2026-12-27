@@ -1,7 +1,10 @@
 ---
 date: 2026-12-26
-topics: [auth, security]
-paths: ['src/lib/server/mcp/**', 'src/lib/server/oauth/scopes.ts']
+topics: [connected-apps, log]
+paths:
+  - 'src/lib/server/mcp/**'
+  - 'src/lib/server/oauth/scopes.ts'
+amends: [14, 22, 26]
 ---
 
 # An estimate can be logged over a match once the matches have been returned

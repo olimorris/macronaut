@@ -1,7 +1,14 @@
 ---
 date: 2026-12-26
-topics: [ui]
-paths: ['src/app.html', 'src/app.css', 'src/lib/ui/**', 'src/routes/**/*.svelte']
+topics: [layout]
+paths:
+  - 'src/app.html'
+  - 'src/app.css'
+  - 'src/routes/+layout.svelte'
+  - 'src/lib/ui/SideColumn.svelte'
+  - 'src/lib/ui/BottomBar.svelte'
+  - 'src/lib/ui/SplitDay.svelte'
+  - 'src/lib/ui/viewport-gap.ts'
 ---
 
 # Folding phone layouts are chosen from the space and the safe areas, never the model
