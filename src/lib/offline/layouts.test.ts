@@ -1,6 +1,21 @@
 import type { CDPSession } from 'puppeteer-core';
 import { expect, test, vi } from 'vitest';
-import { ann, eatOften, open, page, press, see, site, startApp, use } from './testing.ts';
+import { addReading, addWeight, allWeights, removeWeight } from '#lib/server/weight/weights.ts';
+import {
+	ago,
+	ann,
+	db,
+	eatOften,
+	open,
+	page,
+	press,
+	see,
+	site,
+	startApp,
+	text,
+	today,
+	use
+} from './testing.ts';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 startApp();
@@ -139,4 +154,96 @@ test('folding keeps the amount panel open, with the amount that was typed', asyn
 		await fold(session, layout, false);
 		expect(await typed(), layout).toBe(before);
 	}
+});
+
+/** A year of weights, the latest from a scale. */
+function weigh() {
+	for (const { id } of allWeights(db, ann)) removeWeight(db, ann, id);
+	for (const days of [300, 60, 20, 15, 10, 5]) {
+		addWeight(db, { userId: ann, kg: 80, day: ago(days), time: '07:05', source: 'typed' });
+	}
+	addReading(db, { id: 'scale', userId: ann, kg: 78.123456, day: today, time: '00:00' });
+}
+
+test('on Weight, nothing is hidden by the navigation, the button or the message', async () => {
+	weigh();
+	await use();
+	// Deleting on the weight's own page goes back to Weight, which has the message.
+	await open('/weight/scale');
+	const session = await page.createCDPSession();
+	await press('button.delete');
+	await see('Deleted 78.1 kg');
+	// Has the focus, so that it stays.
+	await page.focus('.message .undo');
+
+	for (const layout of ['phone', 'upright', 'closed', 'open'] as const) {
+		await fold(session, layout);
+		// Closed and open have the same navigation, so that can't say when the new layout is there.
+		await page.waitForFunction(
+			(name) => (document.documentElement.dataset.layout ?? 'phone') === name,
+			{},
+			{ phone: 'phone', upright: 'upright', closed: 'column', open: 'split' }[layout]
+		);
+		await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+		const [button] = await boxes('.add button');
+		const [message] = await boxes('.message');
+		const rows = await boxes('li');
+		expect(rows.at(-1)!.bottom, layout).toBeLessThanOrEqual(button.top);
+		expect(message.bottom, layout).toBeLessThanOrEqual(button.top);
+		if (NAVIGATION[layout] === '.bottom-bar') {
+			const [add] = await boxes('.bottom-bar .prominent .icon');
+			expect(button.bottom, layout).toBeLessThanOrEqual(add.top);
+		} else {
+			const [strip] = await boxes('.side-column');
+			expect(button.right, layout).toBeLessThanOrEqual(strip.left);
+		}
+		expect(await boxes('aside'), layout).toEqual([]);
+	}
+
+	await press('.message .undo');
+	await vi.waitFor(() =>
+		expect(allWeights(db, ann)[0]).toMatchObject({ id: 'scale', kg: 78.123456, source: 'device' })
+	);
+});
+
+test('on Weight, a range changes the chart and not the history', async () => {
+	weigh();
+	await use();
+	await open('/weight');
+	const charted = () => page.$$eval('table tbody tr', (rows) => rows.length);
+	const listed = () => page.$$eval('li a', (rows) => rows.length);
+	expect(await page.$eval('input[value="month"]', (input) => input.matches(':checked'))).toBe(true);
+
+	for (const [range, days] of [
+		['month', 5],
+		['quarter', 6],
+		['year', 7],
+		['all', 7]
+	] as const) {
+		await press(`input[value="${range}"]`);
+		await vi.waitFor(async () => expect(await charted(), range).toBe(days));
+		expect(await listed(), range).toBe(7);
+	}
+});
+
+test('on a desktop, the form starts again on the weight just saved', async () => {
+	weigh();
+	await use();
+	await page.setViewport(LAYOUTS.desktop);
+	await open('/weight');
+	const amount = () => page.$eval('aside input[name="weight"]', (input) => input.value);
+	expect(await amount()).toBe('78.1');
+
+	await press('aside button[aria-label="More"]');
+	await press('aside button[aria-label="More"]');
+	expect(await amount()).toBe('78.3');
+	await press('aside button[type="submit"]');
+	await see('Weight saved.');
+	expect(await text()).toContain('78.3 kg');
+	expect(await amount()).toBe('78.3');
+
+	// Untouched since the save, so it follows the latest weight.
+	await press('li a');
+	await press('dialog button.delete');
+	await vi.waitFor(async () => expect(await amount()).toBe('78.1'));
 });
