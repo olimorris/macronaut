@@ -16,6 +16,8 @@ export interface Limit {
 	key: string;
 	/** This many wrong guesses starts the first wait. Each one after it doubles the wait. */
 	allowed: number;
+	/** Taking back a guess also restores when the last one was, so it doesn't delay forgetting them. */
+	restoresTime?: boolean;
 }
 
 /**
@@ -42,10 +44,14 @@ export const deviceLimit = (deviceId: string, userId: number): Limit => ({
 /** Counts codes apart from passwords, so that a right password doesn't clear wrong codes. */
 export const forCodes = (limit: Limit): Limit => ({ ...limit, key: sha256(`code:${limit.key}`) });
 
-/** Counts attempts at `/api/weight` apart from sign-in, so that neither makes the other wait. */
+/**
+ * Counts attempts at `/api/weight` apart from sign-in, so that neither makes the other wait. A scale
+ * can send every day, so a right code doesn't restart the time until earlier wrong ones are forgotten.
+ */
 export const forWeightCodes = (limit: Limit): Limit => ({
 	...limit,
-	key: sha256(`weight:${limit.key}`)
+	key: sha256(`weight:${limit.key}`),
+	restoresTime: true
 });
 
 /** The account's limit on codes, which is one count whichever name the person signed in with. */
@@ -95,7 +101,7 @@ export function startGuess(db: Db, limits: Limit[]): { wait: number } | Guess {
 
 			return {
 				clear: ({ key }) => clearKeys(db, [key]),
-				takeBack({ key }) {
+				takeBack({ key, restoresTime }) {
 					db.update(signInLimits)
 						.set({ wrongGuesses: sql`${signInLimits.wrongGuesses} - 1` })
 						.where(eq(signInLimits.key, key))
@@ -106,6 +112,14 @@ export function startGuess(db: Db, limits: Limit[]): { wait: number } | Guess {
 						db.update(signInLimits)
 							.set({ waitUntil: null })
 							.where(and(eq(signInLimits.key, key), eq(signInLimits.waitUntil, waitUntil)))
+							.run();
+					}
+					const lastGuessAt = rows[limits.findIndex((limit) => limit.key === key)]?.lastGuessAt;
+					if (restoresTime && lastGuessAt) {
+						// Only if there's been no guess since this one.
+						db.update(signInLimits)
+							.set({ lastGuessAt })
+							.where(and(eq(signInLimits.key, key), eq(signInLimits.lastGuessAt, new Date(now))))
 							.run();
 					}
 				}

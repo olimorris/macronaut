@@ -75,7 +75,7 @@ test.each(['ANN', 'ann@example.com'])('resets the password of %s', async (login)
 	const { status, stdout } = reset(login, NEW_PASSWORD);
 
 	expect(status).toBe(0);
-	expect(stdout).toMatch(/connection and key .* ended/);
+	expect(stdout).toMatch(/connection, key and weight code .* ended/);
 	for (const table of [sessions, connections, keys, weightCodes]) {
 		expect(db.select({ userId: table.userId }).from(table).all()).toEqual([{ userId: ben.id }]);
 	}

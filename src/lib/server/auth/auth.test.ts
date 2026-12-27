@@ -312,6 +312,18 @@ describe('wrong guesses', () => {
 		expect(await guessAt('person20', new Device())).toEqual(waiting('30 seconds'));
 	});
 
+	test("signing in restarts the 24 hours until your address's count is forgotten", async () => {
+		await addAccount(db, 'Mallory');
+		for (let i = 0; i < 19; i++) await guess(1, `person${i}`, new Device());
+		after(DAY - MINUTE);
+		expect(await signIn(new Device(), 'mallory')).toEqual(SIGNED_IN);
+
+		after(DAY - MINUTE);
+		await guess(1, 'person19', new Device());
+
+		expect(await guessAt('person20', new Device())).toEqual(waiting('30 seconds'));
+	});
+
 	test('from elsewhere never keep the owner out on a device they have used', async () => {
 		const owner = new Device('192.0.2.50');
 		await signIn(owner);
