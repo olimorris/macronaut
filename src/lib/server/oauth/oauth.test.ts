@@ -261,7 +261,8 @@ describe('the approval page', () => {
 			username: 'Ann',
 			permissions: [
 				{ label: 'Read only', scope: 'log:read' },
-				{ label: 'Read and add', scope: 'log:read log:add' }
+				{ label: 'Read and add', scope: 'log:read log:add' },
+				{ label: 'Read, add and manage', scope: 'log:read log:add log:manage' }
 			]
 		});
 		expect(headers).toMatchObject({
@@ -387,7 +388,7 @@ describe('the permissions an app asks for', () => {
 		expect(db.select().from(connections).all()).toMatchObject([{ scope: 'log:read' }]);
 	});
 
-	test.each(['openid', 'log:write', 'constructor', 'log:add'])(
+	test.each(['openid', 'log:write', 'constructor', 'log:add', 'log:manage'])(
 		'asking only for %s is refused with invalid_scope',
 		async (scope) => {
 			const { device } = await signedIn();
@@ -405,7 +406,7 @@ describe('the permissions an app asks for', () => {
 	);
 
 	test.each([
-		['asks for both', 'log:read log:add'],
+		['asks for all of them', 'log:read log:add log:manage'],
 		['does not say what it wants', undefined]
 	])('an app that %s gets only what the person picks', async (_, scope) => {
 		const { device } = await signedIn();
@@ -413,7 +414,8 @@ describe('the permissions an app asks for', () => {
 		if (scope) asked.searchParams.set('scope', scope);
 		else asked.searchParams.delete('scope');
 
-		for (const picked of ['log:read', 'log:read log:add']) {
+		const choices = ['log:read', 'log:read log:add', 'log:read log:add log:manage'];
+		for (const picked of choices) {
 			const { to } = await visit(device, asked, 'allow', picked);
 			const tokens = await (await swapCode(codeIn(to!))).json();
 			const next = await (await refresh(tokens.refresh_token)).json();
@@ -425,14 +427,17 @@ describe('the permissions an app asks for', () => {
 				expect((await callTool(token)).status).toBe(200);
 				const added = await callTool(token, {}, 'remove_entry', { entryId: 'x' });
 				expect(added.status).toBe(canAdd ? 200 : 403);
+				const managed = await callTool(token, {}, 'set_goals', { protein: 100 });
+				expect(managed.status).toBe(picked.includes('manage') ? 200 : 403);
 			}
 		}
 		const scopes = db.select().from(connections).all();
-		expect(scopes.map(({ scope }) => scope)).toEqual(['log:read', 'log:read log:add']);
+		expect(scopes.map(({ scope }) => scope)).toEqual(choices);
 	});
 
 	test.each([
 		['more than the app asked for', 'log:read', 'log:read log:add'],
+		['managing, for an app that asked to add', 'log:read log:add', 'log:read log:add log:manage'],
 		['something that is not a choice', 'log:read log:add', 'log:add']
 	])('picking %s is refused', async (_, scope, picked) => {
 		const { device } = await signedIn();

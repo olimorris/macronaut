@@ -76,7 +76,15 @@ You can also press "Search Open Food Facts" under your search results. It's neve
 
 ## Connect an AI
 
-Tell Claude "I had two eggs and toast" and it logs them, labelled as added by AI. Ask "how am I doing this month?" and it answers from your log. It can read your weight too, but not add or change it. You choose whether it can add to your log or only read.
+Tell Claude "I had two eggs and toast" and it logs them, labelled as added by AI. Ask "how am I doing this month?" and it answers from your log. It can read your weight too, but not add or change it. You pick what it can do:
+
+- **Read only**: answer questions
+- **Read and add**: also log food, change entries, mark days complete and create foods
+- **Read, add and manage**: also set your goals, create saved meals and recipes, and correct foods. Save your turkey mince lunch once, then say "log my usual turkey mince lunch"
+
+To move to another one, [approve Claude again](docs/guide/connect-claude.md#change-what-claude-can-do) or [make a new key](docs/guide/connect-claude-code-and-codex.md#change-what-a-tool-can-do).
+
+Set one up:
 
 - [The Claude app](docs/guide/connect-claude.md): your install has to be reachable from the internet. It hasn't been tested with the real Claude app yet
 - [Claude Code and Codex](docs/guide/connect-claude-code-and-codex.md), or any tool that can send a fixed bearer token: your install only has to be reachable from the computer the tool runs on

@@ -16,7 +16,7 @@ import { getDb, type Db } from '../db/index.ts';
 import { openWithKey, withoutKeys } from '../keys/keys.ts';
 import { appAddresses, appsAreOff } from '../oauth/address.ts';
 import { openWithAccessToken } from '../oauth/connections.ts';
-import { ADD_LOG, READ_LOG } from '../oauth/scopes.ts';
+import { ADD_LOG, MANAGE_LOG, READ_LOG } from '../oauth/scopes.ts';
 import {
 	editEntry,
 	editInput,
@@ -35,10 +35,14 @@ import {
 	logOutput
 } from './log-food.ts';
 import { markDay, markInput, markOutput } from './mark-day.ts';
+import { createMeal, createMealInput, createMealOutput } from './create-meal.ts';
+import { createRecipe, createRecipeInput, createRecipeOutput } from './create-recipe.ts';
+import { editFood, editFoodInput, editFoodOutput } from './edit-food.ts';
 import { dayInput, dayOutput, readDay } from './read-day.ts';
 import { readSummary, summaryInput, summaryOutput } from './read-summary.ts';
 import { readWeight, weightInput, weightOutput } from './read-weight.ts';
 import { search, searchInput, searchOutput } from './search-foods.ts';
+import { goalsInput, setGoals, setGoalsOutput } from './set-goals.ts';
 import { Refused } from './values.ts';
 
 /**
@@ -93,8 +97,7 @@ async function verifyAccessToken(token: string): Promise<AuthInfo> {
 
 /** Each request gets its own server, for the person whose token it came with. */
 const handler = createMcpHandler(
-	({ authInfo }) =>
-		serverFor(authInfo?.extra?.userId as number, authInfo?.scopes.includes(ADD_LOG) ?? false),
+	({ authInfo }) => serverFor(authInfo?.extra?.userId as number, authInfo?.scopes ?? []),
 	{
 		// The message can quote what was sent, and someone may have put their key in the wrong place.
 		onerror: ({ message }) =>
@@ -114,11 +117,28 @@ const CAN_ADD =
 	'To log food, find it with search_foods and log it with log_food. Only if nothing it ' +
 	'finds is what was eaten, log your own estimate with log_estimate. Afterwards, tell the person ' +
 	'what was logged and which day and meal it went to. When they say they have finished logging a ' +
-	'day, mark it with mark_day_complete.';
+	'day, mark it with mark_day_complete. ';
 
 const CAN_ONLY_READ =
 	'This connection can only read, so the tools that add, change or remove will be refused. To allow ' +
-	'them, the person has to connect again, or make a new key, and pick "Read and add".';
+	'them, the person has to connect again, or make a new key, and pick "Read and add". ';
+
+const CAN_MANAGE =
+	'When the person eats the same things together, offer to save them with create_meal, so that they ' +
+	'can log them by name from then on. A dish that is cooked and split into portions is a recipe, for ' +
+	'create_recipe. Before set_goals or edit_food, tell the person the old and new values.';
+
+const CANT_MANAGE =
+	"This connection can't set goals, create saved meals or recipes, or edit foods, so the tools that " +
+	'do will be refused. To allow them, the person has to connect again, or make a new key, and pick ' +
+	'"Read, add and manage".';
+
+/** The scopes each kind of tool needs. An app that's refused asks for exactly these, so it's all. */
+const NEEDS: Record<'read' | 'add' | 'manage', [string, ...string[]]> = {
+	read: [READ_LOG],
+	add: [READ_LOG, ADD_LOG],
+	manage: [READ_LOG, ADD_LOG, MANAGE_LOG]
+};
 
 interface Tool<Input extends z.ZodType, Output extends z.ZodType> {
 	title: string;
@@ -144,15 +164,22 @@ const MARKS = ADDS;
 const CREATES = { ...ADDS, idempotentHint: false };
 const CHANGES = { ...ADDS, destructiveHint: true };
 
-function serverFor(userId: number, canAdd: boolean) {
+function serverFor(userId: number, scopes: string[]) {
+	const can = (permission: keyof typeof NEEDS) =>
+		NEEDS[permission].every((scope) => scopes.includes(scope));
 	const server = new McpServer(
 		{ name: 'macronaut', title: 'Macronaut', version: '1.0.0' },
-		{ instructions: INSTRUCTIONS + (canAdd ? CAN_ADD : CAN_ONLY_READ) }
+		{
+			instructions:
+				INSTRUCTIONS +
+				(can('add') ? CAN_ADD : CAN_ONLY_READ) +
+				(can('manage') ? CAN_MANAGE : CANT_MANAGE)
+		}
 	);
 
 	/** Whoever calls this has to say which permission the tool needs. It's checked on every call. */
 	function register<Input extends z.ZodType, Output extends z.ZodType>(
-		permission: 'read' | 'add',
+		permission: keyof typeof NEEDS,
 		name: string,
 		{ title, description, input, output, annotations, run }: Tool<Input, Output>
 	) {
@@ -164,9 +191,7 @@ function serverFor(userId: number, canAdd: boolean) {
 				inputSchema: input as StandardSchemaWithJSON,
 				outputSchema: output as StandardSchemaWithJSON,
 				annotations,
-				// An app that's refused asks for all of the scopes named here, so adding names both.
-				scopeChallenge:
-					permission === 'add' ? requireScopes(READ_LOG, ADD_LOG) : requireScopes(READ_LOG)
+				scopeChallenge: requireScopes(...NEEDS[permission])
 			},
 			(given: unknown) => {
 				try {
@@ -316,6 +341,59 @@ function serverFor(userId: number, canAdd: boolean) {
 		output: removeOutput,
 		annotations: CHANGES,
 		run: removeEntryFor
+	});
+
+	register('manage', 'set_goals', {
+		title: 'Set daily goals',
+		description:
+			"Sets this person's daily goals for calories, protein, carbs or fat, from their today on. Past " +
+			'days keep the goals they had. Give only the ones to change, and the rest stay as they are. ' +
+			'Before you call this, read the current goals with read_day for today, and tell the person each ' +
+			"goal's old and new value. It can't remove a goal: the person does that in Macronaut.",
+		input: goalsInput,
+		output: setGoalsOutput,
+		annotations: CHANGES,
+		run: setGoals
+	});
+
+	register('manage', 'create_meal', {
+		title: 'Create a saved meal',
+		description:
+			'Saves foods and recipes that this person eats together, so that they can log them all in one ' +
+			'go. Find each one with search_foods first. Only this person can see the meal. It is not ' +
+			'logged until you send its ID to log_food.',
+		input: createMealInput,
+		output: createMealOutput,
+		annotations: ADDS,
+		run: createMeal
+	});
+
+	register('manage', 'create_recipe', {
+		title: 'Create a recipe',
+		description:
+			'Creates a recipe for a dish that is cooked and split into portions. Macronaut works out its ' +
+			'nutrition from the ingredients. Find each one with search_foods first. A recipe cannot have ' +
+			'another recipe in it. Everyone on this Macronaut can then find it. It is not logged until you ' +
+			'send its ID to log_food.',
+		input: createRecipeInput,
+		output: createRecipeOutput,
+		annotations: ADDS,
+		run: createRecipe
+	});
+
+	register('manage', 'edit_food', {
+		title: 'Correct a food',
+		description:
+			'Changes a food in Macronaut. Give only what is wrong, and the rest stays as it is. A food this ' +
+			'person created changes for everyone on this Macronaut. A food from Open Food Facts, whose ID ' +
+			'starts with "off-", changes only for this person, and only its name, unit and nutrition can. ' +
+			"Other foods can't be changed. What is already logged stays as it was. Before you call this, " +
+			'read the current values with search_foods, and tell the person each old and new value. ' +
+			"search_foods doesn't show barcodes, so say so if you're changing one. Never use a guess.",
+		input: editFoodInput,
+		output: editFoodOutput,
+		annotations: CHANGES,
+		run: editFood
 	});
 
 	return server;

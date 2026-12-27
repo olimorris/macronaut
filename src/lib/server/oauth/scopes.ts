@@ -4,7 +4,13 @@ export const READ_LOG = 'log:read';
 /** Lets an app add, change and remove log entries, mark days complete, and create foods. It's never given alone. */
 export const ADD_LOG = 'log:add';
 
-export const SCOPES: readonly string[] = [READ_LOG, ADD_LOG];
+/**
+ * Lets an app set goals, create saved meals and recipes, and edit foods. It's never given without
+ * the other two. See ADR 0030.
+ */
+export const MANAGE_LOG = 'log:manage';
+
+export const SCOPES: readonly string[] = [READ_LOG, ADD_LOG, MANAGE_LOG];
 
 /** Something a person can pick when they approve an app or make a key. */
 export interface Permission {
@@ -28,6 +34,12 @@ export const PERMISSIONS: readonly Permission[] = [
 		label: 'Read and add',
 		meaning:
 			'It can also add to your food log, change and remove log entries, including ones you added yourself, mark days complete or undo that, and create foods that everyone on this Macronaut can find. It can read your weight, but not add or change it.'
+	},
+	{
+		scope: `${READ_LOG} ${ADD_LOG} ${MANAGE_LOG}`,
+		label: 'Read, add and manage',
+		meaning:
+			"It can do everything in Read and add. It can also set your goals, create saved meals and recipes, and edit foods. Everyone on this Macronaut sees the recipes it creates, and its edits to foods you created. It still can't add or change your weight."
 	}
 ];
 

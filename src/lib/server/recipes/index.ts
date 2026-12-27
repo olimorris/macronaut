@@ -72,6 +72,16 @@ export function findRecipe(db: Db, userId: number, id: number): Recipe | undefin
 	return shown(db, userId, rows)[0];
 }
 
+/** The ID of the recipe that a person's AI created with this call, unless it's been deleted. */
+export const recipeFromCall = (db: Db, userId: number, callId: string): number | undefined =>
+	db
+		.select({ id: recipes.id })
+		.from(recipes)
+		.where(
+			and(eq(recipes.createdBy, userId), eq(recipes.callId, callId), isNull(recipes.deletedAt))
+		)
+		.get()?.id;
+
 /** The recipe, if this person created it and hasn't deleted it. */
 const theirs = (userId: number, id: number) =>
 	and(eq(recipes.id, id), eq(recipes.createdBy, userId), isNull(recipes.deletedAt));
@@ -80,12 +90,20 @@ const above0 = (value: number) => Number.isFinite(value) && value > 0;
 
 /**
  * Saves a new recipe, or without changing anything says why it can't. With an `id` it replaces that
- * recipe, and returns undefined if it isn't this person's to change.
+ * recipe, and returns undefined if it isn't this person's to change. A new one keeps the `callId`
+ * it's given, for `recipeFromCall`.
  */
 export function saveRecipe(
 	db: Db,
 	userId: number,
-	{ id, name, portions, cookedWeight, ingredients }: RecipeValues & { id?: number }
+	{
+		id,
+		name,
+		portions,
+		cookedWeight,
+		ingredients,
+		callId
+	}: RecipeValues & { id?: number; callId?: string }
 ): { id: number } | { problem: string } | undefined {
 	if (!name.trim()) return { problem: 'Give the recipe a name.' };
 	if (ingredients.length === 0) return { problem: 'Add at least one ingredient.' };
@@ -132,7 +150,7 @@ export function saveRecipe(
 				id ??
 				db
 					.insert(recipes)
-					.values({ ...values, createdBy: userId })
+					.values({ ...values, createdBy: userId, callId })
 					.returning()
 					.get().id;
 			db.update(recipes).set(values).where(eq(recipes.id, recipeId)).run();

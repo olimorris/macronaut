@@ -159,6 +159,16 @@ export function findMeal(db: Db, userId: number, id: number): SavedMeal | undefi
 	return { id, name: meal.name, items: rowsOf(db, id).map((row) => item(find, row)) };
 }
 
+/** The saved meal that a person's AI created with this call, if they still have it. */
+export function mealFromCall(db: Db, userId: number, callId: string): SavedMeal | undefined {
+	const meal = db
+		.select({ id: savedMeals.id })
+		.from(savedMeals)
+		.where(and(eq(savedMeals.userId, userId), eq(savedMeals.callId, callId)))
+		.get();
+	return meal && findMeal(db, userId, meal.id);
+}
+
 /** A person's saved meals that match a search, best first. Names match as they do for foods. */
 export function searchMeals(db: Db, userId: number, query: string): SavedMeal[] {
 	const rank = matcher(query);
@@ -192,12 +202,18 @@ function fromEntry(find: ReturnType<typeof keptFinder>, entry: LogEntry): Item {
 
 /**
  * Saves a new meal, or without changing anything says why it can't. With an `id` it replaces that
- * meal's name and items, and returns undefined if the person has no such meal.
+ * meal's name and items, and returns undefined if the person has no such meal. A new one keeps the
+ * `callId` it's given, for `mealFromCall`.
  */
 export function saveMeal(
 	db: Db,
 	userId: number,
-	{ id, name, items }: { id?: number; name: string; items: z.infer<typeof itemsSchema> }
+	{
+		id,
+		name,
+		items,
+		callId
+	}: { id?: number; name: string; items: z.infer<typeof itemsSchema>; callId?: string }
 ): { id: number } | { problem: string } | undefined {
 	if (!name.trim()) return { problem: 'Give the meal a name.' };
 	if (items.length === 0) return { problem: 'Add at least one item.' };
@@ -213,7 +229,8 @@ export function saveMeal(
 			}
 
 			const mealId =
-				id ?? db.insert(savedMeals).values({ userId, name: name.trim() }).returning().get().id;
+				id ??
+				db.insert(savedMeals).values({ userId, name: name.trim(), callId }).returning().get().id;
 			db.update(savedMeals).set({ name: name.trim() }).where(owned(userId, mealId)).run();
 			// Items get new IDs, so that logging from an out-of-date list is refused.
 			db.delete(savedMealItems).where(eq(savedMealItems.mealId, mealId)).run();
