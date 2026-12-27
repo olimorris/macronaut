@@ -22,7 +22,9 @@ Macronaut is a self-hosted nutrition and calorie tracker that people install wit
 
 ## Alternatives rejected
 
-- **Another language or framework**: the reason isn't known
+- **Another language or framework, such as Rails or Django** (reasons written down on 2026-12-27, after the choice was made):
+  - Most of the hard work happens in the browser: logging offline, scanning barcodes, dragging, swiping and the folding phone layouts. With Rails or Django that would still be JavaScript or TypeScript, so there would be two languages
+  - The browser and server can share code, such as how nutrition is added up, so they're less likely to disagree
 - **npm, pnpm or Yarn for packages and scripts**: the reason isn't known
 - **Running the app on Bun**: the reason isn't known
 - **TypeScript 7**: `typescript-eslint` only supports TypeScript below 6.1, so the app stays on 6.0 for now
@@ -32,3 +34,5 @@ Macronaut is a self-hosted nutrition and calorie tracker that people install wit
 - Contributors need both Bun and Node installed
 - Code that runs in the app must work on Node, so it can't rely on Bun-only APIs
 - Moving to TypeScript 7 waits for `typescript-eslint` to support it
+- Sign-in is the app's own security code to look after. Django includes accounts and an admin site, and Rails can generate basic sign-in
+- SvelteKit changes faster than Rails or Django, which are older
