@@ -23,6 +23,44 @@ export function weightText(kg: number, unit: WeightUnit): string {
 	return `${fine(stone)} st ${fine(pounds)} lb`;
 }
 
+/** A weight's numbers and their units, always with one decimal: 79.0 kg, or 12 st and 4.0 lb. */
+export function weightParts(kg: number, unit: WeightUnit): { value: string; unit: string }[] {
+	const oneDecimal = (value: number) =>
+		value.toLocaleString('en-GB', {
+			minimumFractionDigits: 1,
+			maximumFractionDigits: 1,
+			useGrouping: false
+		});
+	if (unit === 'kg') return [{ value: oneDecimal(kg), unit }];
+	if (unit === 'lb') return [{ value: oneDecimal(kg / KG_PER_LB), unit }];
+	const { stone, pounds } = stoneAndPounds(kg);
+	return [
+		{ value: String(stone), unit: 'st' },
+		{ value: oneDecimal(pounds), unit: 'lb' }
+	];
+}
+
+/** As `weightText`, but always with one decimal, such as "79.0 kg". */
+export const weightWithDecimal = (kg: number, unit: WeightUnit) =>
+	weightParts(kg, unit)
+		.map(({ value, unit }) => `${value} ${unit}`)
+		.join(' ');
+
+/** A date as it's put beside a weight, such as "28 Nov". It has its year when it isn't this one. */
+export function shortDate(
+	day: string,
+	today: string,
+	options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }
+): string {
+	return new Date(`${day}T00:00:00Z`)
+		.toLocaleDateString('en-GB', {
+			timeZone: 'UTC',
+			...options,
+			year: day.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric'
+		})
+		.replace(',', '');
+}
+
 /** The fields a weight is typed in, with what each shows for a saved one. */
 export function weightFields(unit: WeightUnit, kg?: number) {
 	if (unit === 'st') {
@@ -63,21 +101,35 @@ export function weightChart(days: { day: string; kg: number }[], unit: WeightUni
 	const top = Math.max(Math.ceil(high / step), bottom + 1);
 
 	const [first, last] = [at(days[0]), at(days.at(-1)!)];
+	const middle = Math.round((first + last) / 2);
 	return {
 		points: days.map((day, index) => ({
 			x: first === last ? 50 : ((at(day) - first) / (last - first)) * 100,
 			y: ((top - values[index] / step) / (top - bottom)) * 100
 		})),
+		/** The date halfway along, if there's one between the first and the last. */
+		middle:
+			last - first < 2
+				? undefined
+				: {
+						day: new Date(middle * DAY).toISOString().slice(0, 10),
+						x: ((middle - first) / (last - first)) * 100
+					},
 		/** Evenly spaced, from the top down. */
 		scale: Array.from({ length: top - bottom + 1 }, (_, index) =>
-			weightText((top - index) * step * (unit === 'kg' ? 1 : KG_PER_LB), unit)
+			scaleText((top - index) * step, unit)
 		)
 	};
 }
 
+/** Short enough to go beside the chart, such as "78.5" or "12st 4". */
+const scaleText = (value: number, unit: WeightUnit) =>
+	unit === 'st' ? `${Math.floor(value / LB_PER_STONE)}st ${value % LB_PER_STONE}` : fine(value);
+
 /** The gap between the scale's lines, in kg or pounds, that covers a range in about four. */
 function stepFor(range: number, unit: WeightUnit) {
 	const enough = (step: number) => range / step <= 4;
+	if (unit === 'kg' && range > 0 && range <= 1.5) return 0.5;
 	if (unit === 'st') {
 		const part = [1, 2, 7].find(enough);
 		if (part) return part;

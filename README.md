@@ -58,7 +58,7 @@ The average in "Last 7 days" leaves today out until you mark it complete. Past d
 
 ## Track your weight
 
-Type in your weight and Today shows the latest one. Press it for a chart over time and a history, where you can correct or delete any weight. Each person picks kg, pounds, or stone and pounds in Settings. Changing the unit doesn't change what's saved. [Removing someone's account](docs/guide/people.md#remove-someone) deletes their weights.
+Type in your weight and Today shows the latest one. Press it for a chart of the last month, 3 months, year or everything, and a history of every weight. Adding one starts from your last weight. Press a weight in the history to correct or delete it. Deleting doesn't ask first, but you can undo it from the message that shows. Each person picks kg, pounds, or stone and pounds in Settings. Changing the unit doesn't change what's saved. [Removing someone's account](docs/guide/people.md#remove-someone) deletes their weights.
 
 ### From a scale
 

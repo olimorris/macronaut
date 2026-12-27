@@ -69,12 +69,18 @@ export function removeWeight(db: Db, userId: number, id: string): boolean {
 	return db.delete(weights).where(owned(userId, id)).run().changes > 0;
 }
 
+/** Puts back a deleted weight exactly as it was. If one with its ID is there, that's left as it is. */
+export function restoreWeight(db: Db, weight: Weight) {
+	db.insert(weights).values(weight).onConflictDoNothing({ target: weights.id }).run();
+}
+
 const newestFirst = (db: Db, userId: number, within?: SQL) =>
 	db
 		.select()
 		.from(weights)
 		.where(and(eq(weights.userId, userId), within))
 		// Two can have the same minute. Then the one added last is the newest.
-		.orderBy(desc(weights.day), desc(weights.time), sql`rowid desc`);
+		// A restored one keeps when it was added, but gets a new rowid.
+		.orderBy(desc(weights.day), desc(weights.time), desc(weights.createdAt), sql`rowid desc`);
 
 const owned = (userId: number, id: string) => and(eq(weights.userId, userId), eq(weights.id, id));

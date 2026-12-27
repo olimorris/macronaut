@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { toKg, weightChart, weightFields, weightText } from './weight.ts';
+import { toKg, weightChart, weightFields, weightText, weightWithDecimal } from './weight.ts';
 
 const LB = 0.45359237;
 
@@ -22,6 +22,13 @@ test.each([
 	expect(weightFields('st', pounds * LB).map(({ shown }) => shown)).toEqual(fields);
 });
 
+test("whole weights keep their decimal here, and Today's don't gain one", () => {
+	expect(weightWithDecimal(79, 'kg')).toBe('79.0 kg');
+	expect(weightWithDecimal(168 * LB, 'lb')).toBe('168.0 lb');
+	expect(weightWithDecimal(168 * LB, 'st')).toBe('12 st 0.0 lb');
+	expect(weightText(79, 'kg')).toBe('79 kg');
+});
+
 test('typed weights become kg, with a blank stone or pounds as none', () => {
 	expect(toKg('kg', [80.5])).toBe(80.5);
 	expect(toKg('lb', [100])).toBeCloseTo(45.359237, 9);
@@ -32,7 +39,7 @@ test('typed weights become kg, with a blank stone or pounds as none', () => {
 });
 
 test('the chart spaces days by date, between round numbers either side of the weights', () => {
-	const { points, scale } = weightChart(
+	const { points, scale, middle } = weightChart(
 		[
 			{ day: '2026-12-01', kg: 82 },
 			{ day: '2026-12-02', kg: 81 },
@@ -43,14 +50,15 @@ test('the chart spaces days by date, between round numbers either side of the we
 
 	expect(points.map(({ x }) => Math.round(x))).toEqual([0, 10, 100]);
 	expect(points.map(({ y }) => y)).toEqual([0, 50, 100]);
-	expect(scale).toEqual(['82 kg', '81 kg', '80 kg']);
+	expect(scale).toEqual(['82', '81', '80']);
+	expect(middle).toEqual({ day: '2026-12-06', x: 50 });
 });
 
 test('one weight is in the middle, on a scale with some height', () => {
 	const { points, scale } = weightChart([{ day: '2026-12-26', kg: 80 }], 'kg');
 
 	expect(points).toEqual([{ x: 50, y: 100 }]);
-	expect(scale).toEqual(['81 kg', '80 kg']);
+	expect(scale).toEqual(['81', '80']);
 });
 
 test('in stone, the scale goes up in stone and pounds', () => {
@@ -59,11 +67,14 @@ test('in stone, the scale goes up in stone and pounds', () => {
 		{ day: '2026-12-26', kg: 180 * LB }
 	];
 
-	expect(weightChart(days, 'st').scale).toEqual([
-		'13 st 0 lb',
-		'12 st 7 lb',
-		'12 st 0 lb',
-		'11 st 7 lb',
-		'11 st 0 lb'
-	]);
+	expect(weightChart(days, 'st').scale).toEqual(['13st 0', '12st 7', '12st 0', '11st 7', '11st 0']);
+});
+
+test('weights that are close together get half kilos on the scale', () => {
+	const days = [
+		{ day: '2026-11-28', kg: 79.1 },
+		{ day: '2026-12-26', kg: 78.4 }
+	];
+
+	expect(weightChart(days, 'kg').scale).toEqual(['79.5', '79', '78.5', '78']);
 });
