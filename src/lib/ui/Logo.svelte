@@ -69,7 +69,7 @@
 
 	span {
 		font-weight: 700;
-		font-size: var(--text-logo);
+		font-size: var(--text-heading);
 	}
 
 	.bg-top {

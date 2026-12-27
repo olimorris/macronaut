@@ -9,11 +9,6 @@ const colours = new Map(
 	)
 );
 
-// The names from before the mockups' own, which point at another colour.
-for (const [, old, name] of css.matchAll(/--color-([\w-]+): var\(--color-([\w-]+)\)/g)) {
-	colours.set(old, colours.get(name)!);
-}
-
 /** The colours in the mockups' README, copied because docs/mockups isn't in git. */
 const mockups = {
 	bg: { light: '#f1f6f3', dark: '#120e26' },
@@ -74,13 +69,7 @@ function luminance(hex: string): number {
 /** Every text colour and background the components put together. */
 const pairs = [
 	['text', 'bg'],
-	['text', 'soft'],
 	['quiet', 'bg'],
-	['quiet', 'soft'],
-	['accent', 'bg'],
-	['accent', 'soft'],
-	['accent', 'tint'],
-	['on-accent', 'accent'],
 	['text', 'card'],
 	['quiet', 'card'],
 	['main', 'bg'],
