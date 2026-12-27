@@ -33,7 +33,7 @@
 		width: 100%;
 		max-width: 24rem;
 		margin: auto;
-		padding: var(--space-10) var(--space-2);
+		padding: var(--space-7) var(--space-2);
 		text-align: center;
 	}
 

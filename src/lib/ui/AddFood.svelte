@@ -226,14 +226,17 @@
 	/** One portion of a recipe, in grams. */
 	const portionOf = (recipe: FoodResult) => recipe.portions[0].multiplier * 100;
 
-	const hasGap = ({ broken, calories }: MealToLog) => !broken && calories.incomplete;
+	const allUnknown = ({ toLog }: MealToLog) =>
+		toLog.every(({ values }) => values.calories === null);
+	/** Whether its calories are shown with a +. */
+	const hasGap = (meal: MealToLog) => !meal.broken && meal.calories.incomplete && !allUnknown(meal);
 
-	function mealDetail({ broken, toLog, calories }: MealToLog) {
+	function mealDetail(meal: MealToLog) {
+		const { broken, toLog, calories } = meal;
 		if (broken) return 'Has a food that no longer exists';
 		const names = toLog.map(({ values }) => values.name ?? 'typed-in calories').join(', ');
-		const unknown = toLog.every(({ values }) => values.calories === null);
-		if (unknown) return `${names}. ${kcal(null)}`;
-		return `${names}. ${whole(calories.value)}${calories.incomplete ? '+' : ''} kcal`;
+		if (allUnknown(meal)) return `${names}. ${kcal(null)}`;
+		return `${names}. ${whole(calories.value)}${hasGap(meal) ? '+' : ''} kcal`;
 	}
 
 	interface Row {

@@ -223,6 +223,13 @@ describe('making a key', () => {
 		expect(await show()).not.toContain('macronaut_');
 	});
 
+	test('says that what a tool reads, weight included, goes to the AI company', async () => {
+		const body = (await showKeyPage()).replace(/\s+/g, ' ');
+		expect(body).toContain(
+			'What a tool reads, your weight included, is sent to the company that runs its AI'
+		);
+	});
+
 	test('offers each permission with the least selected, and gives the one picked', async () => {
 		const checked = (body: string) =>
 			[...body.matchAll(/<input[^>]*type="radio"[^>]*>/g)].map(([input]) => [
