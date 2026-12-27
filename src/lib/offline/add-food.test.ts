@@ -14,6 +14,7 @@ import {
 	open,
 	page,
 	press,
+	queued,
 	reopen,
 	see,
 	site,
@@ -171,8 +172,17 @@ test('the panel opens on the last amount, not the usual one, on and offline', as
 	await press(inPanel('button[aria-label="Close"]'));
 
 	// + adds the usual amount, and then that's the last one.
+	// Held back, so that the panel is first opened before the page has the entry from the server.
+	const reload = site.hold('/add/__data.json?meal=breakfast&x-sveltekit-invalidated=01');
 	await press('button[aria-label="Add Soya drink"]');
 	await stored([{ amount: 200 }]);
+	await reload.answered;
+	await vi.waitFor(async () => expect(await queued()).toMatchObject([{ state: 'sent' }]), SOON);
+	await openRow('Soya drink');
+	await see('Last time you had 200 ml');
+	await press(inPanel('button[aria-label="Close"]'));
+	reload.release();
+	await page.waitForNetworkIdle();
 	await openRow('Soya drink');
 	await see('Last time you had 200 ml');
 	await press(inPanel('button[aria-label="Close"]'));
