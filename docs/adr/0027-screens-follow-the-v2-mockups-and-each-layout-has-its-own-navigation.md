@@ -15,7 +15,7 @@ paths:
 
 ## Context
 
-The first screens came from mockups that have been replaced by [`docs/mockups/v2`](../mockups/v2/README.md). Those cover 61 screens and states, and several tasks build them at the same time. [0003](0003-screens-are-built-from-shared-tokens-and-components.md) says where colours and parts live, but not which ones, or what the navigation holds.
+The first screens came from mockups that have been replaced by `docs/mockups/v2`, which is kept out of git. Those cover 61 screens and states, and several tasks build them at the same time. [0003](0003-screens-are-built-from-shared-tokens-and-components.md) says where colours and parts live, but not which ones, or what the navigation holds.
 
 ## Decision
 

@@ -14,14 +14,38 @@ for (const [, old, name] of css.matchAll(/--color-([\w-]+): var\(--color-([\w-]+
 	colours.set(old, colours.get(name)!);
 }
 
-test("every colour in the mockups' README is a token, with its values", () => {
-	const readme = readFileSync('docs/mockups/v2/README.md', 'utf8');
-	const table = [...readme.matchAll(/^\| `--(\w+)` \| `(#\w+)` \| `(#\w+)` \|/gm)].map(
-		([, name, light, dark]) => [name, { light: light.toLowerCase(), dark: dark.toLowerCase() }]
-	);
+/** The colours in the mockups' README, copied because docs/mockups isn't in git. */
+const mockups = {
+	bg: { light: '#f1f6f3', dark: '#120e26' },
+	card: { light: '#ffffff', dark: '#1d1739' },
+	text: { light: '#10201a', dark: '#f5f2ff' },
+	quiet: { light: '#4f6158', dark: '#b7aed6' },
+	line: { light: '#dbe6e0', dark: '#352c5c' },
+	main: { light: '#0b7a4e', dark: '#b7a3ff' },
+	tint: { light: '#ddf3e7', dark: '#30265e' },
+	add: { light: '#ff7f50', dark: '#ff8a6b' },
+	onadd: { light: '#2e0e04', dark: '#2e0e04' },
+	protein: { light: '#c2387a', dark: '#ff8dbb' },
+	carbs: { light: '#a86400', dark: '#ffc35f' },
+	fat: { light: '#2b6fd1', dark: '#7fbaff' },
+	track: { light: '#e3ece7', dark: '#372e60' },
+	bar: { light: '#93afa1', dark: '#6e629e' },
+	hero1: { light: '#d3f6e0', dark: '#2a1e6b' },
+	hero2: { light: '#a6e6c4', dark: '#4a35a3' },
+	tile: { light: '#ffffffb8', dark: '#ffffff1c' },
+	field: { light: '#7c9186', dark: '#8478b4' },
+	danger: { light: '#b3261e', dark: '#ff9c94' },
+	warn: { light: '#fff1d6', dark: '#3f3018' },
+	toast: { light: '#10201a', dark: '#f5f2ff' },
+	ontoast: { light: '#ffffff', dark: '#1d1739' },
+	toastmain: { light: '#8fe3ba', dark: '#4b2fbf' },
+	kcal1: { light: '#ff9a62', dark: '#ffb27d' },
+	kcal2: { light: '#e2453f', dark: '#ff6b5e' },
+	groove: { light: '#ffffff', dark: '#ffffff2e' }
+};
 
-	expect(table).toHaveLength(26);
-	expect(Object.fromEntries(colours)).toMatchObject(Object.fromEntries(table));
+test('every colour in the mockups is a token, with its values', () => {
+	expect(Object.fromEntries(colours)).toMatchObject(mockups);
 	// The card shadow is a whole box-shadow, so its colours are inside it.
 	expect(css.replace(/\s+/g, ' ')).toContain(
 		'--color-shadow: 0 1px 2px light-dark(#10201a0f, transparent), 0 6px 20px light-dark(#10201a0d, transparent);'
