@@ -1,9 +1,13 @@
+import { eq, notInArray } from 'drizzle-orm';
 import { Secret, TOTP } from 'otpauth';
+import type { CDPSession } from 'puppeteer-core';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { PASSWORD } from '#lib/server/auth/testing.ts';
 import { authenticators, invites, recoveryCodes, users } from '#lib/server/db/schema.ts';
+import { createInvite } from '#lib/server/invites/index.ts';
 import {
 	ann,
+	bob,
 	db,
 	open,
 	page,
@@ -146,24 +150,121 @@ test('the weight unit saves when tapped, and goes back if the server cannot be r
 	expect(saved()).toBe('st');
 });
 
+/** Every layout there is. */
+const LAYOUTS = [
+	{ width: 390, height: 844, insets: { top: 47, bottom: 34 } },
+	{ width: 466, height: 678, insets: { right: 84 }, layout: 'column' },
+	{ width: 951, height: 669, insets: { right: 84 }, layout: 'split' },
+	{ width: 669, height: 869, insets: { top: 47, bottom: 34 }, layout: 'upright' },
+	{ width: 1280, height: 800, insets: {} }
+];
+
+/** Resizes the page to one of the layouts, and waits for the page to take it up. */
+async function fold(session: CDPSession, { width, height, insets, layout }: (typeof LAYOUTS)[0]) {
+	await page.setViewport({ width, height, isMobile: true, hasTouch: true });
+	await session.send('Emulation.setSafeAreaInsetsOverride', { insets });
+	await page.waitForFunction(
+		(layout) => document.documentElement.dataset.layout === layout,
+		{},
+		layout
+	);
+}
+
+const CANCELLED = 'Link cancelled. It no longer works.';
+const STOPPED = 'That link had already stopped working.';
+
+test('the result of cancelling an invite shows at the foot of a long page', async () => {
+	db.delete(users)
+		.where(notInArray(users.id, [ann, bob]))
+		.run();
+	const { passwordHash } = db.select().from(users).get()!;
+	for (let i = 0; i < 30; i++) {
+		const username = `Person ${i}`;
+		db.insert(users)
+			.values({ username, usernameKey: username.toLowerCase(), role: 'member', passwordHash })
+			.run();
+	}
+	for (let i = 0; i < 20; i++) createInvite(db);
+
+	/** Where each status region that says something is, and whether it can be seen there. */
+	const said = () =>
+		page.$$eval('[role="status"]', (regions) =>
+			regions
+				.filter((region) => region.textContent!.trim())
+				.map((region) => {
+					const words = region.querySelector('span') ?? region;
+					const { top, right, bottom, left } = words.getBoundingClientRect();
+					return {
+						text: words.textContent!.trim(),
+						within: top >= 0 && left >= 0 && bottom <= innerHeight && right <= innerWidth,
+						onTop: region.contains(
+							document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+						)
+					};
+				})
+		);
+	const shows = (text: string, at: string) =>
+		vi.waitFor(async () => {
+			expect(await said(), at).toEqual([{ text, within: true, onTop: true }]);
+			expect(await page.evaluate(() => document.activeElement?.textContent), at).toBe(
+				'Unused invite links'
+			);
+		});
+	/** Cancels the last link on the page, which is the oldest. */
+	const cancel = () => press('li:last-child form[action="?/cancel"] button');
+	const left = () => page.$$eval('form[action="?/cancel"]', (forms) => forms.length);
+
+	const session = await page.createCDPSession();
+	for (const layout of LAYOUTS) {
+		const at = `at ${layout.width}`;
+		await open('/settings/people');
+		await fold(session, layout);
+		expect(await page.evaluate(() => document.body.scrollHeight), at).toBeGreaterThan(
+			3 * layout.height
+		);
+		await cancel();
+		await shows(CANCELLED, at);
+	}
+
+	// The same words again are a new element, so they're announced again.
+	const first = await page.waitForSelector('[role="status"] span ::-p-text(Link cancelled)');
+	const before = await left();
+	await cancel();
+	await vi.waitFor(async () => expect(await left()).toBe(before - 1));
+	await shows(CANCELLED, 'again');
+	expect(await first!.evaluate((element) => element.isConnected)).toBe(false);
+
+	const last = await page.$$eval('input[name="id"]', (inputs) =>
+		Number((inputs.at(-1) as HTMLInputElement).value)
+	);
+	db.update(invites).set({ cancelledAt: new Date() }).where(eq(invites.id, last)).run();
+	await cancel();
+	await shows(STOPPED, 'already stopped');
+
+	await press('button[aria-label="Dismiss"]');
+	await vi.waitFor(async () => expect(await said()).toEqual([]));
+
+	await cancel();
+	await see(CANCELLED);
+	await press('form[action="?/invite"] button');
+	await see('Your new invite link');
+	expect(await text()).not.toContain(CANCELLED);
+
+	await cancel();
+	await see(CANCELLED);
+	await site.set(502);
+	await cancel();
+	await see("That wasn't saved.");
+	expect(await page.$$eval('button[aria-label="Dismiss"]', (all) => all.length)).toBe(1);
+	expect(await text()).not.toContain(CANCELLED);
+});
+
 test('Settings is one column on a phone and folded, and two on desktop', async () => {
 	const session = await page.createCDPSession();
 	await open('/settings');
-	const layouts = [
-		{ width: 390, height: 844, insets: { top: 47, bottom: 34 } },
-		{ width: 466, height: 678, insets: { right: 84 }, layout: 'column' },
-		{ width: 951, height: 669, insets: { right: 84 }, layout: 'split' },
-		{ width: 669, height: 869, insets: { top: 47, bottom: 34 }, layout: 'upright' },
-		{ width: 1280, height: 800, insets: {} }
-	];
-	for (const { width, height, insets, layout } of layouts) {
-		await page.setViewport({ width, height, isMobile: true, hasTouch: true });
-		await session.send('Emulation.setSafeAreaInsetsOverride', { insets });
-		await page.waitForFunction(
-			(layout) => document.documentElement.dataset.layout === layout,
-			{},
-			layout
-		);
+	for (const layout of LAYOUTS) {
+		const { width, insets } = layout;
+		await fold(session, layout);
 		const { lefts, tops, right, wide } = await page.evaluate(() => {
 			const groups = [...document.querySelectorAll('.groups > *')].map((group) =>
 				group.getBoundingClientRect()
@@ -180,7 +281,7 @@ test('Settings is one column on a phone and folded, and two on desktop', async (
 		if (width < 1280) {
 			expect(new Set(lefts).size, at).toBe(1);
 			expect(tops, at).toEqual(tops.toSorted((a, b) => a - b));
-			const limit = layout === 'split' ? width / 2 : width - (insets.right ?? 0);
+			const limit = layout.layout === 'split' ? width / 2 : width - (insets.right ?? 0);
 			expect(right, at).toBeLessThanOrEqual(limit);
 		} else {
 			const [targets, choices, pages, account] = lefts;

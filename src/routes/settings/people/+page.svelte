@@ -7,7 +7,8 @@
 	import CopyText from '#lib/ui/CopyText.svelte';
 	import { notSent, UNREACHABLE, wasLost } from '#lib/ui/forms.ts';
 	import ListRow from '#lib/ui/ListRow.svelte';
-	import Notice from '#lib/ui/Notice.svelte';
+	import { notice } from '#lib/ui/log.svelte.ts';
+	import Message, { type Shown } from '#lib/ui/Message.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
 	import Screen from '../connections/Screen.svelte';
 	import { dateOf, timeOf } from './when.ts';
@@ -22,6 +23,12 @@
 	);
 
 	const alreadyStopped = 'That link had already stopped working.';
+
+	/** What cancelling a link came to, for the message at the foot of the screen. */
+	let cancelled = $state<Shown | null>(null);
+	let message = $derived<Shown | null>(
+		notice.problem ? { text: notice.problem, problem: true } : cancelled
+	);
 
 	/** What the reply to a form has to say. */
 	let outcome = $derived.by(() => {
@@ -45,13 +52,29 @@
 	/** A new object every time, so that the same words twice are announced twice. */
 	const say = (text: string) => (status = { text });
 
+	/** Takes away the message at the foot, when it's dismissed or something else is started. */
+	function dismiss() {
+		cancelled = null;
+		notice.problem = null;
+	}
+
+	/** Cleared first, so that it's announced even if another cancel has just said the same. */
+	async function sayCancelled(text: string) {
+		cancelled = null;
+		await tick();
+		cancelled = { text };
+	}
+
 	const makeLink = () =>
-		enhance(() => async ({ result, update }) => {
-			say('');
-			if (wasLost(result)) return notSent();
-			await update();
-			await tick();
-			madeHeading?.focus();
+		enhance(() => {
+			dismiss();
+			return async ({ result, update }) => {
+				say('');
+				if (wasLost(result)) return notSent();
+				await update();
+				await tick();
+				madeHeading?.focus();
+			};
 		});
 
 	const sendInvite = () =>
@@ -59,6 +82,7 @@
 			// The button isn't turned off while it sends, because that would lose the focus.
 			if (sending) return cancel();
 			sending = true;
+			dismiss();
 			say('');
 			return async ({ result, update }) => {
 				sending = false;
@@ -78,23 +102,27 @@
 		});
 
 	const cancelLink = () =>
-		enhance(() => async ({ result }) => {
-			if (result.type === 'success') {
-				// Not `update`, which would take a link that was just made off the screen.
-				await refreshAll();
-				say('Link cancelled. It no longer works.');
-			} else if (result.type === 'failure') {
-				await refreshAll();
-				say(alreadyStopped);
-			} else if (wasLost(result)) {
-				await notSent();
-				return;
-			} else {
-				await applyAction(result);
-				return;
-			}
-			// The button that was pressed has gone, and the focus with it.
-			invitesHeading?.focus();
+		enhance(() => {
+			dismiss();
+			say('');
+			return async ({ result }) => {
+				if (result.type === 'success') {
+					// Not `update`, which would take a link that was just made off the screen.
+					await refreshAll();
+					await sayCancelled('Link cancelled. It no longer works.');
+				} else if (result.type === 'failure') {
+					await refreshAll();
+					await sayCancelled(alreadyStopped);
+				} else if (wasLost(result)) {
+					await notSent();
+					return;
+				} else {
+					await applyAction(result);
+					return;
+				}
+				// The button that was pressed has gone, and the focus with it.
+				invitesHeading?.focus();
+			};
 		});
 </script>
 
@@ -225,7 +253,7 @@
 	</section>
 </Screen>
 
-<Notice />
+<Message {message} ondismiss={dismiss} />
 
 <style>
 	.status {
