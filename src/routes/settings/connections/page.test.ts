@@ -15,9 +15,14 @@ import {
 } from '#lib/server/keys/weight-codes.ts';
 import { startConnection } from '#lib/server/oauth/connections.ts';
 import type { PageData } from './$types';
-import { actions, load } from './+page.server.ts';
+import { actions as endActions, load } from './+page.server.ts';
 import Page from './+page.svelte';
+import { actions as keyActions, load as loadKeyPage } from './new-key/+page.server.ts';
+import KeyPage from './new-key/+page.svelte';
+import { actions as scaleActions, load as loadScalePage } from './new-scale/+page.server.ts';
+import ScalePage from './new-scale/+page.svelte';
 import { iftttSetup } from './setup.ts';
+import { recently } from './when.ts';
 
 let db: ReturnType<typeof openTestDatabase>;
 let ann: User;
@@ -49,17 +54,32 @@ afterEach(() => {
 	db.$client.close();
 });
 
+/** The page each action is on. */
+const PAGE_OF = {
+	makeKey: '/new-key',
+	makeWeightCode: '/new-scale',
+	endConnection: '',
+	endKey: '',
+	endWeightCode: ''
+};
+const actions = { ...endActions, ...keyActions, ...scaleActions };
+
 interface Reply {
 	status?: number;
 	data?: { problems: Record<string, string> };
 	made?: { id: string; token: string; name: string };
 }
 
-/** Sends a request through the hook to the page or one of its actions, as a real one goes. */
+/** The headers that the last request set. */
+let headers: Record<string, string>;
+
+/** Sends a request through the hook to a page or one of its actions, as a real one goes. */
 async function send<T>(run: (event: never) => T, path: string, form?: Record<string, string>) {
 	let result: unknown;
+	headers = {};
+	const setHeaders = (set: Record<string, string>) => Object.assign(headers, set);
 	await handle({
-		event: { ...device.event(path, form), setHeaders: () => {} } as never,
+		event: { ...device.event(path, form), setHeaders } as never,
 		resolve: async (event) => {
 			result = await run(event as never);
 			return new Response();
@@ -70,15 +90,28 @@ async function send<T>(run: (event: never) => T, path: string, form?: Record<str
 
 const open = async () => (await send(load, '/settings/connections')) as PageData;
 
-const press = async (action: keyof typeof actions, form: Record<string, string>) =>
-	(await send(actions[action], `/settings/connections?/${action}`, form)) as Reply | undefined;
+const press = async (action: keyof typeof PAGE_OF, form: Record<string, string>) =>
+	(await send(actions[action], `/settings/connections${PAGE_OF[action]}?/${action}`, form)) as
+		Reply | undefined;
 
 const makeKey = (form: Record<string, string> = {}) =>
 	press('makeKey', { name: 'Laptop', scope: 'log:read', password: PASSWORD, ...form });
 
-/** What the page shows, without Svelte's markers. */
-const show = async (form: unknown = null) =>
-	render(Page, { props: { data: await open(), form } as never }).body.replace(/<!--.*?-->/g, '');
+const html = (page: typeof Page, props: object) =>
+	render(page, { props: props as never }).body.replace(/<!--.*?-->/g, '');
+
+/** What each page shows, without Svelte's markers. */
+const show = async () => html(Page, { data: await open() });
+const showKeyPage = async (form: unknown = null) =>
+	html(KeyPage as never, {
+		data: await send(loadKeyPage, '/settings/connections/new-key'),
+		form
+	});
+const showScalePage = async (form: unknown = null) =>
+	html(ScalePage as never, {
+		data: await send(loadScalePage, '/settings/connections/new-scale'),
+		form
+	});
 
 const connect = (user: User, appName: string) =>
 	startConnection(db, { userId: user.id, appId: 'app', appName, scope: 'log:read' });
@@ -112,9 +145,10 @@ describe('the list', () => {
 			row.replace(/<[^>]*>/g, ' ')
 		);
 		expect(rows).toHaveLength(3);
-		expect(rows[0]).toMatch(/Claude.*Read only.*Added 26 Mar 2027.*Last used 26 Mar 2027/s);
+		expect(body).toContain('No scale is connected.');
+		expect(rows[0]).toMatch(/Claude.*Read only.*Added 26 Mar 2027.*Last used just now/s);
 		expect(rows.find((row) => row.includes('Unused key'))).toMatch(/Added.*Never used/s);
-		expect(rows.find((row) => row.includes('Used key'))).toMatch(/Last used 26 Mar 2027/);
+		expect(rows.find((row) => row.includes('Used key'))).toMatch(/Last used just now/);
 	});
 
 	test('ends a connection or key, but not one that belongs to someone else', async () => {
@@ -135,9 +169,37 @@ describe('the list', () => {
 	});
 });
 
+test('with nothing connected, it offers the guide, a key and a scale', async () => {
+	connect(ben, 'Ben’s app');
+
+	const body = await show();
+
+	expect(body).toContain('Nothing is connected');
+	const links = [...body.matchAll(/href="([^"]*)"/g)].map(([, href]) => href);
+	expect(links).toEqual([
+		'/settings',
+		'https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude.md',
+		'/settings/connections/new-key',
+		'/settings/connections/new-scale'
+	]);
+});
+
+test.each([
+	['2026-12-26T11:59:30', 'just now'],
+	['2026-12-26T11:59:00', '1 minute ago'],
+	['2026-12-26T11:00:01', '59 minutes ago'],
+	['2026-12-26T11:00:00', 'today at 11:00'],
+	['2026-12-26T00:00:00', 'today at 00:00'],
+	['2026-12-25T23:59:00', 'yesterday at 23:59'],
+	['2026-12-24T23:59:00', '24 Dec 2026, 23:59']
+])('something used at %s, at noon on the 26th, was used %s', (used, said) => {
+	expect(recently(new Date(used), new Date('2026-12-26T12:00:00'))).toBe(said);
+});
+
 describe('making a key', () => {
 	test('shows it once, with the setup for each tool', async () => {
 		const made = await makeKey({ name: ' Laptop ' });
+		expect(headers).toEqual({ 'cache-control': 'no-store' });
 		const { token } = made!.made!;
 
 		expect(openWithKey(db, token)).toMatchObject({
@@ -145,16 +207,19 @@ describe('making a key', () => {
 			name: 'Laptop',
 			scope: 'log:read'
 		});
-		const body = (await show(made)).replaceAll('&quot;', '"').replaceAll('&lt;', '<');
+		const body = (await showKeyPage(made)).replaceAll('&quot;', '"').replaceAll('&lt;', '<');
 		const mcp = 'https://food.example.com/mcp';
 		for (const text of [
 			`>${token}<`,
 			`claude mcp add --transport http --scope user macronaut ${mcp} --header "Authorization: Bearer ${token}"`,
 			`export MACRONAUT_KEY="${token}"\ncodex mcp add macronaut --url ${mcp} --bearer-token-env-var MACRONAUT_KEY`,
+			`>${mcp}<`,
+			`>Authorization: Bearer ${token}<`,
 			`[mcp_servers.macronaut]\nurl = "${mcp}"\nbearer_token_env_var = "MACRONAUT_KEY"`
 		]) {
 			expect(body).toContain(text);
 		}
+		expect(await showKeyPage()).not.toContain('macronaut_');
 		expect(await show()).not.toContain('macronaut_');
 	});
 
@@ -164,19 +229,19 @@ describe('making a key', () => {
 				/value="([^"]*)"/.exec(input)![1],
 				input.includes(' checked')
 			]);
-		expect(checked(await show())).toEqual([
+		expect(checked(await showKeyPage())).toEqual([
 			['log:read', true],
 			['log:read log:add', false],
 			['log:read log:add log:manage', false]
 		]);
 
-		const made = await makeKey({ scope: 'log:read log:add' });
+		await makeKey({ scope: 'log:read log:add' });
 
 		expect(allKeys()).toMatchObject([{ scope: 'log:read log:add' }]);
-		expect(await show(made)).toMatch(/Read and add\. Added/);
+		expect(await show()).toMatch(/Read and add\. Added/);
 		// A slip elsewhere in the form doesn't change what was picked.
 		const failed = await makeKey({ scope: 'log:read log:add', password: 'wrong' });
-		expect(checked(await show(failed!.data))).toEqual([
+		expect(checked(await showKeyPage(failed!.data))).toEqual([
 			['log:read', false],
 			['log:read log:add', true],
 			['log:read log:add log:manage', false]
@@ -185,7 +250,7 @@ describe('making a key', () => {
 
 	test('the warning says what a managing key can do, and only for one', async () => {
 		const warning = async (scope: string) =>
-			(await show(await makeKey({ scope }))).match(/Anyone who has it.*?<\/p>/s)![0];
+			(await showKeyPage(await makeKey({ scope }))).match(/Anyone who has it(.*?)<\/div>/s)![0];
 
 		expect(await warning('log:read log:add')).not.toContain('goals');
 		expect(await warning('log:read log:add log:manage')).toMatch(/set your goals.*edit foods/s);
@@ -193,7 +258,7 @@ describe('making a key', () => {
 
 	test('without ORIGIN, the setup has the address the page was opened at', async () => {
 		vi.stubEnv('ORIGIN', undefined);
-		expect(await show(await makeKey())).toContain('--url http://localhost/mcp ');
+		expect(await showKeyPage(await makeKey())).toContain('--url http://localhost/mcp ');
 	});
 
 	test.each([
@@ -221,9 +286,9 @@ describe('making a key', () => {
 	});
 
 	test('with 2FA on it needs a code, and wrong codes count towards the wait', async () => {
-		expect(await show()).not.toContain('name="code"');
+		expect(await showKeyPage()).not.toContain('name="code"');
 		const code = turnOnTwoFactor();
-		expect(await show()).toContain('name="code"');
+		expect(await showKeyPage()).toContain('name="code"');
 
 		expect((await makeKey())?.data?.problems).toHaveProperty('code');
 		expect(allKeys()).toEqual([]);
@@ -247,8 +312,8 @@ describe('making a key', () => {
 describe('weight codes', () => {
 	interface CodeReply {
 		status?: number;
-		data?: { weightCode: { problems: Record<string, string> } };
-		madeWeightCode?: { id: string; token: string };
+		data?: { problems: Record<string, string> };
+		made?: { id: string; token: string };
 	}
 
 	const makeCode = async (form: Record<string, string> = {}) =>
@@ -259,10 +324,11 @@ describe('weight codes', () => {
 
 	test('a new one is shown once, with a value for each IFTTT field', async () => {
 		const made = await makeCode();
-		const { token } = made!.madeWeightCode!;
+		expect(headers).toEqual({ 'cache-control': 'no-store' });
+		const { token } = made!.made!;
 
 		expect(openWithWeightCode(db, 'ann', token)).toBe(ann.id);
-		const body = (await show(made)).replaceAll('&quot;', '"').replaceAll('&lt;', '<');
+		const body = (await showScalePage(made)).replaceAll('&quot;', '"').replaceAll('&lt;', '<');
 		for (const text of [
 			token,
 			'https://food.example.com/api/weight',
@@ -273,12 +339,13 @@ describe('weight codes', () => {
 		]) {
 			expect(body).toContain(`>${text}<`);
 		}
+		expect(await showScalePage()).not.toContain('macronaut_');
 		expect(await show()).not.toContain('macronaut_');
 	});
 
 	test('without ORIGIN, the URL has the address the page was opened at', async () => {
 		vi.stubEnv('ORIGIN', undefined);
-		expect(await show(await makeCode())).toContain('>http://localhost/api/weight<');
+		expect(await showScalePage(await makeCode())).toContain('>http://localhost/api/weight<');
 	});
 
 	test.each(['Ann "the \\ scale" O\'Neil', '{{Weight}} <<<x>>>', 'Zoë 🏋️'])(
@@ -299,7 +366,7 @@ describe('weight codes', () => {
 		}
 	);
 
-	test("are listed apart from keys, and nobody can see or end someone else's", async () => {
+	test("are listed as scales, apart from keys, and nobody can see or end someone else's", async () => {
 		const mine = createWeightCode(db, ann.id, 'My scale');
 		const unused = createWeightCode(db, ann.id, 'Spare');
 		const theirs = createWeightCode(db, ben.id, 'Ben’s scale');
@@ -307,7 +374,9 @@ describe('weight codes', () => {
 
 		const body = await show();
 		expect(body).toContain('You have no keys.');
-		expect(body).toMatch(/My scale.*?Added 26 Dec 2026.*?Last used 26 Dec 2026/s);
+		expect(body).toMatch(
+			/My scale.*?Can only add weights\. Added 26 Dec 2026.*?Last used just now/s
+		);
 		expect(body).toMatch(/Spare.*?Never used/s);
 		expect(body).not.toContain('Ben’s scale');
 
@@ -320,22 +389,20 @@ describe('weight codes', () => {
 	test.each([
 		['no name', { name: ' ' }, 'name'],
 		['a wrong password', { password: 'wrong' }, 'password']
-	])('%s makes none, and the problem shows on its own form', async (_, form, field) => {
+	])('%s makes none, and the problem shows', async (_, form, field) => {
 		const reply = await makeCode(form as Record<string, string>);
 
 		expect(reply?.status).toBe(400);
-		expect(Object.keys(reply!.data!.weightCode.problems)).toEqual([field]);
+		expect(Object.keys(reply!.data!.problems)).toEqual([field]);
 		expect(allCodes()).toEqual([]);
-		const [keyForm, codeForm] = (await show(reply!.data)).split('Make a weight code');
-		expect(keyForm).not.toContain('aria-invalid="true"');
-		expect(codeForm).toContain('aria-invalid="true"');
+		expect(await showScalePage(reply!.data)).toContain('aria-invalid="true"');
 	});
 
 	test('with 2FA on, making one needs a code', async () => {
 		const code = turnOnTwoFactor();
 
-		expect((await makeCode())?.data?.weightCode.problems).toHaveProperty('code');
+		expect((await makeCode())?.data?.problems).toHaveProperty('code');
 		expect(allCodes()).toEqual([]);
-		expect(await makeCode({ code: code() })).toHaveProperty('madeWeightCode');
+		expect(await makeCode({ code: code() })).toHaveProperty('made');
 	});
 });

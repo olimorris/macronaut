@@ -7,7 +7,10 @@ export function setupFor(mcp: string, key: string) {
 codex mcp add macronaut --url ${mcp} --bearer-token-env-var MACRONAUT_KEY`,
 		codexConfig: `[mcp_servers.macronaut]
 url = "${mcp}"
-bearer_token_env_var = "MACRONAUT_KEY"`
+bearer_token_env_var = "MACRONAUT_KEY"`,
+		/** For any other tool. */
+		address: mcp,
+		header: `Authorization: Bearer ${key}`
 	};
 }
 

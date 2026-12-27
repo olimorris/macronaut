@@ -46,10 +46,14 @@ export const pagesWithoutBottomBar: PageRouteId[] = [
 	'/meals',
 	'/meals/new',
 	'/meals/[id]',
+	'/oauth/authorize',
 	'/recipes/new',
 	'/recipes/[id]',
 	'/recipes/[id]/edit',
 	'/scan',
+	'/settings/connections',
+	'/settings/connections/new-key',
+	'/settings/connections/new-scale',
 	'/today/entry/[id]',
 	'/weight/[id]'
 ];

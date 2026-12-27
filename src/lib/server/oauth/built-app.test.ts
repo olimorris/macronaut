@@ -174,7 +174,7 @@ test('Claude can connect and read a day', async () => {
 
 test('a new key is sent once, with no-store, and opens only /mcp', async () => {
 	const form = { name: 'Laptop', scope: 'log:read', password: PASSWORD };
-	const page = '/settings/connections';
+	const page = '/settings/connections/new-key';
 	const keyIn = async (reply: Response) => /macronaut_[\w-]{43}/.exec(await reply.text())?.[0];
 
 	// Once as a plain form, and once as the page's script sends it.

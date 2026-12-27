@@ -14,15 +14,16 @@ Step on your Withings scale and your weight shows up in Macronaut, with nothing 
 
 ## Make a weight code
 
-A weight code can only add weights to your account. It can't read anything or change anything.
+You get a weight code by adding your scale in Macronaut. It can only add weights to your account. It can't read anything or change anything.
 
 1. Open Macronaut once in a browser, so that it knows your time zone
 2. In Settings, press **Manage connections**
-3. Under **Make a weight code**, give it a name, such as "Bathroom scale"
-4. Enter your password, and a 2FA code if you use one
-5. Press **Make weight code**
+3. Press **Add a scale**
+4. Give it a name, such as "Bathroom scale"
+5. Enter your password, and a 2FA code if you use one
+6. Press **Make weight code**
 
-Leave the page open. It shows the code, and a value to copy for each field in IFTTT. **They're only shown once.** If you lose the code, end it and make another.
+Leave the page open. It shows the code, and a value to copy for each field in IFTTT. **They're only shown once**, and reloading the page or coming back to it doesn't show them again. If you lose the code, end it and make another.
 
 ## Set up IFTTT
 
@@ -30,7 +31,7 @@ Leave the page open. It shows the code, and a value to copy for each field in IF
 2. Pick **Withings**, then **When I have a new weight**. Connect your Withings account if it asks
 3. For **Weight unit**, pick kilograms. Pounds should work too, but we couldn't confirm how IFTTT writes them. Macronaut takes `lb`, `lbs`, `pound` and `pounds`. It shows weights in the unit you picked in Settings either way
 4. Add a **Then That**. Pick **Webhooks**, then **Make a web request**
-5. Copy each value from Macronaut into the field with the same name:
+5. Under **Set it up in IFTTT**, copy each value from Macronaut into the field with the same name:
 
    | Field              | What it looks like                                                                           |
    | ------------------ | -------------------------------------------------------------------------------------------- |
@@ -97,7 +98,7 @@ Send a `POST` like the one above. All four fields are needed, and any others are
 ## If no weight arrives
 
 1. Wait for as long as your plan takes, and check that the weight is in the Withings app
-2. In Settings, press **Manage connections** and look at when the code was last used
+2. In Settings, press **Manage connections** and look under **Scale** for when it was last used
 3. If it says **Never used**, the request isn't getting through or is being refused. [Send a test weight](#send-a-test-weight-without-a-scale), and look at the activity for your Applet in IFTTT
 4. If it was used but nothing was saved, the weight, unit or time was refused. Compare what IFTTT sent with [what Macronaut takes](#send-weights-from-something-else)
 
@@ -123,7 +124,8 @@ Macronaut still checks the username and code on every request.
 ## End a code
 
 1. In Settings, press **Manage connections**
-2. Find it under **Weight codes** and press **End**
+2. Find it under **Scale** and press **End**. Macronaut says what it will no longer be able to do
+3. Press **End** again to confirm, or **Cancel** to keep it
 
 It's refused from the next request. Weights it already sent stay. Then delete the Applet in IFTTT, or it goes on sending your weight and being refused.
 
