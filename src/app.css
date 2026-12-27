@@ -39,6 +39,8 @@
 	--color-shade: #0b0818a6;
 	--color-camera: #11131b;
 	--color-oncamera: #ffffff;
+	/* The camera's frame, once it has read a barcode. */
+	--color-camerafound: #8fe3ba;
 	--shadow-toast: 0 8px 28px #0006;
 
 	--font: 'DM Sans Variable', system-ui, sans-serif;

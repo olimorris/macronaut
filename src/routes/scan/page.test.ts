@@ -570,25 +570,27 @@ test('a scan, a search and a search pick come with the amount last logged', asyn
 	expect((await send('search', { q: 'tomato' }, ben)).foods?.[0].last).toBeUndefined();
 });
 
-test('the screen takes a typed barcode, and goes back to the same day and meal', async () => {
+test('the screen goes back to the same day and meal, and has no barcode field yet', async () => {
 	const data = (await load(event(ann, '/scan?day=2026-12-24&meal=lunch'))) as PageData;
 	const { body } = render(Page, { props: { data } });
 
 	expect(data).toMatchObject({ day: '2026-12-24', meal: 'lunch' });
 	expect(body).toContain('href="/add?day=2026-12-24&amp;meal=lunch"');
-	expect(body).toContain('Look it up');
-	expect(body).toMatch(/href="\/\?day=2026-12-24"[^>]*>(<!--[^>]*-->|\s)*Done/);
+	expect(body).toContain('Type the barcode');
+	expect(body).not.toContain('Look it up');
 });
 
 test('the amount panel credits Open Food Facts and can refresh its foods, and only its', async () => {
 	standIn();
 	const { food } = await scan(BEANS);
 	const { food: soup } = await create({});
-	const panel = (food: FoodResult) =>
-		render(AmountPanel, { props: { food, meal: 'dinner', onadd: async () => {} } }).body;
+	for (const sheet of [false, true]) {
+		const panel = (food: FoodResult) =>
+			render(AmountPanel, { props: { food, meal: 'dinner', sheet, onadd: async () => {} } }).body;
 
-	expect(panel(food!)).toContain(`href="https://world.openfoodfacts.org/product/${BEANS}"`);
-	expect(panel(food!)).toContain('href="https://opendatacommons.org/licenses/odbl/1-0/"');
-	expect(panel(food!)).toContain('Refresh from Open Food Facts');
-	expect(panel(soup!)).not.toContain('Open Food Facts');
+		expect(panel(food!)).toContain(`href="https://world.openfoodfacts.org/product/${BEANS}"`);
+		expect(panel(food!)).toContain('href="https://opendatacommons.org/licenses/odbl/1-0/"');
+		expect(panel(food!)).toContain('Refresh from Open Food Facts');
+		expect(panel(soup!)).not.toContain('Open Food Facts');
+	}
 });

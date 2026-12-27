@@ -66,11 +66,17 @@ Step on a Withings scale and IFTTT can send the weight to Macronaut for you. Any
 
 ## Scan barcodes
 
-Press Scan at the bottom of the screen on a phone, or on Add food, point your phone at a packet, and press Add. You can type the barcode instead. The camera needs HTTPS.
+Press Scan at the bottom of the screen on a phone, or on Add food, point your phone at a packet, check the amount, and press Add. The camera needs HTTPS.
 
-If you've logged the food before, the amount starts at what you last had. Pick the meal at the top of the screen, and it stays picked for the next packets. The scan screen stays open after Add, so just point at the next packet. It lists what you've added, each with Undo, and Done takes you back to the day.
+- **Amount**: if you've logged the food before, it starts at what you last had
+- **Meal**: pick it at the top of the camera before you scan, or beside the amount once a food is found. It stays picked for the next packets
+- **Next packet**: the camera is ready again after Add, so just point at the next one. The screen lists what you've added and the total calories, each food with Undo. Done takes you back to the day
+- **No camera, or a damaged barcode**: press "Type the barcode"
+- **Dark cupboard**: turn on the torch at the top right. The button only shows if your phone lets a web page use its torch
 
-The first time anyone on your install scans a product, Macronaut looks it up in Open Food Facts and saves it. After that it comes from your own database. Products saved before Macronaut kept brands are looked up once more, to add the brand. If nobody has the product, you can create it with the barcode filled in.
+If the camera is blocked, the [phone guide](docs/guide/phone.md#allow-the-camera) says how to allow it. Scanning and the torch have been tested in Chrome with a simulated camera, but not on a real phone yet.
+
+The first time anyone on your install scans a product, Macronaut looks it up in Open Food Facts and saves it. After that it comes from your own database. Products saved before Macronaut kept brands are looked up once more, to add the brand. If nobody has the product, you can create it with the barcode filled in, or just type its calories.
 
 You can also press "Search Open Food Facts" under your search results. It's never searched while you type. Your whole install can look up 15 products and make 10 searches a minute, which are Open Food Facts' own limits.
 
