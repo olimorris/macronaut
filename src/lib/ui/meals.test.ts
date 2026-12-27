@@ -163,7 +163,8 @@ test("undoing a copy removes only what was copied, and the copies keep yesterday
 	await use();
 	await press('button[aria-label="Copy yesterday\'s breakfast"]');
 	await see("Added yesterday's breakfast");
-	expect(await listed('breakfast')).toEqual(['Toast', 'Eggs', 'Jam']);
+	// The message can show before the day has been loaded again.
+	await soon(async () => expect(await listed('breakfast')).toEqual(['Toast', 'Eggs', 'Jam']));
 
 	await press('button.undo');
 	await soon(() => expect(onServer(ann).map(({ name }) => name)).toEqual(['Soup']));
