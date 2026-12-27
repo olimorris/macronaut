@@ -21,7 +21,7 @@ import { actions as keyActions, load as loadKeyPage } from './new-key/+page.serv
 import KeyPage from './new-key/+page.svelte';
 import { actions as scaleActions, load as loadScalePage } from './new-scale/+page.server.ts';
 import ScalePage from './new-scale/+page.svelte';
-import { iftttSetup } from './setup.ts';
+import { iftttPrompt, iftttSetup } from './setup.ts';
 import { recently } from './when.ts';
 
 let db: ReturnType<typeof openTestDatabase>;
@@ -349,6 +349,31 @@ describe('weight codes', () => {
 		expect(await showScalePage()).not.toContain('macronaut_');
 		expect(await show()).not.toContain('macronaut_');
 	});
+
+	test.each(['Ann', 'Ann "the \\ scale" O\'Neil', '{{Weight}} <<<x>>>'])(
+		'the prompt comes before the separate values and has each of them, for the username %s',
+		async (username) => {
+			const { made } = (await makeCode())!;
+			const setup = iftttSetup('https://food.example.com', username, made!.token);
+
+			const body = await showScalePage({ made: { ...made, username } });
+			const shown = [...body.matchAll(/<pre[^>]*><code[^>]*>(.*?)<\/code>/gs)].map(([, text]) =>
+				text.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&amp;', '&')
+			);
+
+			expect(shown).toEqual([made!.token, iftttPrompt(setup), ...Object.values(setup)]);
+			const lines = shown[1].split('\n');
+			for (const [name, value] of [
+				['URL:', setup.url],
+				['Method:', setup.method],
+				['Content Type:', setup.contentType],
+				['Additional Headers:', setup.headers],
+				['Body:', setup.body]
+			]) {
+				expect(lines[lines.indexOf(name) + 1]).toBe(value);
+			}
+		}
+	);
 
 	test('without ORIGIN, the URL has the address the page was opened at', async () => {
 		vi.stubEnv('ORIGIN', undefined);

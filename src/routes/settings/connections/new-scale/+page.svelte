@@ -4,7 +4,7 @@
 	import { installAddress } from '../address.svelte.ts';
 	import Made from '../Made.svelte';
 	import MakeForm from '../MakeForm.svelte';
-	import { iftttSetup } from '../setup.ts';
+	import { iftttPrompt, iftttSetup } from '../setup.ts';
 
 	let { data, form } = $props();
 
@@ -35,7 +35,18 @@
 			Anyone who has it and your username can add weights until you end it.
 		{/snippet}
 		<section>
-			<h2>Set it up in IFTTT</h2>
+			<h2>Set it up with a prompt</h2>
+			<p class="quiet">
+				Paste this into IFTTT or Claude. It asks for the whole setup, or for help with each step.
+			</p>
+			<p>
+				It contains your weight code. Whoever you paste it to can add weights until you end the
+				code.
+			</p>
+			<CopyText label="Prompt" text={iftttPrompt(ifttt)} copy="Copy prompt" />
+		</section>
+		<section>
+			<h2>Set it up by hand</h2>
 			<p class="quiet">
 				In IFTTT, choose the Withings trigger "When I have a new weight" and the Webhooks action
 				"Make a web request". Then paste each of these into the field with the same name.
