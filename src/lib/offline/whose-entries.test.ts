@@ -4,6 +4,7 @@ import { createdFoods, sessions } from '#lib/server/db/schema.ts';
 import { saveMeal } from '#lib/server/meals/index.ts';
 import {
 	ago,
+	allSent,
 	ann,
 	bob,
 	db,
@@ -89,6 +90,7 @@ test('a refused entry stays with the reason, others send, and it can be saved as
 		ago(1)
 	);
 	await gone("Couldn't be saved");
+	await allSent();
 });
 
 /** Rewrites what's waiting as a version of the app from before alcohol and caffeine saved it. */
@@ -159,6 +161,7 @@ test('entries an older version left waiting show, can be changed if refused, and
 		{ name: 'Flat white', amount: 100, calories: 50, alcohol: null, caffeine: null }
 	]);
 	await gone("Couldn't be saved");
+	await allSent();
 });
 
 test('a refused entry can be discarded', async () => {
@@ -185,6 +188,8 @@ test("an error or a proxy's page isn't a refusal", async () => {
 	await site.set('up');
 	await reopen();
 	await stored([{ name: 'Flat white' }]);
+	// A send still on its way would store it again, after the next test has emptied the log.
+	await allSent();
 });
 
 test('entries survive the session ending, and send after signing in again', async () => {
@@ -198,6 +203,7 @@ test('entries survive the session ending, and send after signing in again', asyn
 
 	await signIn('Ann');
 	await stored([{ name: 'Flat white' }]);
+	await allSent();
 });
 
 test("someone else never sees or stores them, and they're sent once their owner is back", async () => {
@@ -223,6 +229,7 @@ test("someone else never sees or stores them, and they're sent once their owner 
 	await takeSessionOf('Ann');
 	await reopen();
 	await stored([{ name: 'Flat white' }]);
+	await allSent();
 	expect(onServer(bob)).toEqual([]);
 });
 

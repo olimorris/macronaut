@@ -5,6 +5,7 @@ import { addLogEntry } from '#lib/server/log/entries.ts';
 import { saveMeal } from '#lib/server/meals/index.ts';
 import {
 	ago,
+	allSent,
 	ann,
 	db,
 	eat,
@@ -157,6 +158,9 @@ test('another amount can be added, at another meal', async () => {
 
 	await site.set('up');
 	await stored([{ meal: 'dinner', amount: 210, calories: 105 }]);
+	// The offline page, opened again, may send it a second time. Left on its way, that would store it
+	// again after the next test has emptied the log.
+	await allSent();
 });
 
 test('a saved meal waits as one entry for each of its foods', async () => {
@@ -196,6 +200,7 @@ test('a saved meal waits as one entry for each of its foods', async () => {
 		}
 	]);
 	await gone('Waiting to send');
+	await allSent();
 });
 
 test('a day that was never loaded can be opened and added to', async () => {
@@ -228,6 +233,7 @@ test('an entry keeps its day and meal when sent on a later day from another time
 		await later(3)(page);
 	});
 	await stored([{ name: 'Cortado', day: today, meal: 'snacks' }]);
+	await allSent();
 });
 
 test('if the connection drops before the server saves, it is sent when that returns', async () => {
@@ -245,6 +251,7 @@ test('if the connection drops before the server saves, it is sent when that retu
 	await reopen();
 	await stored([{ name: 'Mocha' }]);
 	await gone('Waiting to send');
+	await allSent();
 });
 
 /** Adds a food that the server stores, and loses the answer. */
@@ -287,6 +294,72 @@ test("removing one the server may have removes the server's copy too", async () 
 	await reopen();
 	await seeNothingLogged();
 	expect(await text()).not.toContain('Ristretto');
+});
+
+/** Holds back a page's read of the saved days, once it knows whose they are, until `release`. */
+const holdDays = (page: Page) =>
+	page.evaluateOnNewDocument(() => {
+		const held = window as unknown as { holding?: boolean; release?: boolean };
+		const get = IDBObjectStore.prototype.get;
+		IDBObjectStore.prototype.get = function (key) {
+			// The lists are read just before the days. Only one transaction can write at a time.
+			if (key === 'lists' && !held.holding) {
+				held.holding = true;
+				const opening = indexedDB.open('macronaut-offline');
+				opening.onsuccess = () => {
+					const store = opening.result.transaction('offline', 'readwrite').objectStore('offline');
+					const wait = () => {
+						if (held.release) opening.result.close();
+						else get.call(store, 'owner').onsuccess = wait;
+					};
+					wait();
+				};
+			}
+			return get.call(this, key);
+		};
+	});
+
+test('a saved day is not called unsaved while it is still being read', async () => {
+	eat(ann, today, 'Toast');
+	eatOften(ann, 'Cortado');
+	await use();
+	await site.set('stopped');
+	await add('Cortado');
+	await see('Waiting to send');
+
+	await reopen('/', holdDays);
+	await page.waitForFunction(() => (window as unknown as { holding?: boolean }).holding);
+	// Long enough to draw whatever it would show meanwhile.
+	await new Promise((done) => setTimeout(done, 500));
+	// Anything that could be tapped now would be drawn again, and the tap lost.
+	expect(await text()).not.toContain("This day isn't saved on this device");
+	expect(await page.$('button[aria-label="Remove Cortado"]')).toBeNull();
+
+	await page.evaluate(() => ((window as unknown as { release: boolean }).release = true));
+	await see('Toast');
+	await press('button[aria-label="Remove Cortado"]');
+	await gone('Cortado');
+	expect(await queued()).toEqual([]);
+});
+
+test('a waiting food still shows if the saved days cannot be read', async () => {
+	eatOften(ann, 'Cortado');
+	await use();
+	await site.set('stopped');
+	await add('Cortado');
+	await see('Waiting to send');
+
+	await reopen('/', (page) =>
+		page.evaluateOnNewDocument(() => {
+			const get = IDBObjectStore.prototype.get;
+			IDBObjectStore.prototype.get = function (key) {
+				if (key === 'days') throw new Error('Unreadable');
+				return get.call(this, key);
+			};
+		})
+	);
+	await see('Cortado');
+	await see('Waiting to send');
 });
 
 test('one that was never sent can be removed offline', async () => {

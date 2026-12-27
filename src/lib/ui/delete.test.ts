@@ -2,6 +2,7 @@
 import { describe, expect, test, vi } from 'vitest';
 import {
 	ago,
+	allSent,
 	ann,
 	db,
 	eatOften,
@@ -9,6 +10,7 @@ import {
 	page,
 	press,
 	queued,
+	reloaded,
 	reopen,
 	see,
 	site,
@@ -71,10 +73,13 @@ describe('a saved food', () => {
 	test('can only be put back with a connection, and can be once it returns', async () => {
 		food('Toast');
 		await use();
+		const reload = reloaded();
 		await swipe('Toast', -240);
 		await see('Deleted Toast');
 		await soon(() => expect(stored()).toEqual([]));
 		await page.focus('button.undo');
+		// Cut off before this, the page would go offline and take Undo away as it's pressed.
+		await reload;
 		await site.set('stopped');
 		await press('button.undo');
 		await see("Couldn't undo. Check your connection, then try again. Undo needs a connection.");
@@ -120,6 +125,7 @@ describe('a food waiting to send', () => {
 
 		await site.set('up');
 		await soon(() => expect(stored()).toEqual(['Toast', 'Rye', 'Kefir', 'Muesli']));
+		await allSent();
 	});
 
 	test('can be put back when it was all there was on a day that is not saved', async () => {
@@ -166,6 +172,7 @@ describe('a food waiting to send', () => {
 		await press('button.undo');
 		await soon(() => expect(stored()).toEqual(['Rye', 'Kefir', 'Muesli']));
 		await seeListed('Rye', 'Kefir', 'Muesli');
+		await allSent();
 	});
 
 	test('that was refused comes back with its reason, with or without a connection', async () => {
