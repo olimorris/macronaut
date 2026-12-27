@@ -1,8 +1,10 @@
 <script lang="ts">
 	import Button from '#lib/ui/Button.svelte';
+	import Card from '#lib/ui/Card.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
-	import PageHeader from '#lib/ui/PageHeader.svelte';
+	import Logo from '#lib/ui/Logo.svelte';
 	import PermissionChoice from '#lib/ui/PermissionChoice.svelte';
+	import Screen from '../../settings/connections/Screen.svelte';
 
 	let { data } = $props();
 
@@ -14,53 +16,67 @@
 </script>
 
 <svelte:head>
-	<title>Connect {data.appName}? - Macronaut</title>
+	<title>Let {data.appName} use Macronaut? - Macronaut</title>
 </svelte:head>
 
-<PageHeader title="Connect {data.appName}?" />
+<Screen>
+	<header>
+		<Logo />
+		<h1>Let {data.appName} use Macronaut?</h1>
+		<p>
+			{data.appName} is asking to use your account. What it reads, your weight included, is sent to the
+			company that runs its AI. That company sees anything it adds too.
+		</p>
+	</header>
 
-<p>{data.appName} is asking to use your Macronaut account.</p>
+	<PermissionChoice legend="What it can do" permissions={data.permissions} form="allow" />
 
-<PermissionChoice legend="What it can do" permissions={data.permissions} form="allow" />
+	<Card as="ul" rows>
+		<li><ListRow title={data.username} detail="The account you're signed in to" /></li>
+		<li><ListRow title={data.returnsTo} detail="Where you go next, whichever you choose" /></li>
+	</Card>
 
-<p>
-	What {data.appName} reads, your weight included, is sent to the company that runs its AI. That company
-	sees anything it adds too.
-</p>
+	<p class="quiet">
+		Only allow this if you started it yourself, in {data.appName}. You can end it at any time in
+		Settings.
+	</p>
 
-<div class="facts">
-	<ListRow title={data.username} detail="The account you're signed in to" />
-	<ListRow title={data.returnsTo} detail="Where you go next, whichever you choose" />
-</div>
-
-<p>Only allow this if you started it yourself, in {data.appName}.</p>
-
-<!-- Not sent by script, because the answer leads to another site. -->
-<div class="choices">
-	<form method="POST" action="?/refuse&{data.query}" {onsubmit}>
-		<Button type="submit" variant="outlined" size="large" disabled={sent}>Refuse</Button>
-	</form>
-	<form id="allow" method="POST" action="?/allow&{data.query}" {onsubmit}>
-		<Button type="submit" size="large" disabled={sent}>Allow</Button>
-	</form>
-</div>
+	{#snippet foot()}
+		<!-- Not sent by script, because the answer leads to another site. -->
+		<form method="POST" action="?/refuse&{data.query}" {onsubmit}>
+			<Button type="submit" variant="outlined" size="large" disabled={sent}>Refuse</Button>
+		</form>
+		<form id="allow" method="POST" action="?/allow&{data.query}" {onsubmit}>
+			<Button type="submit" size="large" disabled={sent}>Allow</Button>
+		</form>
+	{/snippet}
+</Screen>
 
 <style>
-	p {
-		margin: 0;
-		max-width: 32rem;
-		line-height: 1.45;
-		overflow-wrap: anywhere;
-	}
-
-	.facts {
-		max-width: 32rem;
-		overflow-wrap: anywhere;
-	}
-
-	.choices {
+	header {
 		display: flex;
-		flex-wrap: wrap;
+		flex-direction: column;
 		gap: var(--space-3);
+	}
+
+	/* Only the mark, and larger. The title says the name. */
+	header :global(.logo svg) {
+		width: 4rem;
+		height: 4rem;
+	}
+
+	header :global(.logo span) {
+		display: none;
+	}
+
+	h1 {
+		font-size: var(--text-title);
+		font-weight: 700;
+		line-height: 1.15;
+		overflow-wrap: anywhere;
+	}
+
+	form {
+		display: grid;
 	}
 </style>

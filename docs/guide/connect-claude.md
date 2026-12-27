@@ -44,8 +44,8 @@ These steps are for the Free, Pro, Max and Ultra plans. On Team and Enterprise, 
 4. Keep the sign-in settings Claude picked, and select **Add**
 5. Select **Connect**. Claude opens Macronaut
 6. Sign in with your password, and your 2FA code if you use one. If you're already signed in, you skip this
-7. Check that the page names Claude, your account and `claude.ai`
-8. Pick **Read only**, **Read and add** or **Read, add and manage**, then press **Allow**. Read only is selected to start with
+7. The page asks "Let Claude use Macronaut?". Check that it names your account and `claude.ai`
+8. Pick **Read only**, **Read and add** or **Read, add and manage**, then press **Allow** at the bottom. Read only is selected to start with
 
 You're sent back to Claude, and it's connected. Each person who uses your Macronaut does this with their own Claude account, and only ever sees their own log and weight.
 
@@ -60,7 +60,7 @@ A connection keeps the permission you picked. One from before there was a choice
 1. In Claude, open [Connectors](https://claude.ai/customize/connectors) and disconnect Macronaut
 2. Select **Connect**. Claude opens Macronaut
 3. Pick **Read and add** or **Read, add and manage**, then press **Allow**
-4. In Macronaut, open Settings and press **Manage connections**. Claude may be listed twice. End the one with the old permission
+4. In Macronaut, open Settings and press **Manage connections**. Claude may be listed twice under **Apps**. Press **End** on the one with the old permission, then **End** again to confirm
 
 To let it do less, do the same and pick a smaller one.
 
@@ -141,8 +141,9 @@ If it's the wrong day, open Macronaut in a browser once. That's how it learns yo
 ## Stop Claude using your log
 
 1. In Macronaut, open Settings and press **Manage connections**
-2. Find Claude under **Apps**. It says when it was added and when it was last used
-3. Press **End**
+2. Find Claude under **Apps**. It says what it can do, when it was added and when it was last used
+3. Press **End**. Macronaut says what Claude will no longer be able to do
+4. Press **End** again to confirm, or **Cancel** to keep it
 
 Claude is refused from its next request. To use it again, connect it again. What Claude has already read stays in your chats, and what it logged stays in your log.
 

@@ -25,12 +25,13 @@ It can't add or change your weight, delete foods, saved meals or recipes, or tou
 ## Make a key
 
 1. In Macronaut, open Settings and press **Manage connections**
-2. Under **Make a key**, give it a name that tells you where it's used, such as "Codex on my laptop"
-3. Pick **Read only**, **Read and add** or **Read, add and manage**. Read only is selected to start with
-4. Enter your password, and a 2FA code if you use one
-5. Press **Make key**
+2. Press **Make a key**
+3. Give it a name that tells you where it's used, such as "Codex on my laptop"
+4. Pick **Read only**, **Read and add** or **Read, add and manage**. Read only is selected to start with
+5. Enter your password, and a 2FA code if you use one
+6. Press **Make key**
 
-The page shows the key, and the setup for each tool with your address and key filled in. Each has a copy button. **The key is only shown once.** If you lose it, end it and make another.
+The page shows the key. Under **Set it up**, pick **Claude Code**, **Codex** or **Something else** to see the setup for it, with your address and key filled in. Everything has a copy button. **The key is only shown once**, and reloading the page or coming back to it doesn't show it again. If you lose it, end it and make another.
 
 Make one key for each tool and computer. Then you can end one without breaking the others.
 
@@ -38,7 +39,7 @@ Anyone who has a key can read your log and weight until you end it. With Read an
 
 ## Set up Claude Code
 
-Copy the Claude Code setup from the page and run it in a terminal. It looks like this:
+Under **Set it up**, pick **Claude Code**. Press **Copy command** and run it in a terminal. It looks like this:
 
 ```sh
 claude mcp add --transport http --scope user macronaut https://macronaut.example.com/mcp --header "Authorization: Bearer <key>"
@@ -48,7 +49,7 @@ claude mcp add --transport http --scope user macronaut https://macronaut.example
 
 ## Set up Codex
 
-Copy the Codex setup from the page and run it in a terminal. It looks like this:
+Under **Set it up**, pick **Codex**. Press **Copy commands** and run them in a terminal. They look like this:
 
 ```sh
 export MACRONAUT_KEY="<key>"
@@ -57,13 +58,20 @@ codex mcp add macronaut --url https://macronaut.example.com/mcp --bearer-token-e
 
 Codex saves the name `MACRONAUT_KEY`, not the key. So the variable has to be set whenever Codex runs. `export` only sets it in that terminal, so add that line to your shell's startup file too, such as `~/.zshrc`.
 
-If you'd rather edit `~/.codex/config.toml` yourself, set the variable and add this in place of the second command:
+If you'd rather edit `~/.codex/config.toml` yourself, set the variable, then press **Copy config** and add this in place of the second command:
 
 ```toml
 [mcp_servers.macronaut]
 url = "https://macronaut.example.com/mcp"
 bearer_token_env_var = "MACRONAUT_KEY"
 ```
+
+## Set up something else
+
+Under **Set it up**, pick **Something else**. It shows the two things a tool needs:
+
+- **Address**: `https://macronaut.example.com/mcp`
+- **Header**: `Authorization: Bearer <key>`, sent with every request
 
 ## Check that it works
 
@@ -150,8 +158,8 @@ For your weight, it works out the change from the first to the last one in the p
 ## End a key
 
 1. In Macronaut, open Settings and press **Manage connections**
-2. Find the key under **Keys**
-3. Press **End**
+2. Find the key under **Keys** and press **End**. Macronaut says what it will no longer be able to do
+3. Press **End** again to confirm, or **Cancel** to keep it
 
 The tool is refused from its next request. Then take the setup out of the tool:
 

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import Card from './Card.svelte';
+
 	interface Props {
 		legend: string;
 		permissions: readonly { scope: string; label: string; meaning: string }[];
@@ -15,47 +17,48 @@
 
 <fieldset>
 	<legend>{legend}</legend>
-	{#each permissions as { scope, label, meaning }, index (scope)}
-		<!-- `defaultChecked` is what the form goes back to when it's reset. -->
-		<div class="option">
-			<input
-				type="radio"
-				id="{uid}-{index}"
-				name="scope"
-				value={scope}
-				{form}
-				defaultChecked={scope === (selected ?? permissions[0].scope)}
-				aria-describedby="{uid}-{index}-meaning"
-			/>
-			<div>
-				<label for="{uid}-{index}">{label}</label>
-				<p id="{uid}-{index}-meaning">{meaning}</p>
+	<Card rows>
+		{#each permissions as { scope, label, meaning }, index (scope)}
+			<!-- `defaultChecked` is what the form goes back to when it's reset. -->
+			<div class="option">
+				<input
+					type="radio"
+					id="{uid}-{index}"
+					name="scope"
+					value={scope}
+					{form}
+					defaultChecked={scope === (selected ?? permissions[0].scope)}
+					aria-describedby="{uid}-{index}-meaning"
+				/>
+				<div>
+					<label for="{uid}-{index}">{label}</label>
+					<p id="{uid}-{index}-meaning">{meaning}</p>
+				</div>
 			</div>
-		</div>
-	{/each}
+		{/each}
+	</Card>
 </fieldset>
 
 <style>
 	fieldset {
-		display: flex;
-		flex-direction: column;
-		max-width: 32rem;
+		min-width: 0;
 		margin: 0;
 		padding: 0;
 		border: 0;
 	}
 
 	legend {
+		margin-bottom: var(--gap-cards);
 		padding: 0;
-		font-size: var(--text-base);
-		font-weight: 600;
+		font-size: var(--text-section);
+		font-weight: 700;
 	}
 
 	.option {
+		position: relative;
 		display: flex;
-		align-items: flex-start;
 		gap: var(--space-3);
-		padding: var(--space-3) 0;
+		padding: var(--space-3-5) 0;
 	}
 
 	.option + .option {
@@ -64,22 +67,26 @@
 
 	input {
 		flex: none;
-		width: 1.25rem;
-		height: 1.25rem;
-		margin: 0.1rem 0 0;
-		accent-color: var(--color-accent);
+		width: 1.5rem;
+		height: 1.5rem;
+		margin: 0;
+		accent-color: var(--color-main);
 	}
 
 	label {
-		font-size: var(--text-large);
-		font-weight: 600;
+		font-weight: 700;
 		cursor: pointer;
 	}
 
+	/* Covers the whole option, so that it can all be pressed. */
+	label::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+
 	p {
-		margin: var(--space-1) 0 0;
+		margin: 0;
 		color: var(--color-quiet);
-		font-size: var(--text-base);
-		line-height: 1.45;
 	}
 </style>
