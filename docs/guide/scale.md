@@ -2,7 +2,7 @@
 
 Step on your Withings scale and your weight shows up in Macronaut, with nothing typed. [IFTTT](https://ifttt.com) sits in the middle: it notices the new weight and sends it on. Anything else that can send a JSON request can do the same.
 
-**This hasn't been tested with a real scale or a real IFTTT account yet.** It follows what IFTTT's pages said in December 2026, and the steps say where those pages weren't clear.
+**Weights have arrived from a real scale.** Some details are still unconfirmed. The steps follow what IFTTT's pages said in December 2026, and say where those pages weren't clear.
 
 ## Before you start
 
@@ -23,15 +23,28 @@ You get a weight code by adding your scale in Macronaut. It can only add weights
 5. Enter your password, and a 2FA code if you use one
 6. Press **Make weight code**
 
-Leave the page open. It shows the code, and a value to copy for each field in IFTTT. **They're only shown once**, and reloading the page or coming back to it doesn't show them again. If you lose the code, end it and make another.
+Leave the page open. It shows the code, a prompt that asks for the whole setup, and a value to copy for each field in IFTTT. **They're only shown once**, and reloading the page or coming back to it doesn't show them again. If you lose the code, end it and make another.
 
 ## Set up IFTTT
+
+### The quick way: paste the prompt
+
+1. Under **Set it up with a prompt**, press **Copy prompt**
+2. Paste it into IFTTT or Claude. It has every value filled in, and asks for the Applet to be made. If that can't be done, it asks for help with one step at a time
+3. Once the Applet is saved, check that IFTTT shows `{{Weight}}`, `{{Unit}}` and `{{DateAndTime}}` in the body as ingredients
+4. Step on the scale. When the weight has [had time to arrive](#how-long-it-takes), open **Connections** in Settings. The code under **Scale** should no longer say **Never used**
+
+**The prompt contains your weight code.** Whoever you paste it to can add weights to your account until you [end the code](#end-a-code).
+
+We haven't confirmed how well the prompt works in IFTTT or Claude. If it gets stuck, use the steps below.
+
+### By hand
 
 1. In IFTTT, press **Create**, then add an **If This**
 2. Pick **Withings**, then **When I have a new weight**. Connect your Withings account if it asks
 3. For **Weight unit**, pick kilograms. Pounds should work too, but we couldn't confirm how IFTTT writes them. Macronaut takes `lb`, `lbs`, `pound` and `pounds`. It shows weights in the unit you picked in Settings either way
 4. Add a **Then That**. Pick **Webhooks**, then **Make a web request**
-5. Under **Set it up in IFTTT**, copy each value from Macronaut into the field with the same name:
+5. Under **Set it up by hand**, copy each value from Macronaut into the field with the same name:
 
    | Field              | What it looks like                                                                           |
    | ------------------ | -------------------------------------------------------------------------------------------- |

@@ -166,6 +166,10 @@ test.each([
 		};
 		await open(`${LIST}/${at}`);
 		const first = await make();
+		const saved = await page.evaluate(() =>
+			JSON.stringify([location.href, history.state, { ...localStorage }, { ...sessionStorage }])
+		);
+		expect(saved).not.toContain(first);
 
 		// What leaving does. Whether the page is then kept is up to the browser.
 		await page.evaluate(() =>
