@@ -208,7 +208,7 @@ test('each layout arranges the day as its mockup does', async () => {
 	}
 });
 
-test('the + is explained once when Add food is open beside the day', async () => {
+test('Add food explains its + whether or not the day beside it has one', async () => {
 	const unknown = { calories: null, protein: null, carbs: null, fat: null, saturatedFat: null };
 	const others = { sugar: null, fibre: null, salt: null, alcohol: null, caffeine: null };
 	const chutney = { name: 'Chutney', amount: null, amountUnit: null, isEstimate: false };
@@ -232,12 +232,11 @@ test('the + is explained once when Add food is open beside the day', async () =>
 	};
 	const addFoods = ["+ means a food's calories are unknown, so the total may be higher"];
 
-	// Nothing is logged, so the day has no + to explain.
 	expect(await explained('open')).toEqual(addFoods);
 
 	// Its salt and more aren't known.
 	eat(ann, today, 'Toast');
-	expect(await explained('open')).toEqual(['+ means at least']);
+	expect(await explained('open')).toEqual(addFoods);
 	expect(await explained('phone')).toEqual(addFoods);
 	db.delete(savedMeals).run();
 });

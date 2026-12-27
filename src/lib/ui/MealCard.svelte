@@ -126,7 +126,6 @@
 						>
 							<!-- eslint-enable svelte/no-navigation-without-resolve -->
 							<span class="what">
-								<span class="name">{name(entry)}</span>
 								<FoodTags {entry} amount={amount(entry)} />
 							</span>
 							{#if entry.calories === null}
@@ -173,8 +172,7 @@
 						<th scope="row">
 							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 							<a href={href(entry)}>
-								<span class="name">{name(entry)}</span>
-								<FoodTags {entry} />
+								<FoodTags {entry} inline />
 							</a>
 						</th>
 						<td class="quiet">{amount(entry)}</td>
@@ -397,16 +395,6 @@
 	.what {
 		flex: 1;
 		min-width: 0;
-	}
-
-	.name {
-		display: -webkit-box;
-		overflow: hidden;
-		font-weight: 500;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		overflow-wrap: anywhere;
 	}
 
 	.kcal {

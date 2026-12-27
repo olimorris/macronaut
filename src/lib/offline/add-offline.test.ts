@@ -94,7 +94,8 @@ test('a food added offline shows in Today, survives closing the app, and is stor
 	await see('Waiting to send');
 	await see('330 kcal');
 	// The food's fat isn't known.
-	await see('+ means at least');
+	await see('or more');
+	expect(await text()).not.toContain('means at least');
 
 	await site.set('up');
 	await stored([

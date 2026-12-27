@@ -72,7 +72,6 @@
 	</Card>
 
 	<Card>
-		<Tag icon="sparkle">Added by Claude</Tag>
 		<Tag>Estimate</Tag>
 	</Card>
 
