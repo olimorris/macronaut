@@ -15,9 +15,9 @@
 
 <style>
 	svg {
+		align-self: center;
 		width: 100%;
 		max-width: 15rem;
-		border: 1px solid var(--color-line);
-		border-radius: var(--radius-medium);
+		border-radius: var(--radius-tile);
 	}
 </style>

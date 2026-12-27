@@ -6,12 +6,12 @@ Only the admin, the person who [set it up](install.md#create-the-admin-account),
 
 ## Invite someone
 
-1. In Settings, under **People**, press **Manage people**
+1. In Settings, press **People**
 2. Press **Make an invite link**
 3. Copy the link and send it yourself. It's only shown once
 4. They open it, create their own account and are signed in straight away
 
-If you've [set up email](#set-up-email), you can type their address and press **Email an invite** instead. The page says whether it was sent, and shows the link too. If it wasn't sent, copy the link and send it yourself.
+If you've [set up email](#set-up-email), you can type their address and press **Email an invite** instead. To make a link without emailing it, press **Make a link instead**. The page says whether an email was sent, and shows the link too. If it wasn't sent, copy the link and send it yourself.
 
 A link works once and expires after 3 days. Until then you can cancel it on the same page. If you lose a link, cancel it and make another.
 
@@ -40,7 +40,7 @@ These steps use [MailerSend](https://www.mailersend.com). They follow its help p
    `SMTP_FROM` has to be an address on the domain you verified. Keep the single quotes around the password, because a `$` or `#` in it could be misread without them
 
 6. Run `docker compose up -d`
-7. In Settings, press **Manage people**, and email an invite to an address of your own. Check that it arrives, and that its link starts with your Macronaut address. Then cancel the invite
+7. In Settings, press **People**, and email an invite to an address of your own. Check that it arrives, and that its link starts with your Macronaut address. Then cancel the invite
 
 All five settings are needed. If one is missing, the People page only offers links to copy.
 
@@ -65,7 +65,7 @@ If it says the mail server took longer than 7 seconds, check the host and port. 
 
 ## Remove someone
 
-1. In Settings, under **People**, press **Manage people**
+1. In Settings, press **People**
 2. Press **Remove** next to their name, then confirm
 
 That deletes their account, log, weights, targets, saved meals and fixes to scanned foods, and ends their sign-ins, connections, keys and weight codes. Foods and recipes they created stay for everyone else, and nobody can edit them any more.

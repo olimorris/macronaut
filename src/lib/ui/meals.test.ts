@@ -111,12 +111,13 @@ test('a folded meal stays folded after a reload, on other days and offline', asy
 	await site.set('stopped');
 	await reopen();
 	await see("You're offline");
-	expect(await expanded('breakfast')).toBe('false');
+	// The message can show before the saved day does.
+	await soon(async () => expect(await expanded('breakfast')).toBe('false'));
 
 	await fold('breakfast');
 	await reopen();
 	await see("You're offline");
-	expect(await expanded('breakfast')).toBe('true');
+	await soon(async () => expect(await expanded('breakfast')).toBe('true'));
 });
 
 test('a meal with a refused food is open, even if it was folded', async () => {

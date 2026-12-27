@@ -15,7 +15,9 @@ export const load: PageServerLoad = ({ locals }) => {
 		people: listPeople(db),
 		invites: openInvites(db),
 		inviteDays: INVITE_DAYS,
-		canEmail: mailSettings() !== undefined
+		canEmail: mailSettings() !== undefined,
+		/** What "today at 18:20" goes by, as the device's clock may be wrong. */
+		now: new Date()
 	};
 };
 

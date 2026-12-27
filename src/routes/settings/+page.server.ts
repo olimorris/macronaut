@@ -1,9 +1,14 @@
 import { fail, redirect } from '@sveltejs/kit';
+import { listPeople } from '#lib/server/auth/people.ts';
 import { endAllSessions, endSession } from '#lib/server/auth/sessions.ts';
-import { getDb } from '#lib/server/db/index.ts';
+import { getDb, type Db } from '#lib/server/db/index.ts';
 import { goalForDay, setGoal, type Targets } from '#lib/server/goals/goals.ts';
 import { mainNumber, setMainNumber } from '#lib/server/goals/preferences.ts';
 import { todayFor } from '#lib/server/goals/today.ts';
+import { openInvites } from '#lib/server/invites/index.ts';
+import { listKeys } from '#lib/server/keys/keys.ts';
+import { listWeightCodes } from '#lib/server/keys/weight-codes.ts';
+import { listConnections } from '#lib/server/oauth/connections.ts';
 import { parseNumber } from '#lib/ui/format.ts';
 import { TIME_ZONE_COOKIE } from '#lib/ui/time-zone.ts';
 import { hasTwoFactor } from '#lib/server/two-factor/store.ts';
@@ -22,8 +27,10 @@ export const load: PageServerLoad = ({ locals, cookies }) => {
 	return {
 		account: String(id),
 		username,
-		isAdmin: role === 'admin',
 		twoFactor: hasTwoFactor(db, id),
+		/** Only the admin gets this, and the link to People with it. */
+		people: role === 'admin' ? describePeople(db) : null,
+		connected: describeConnected(db, id),
 		today,
 		timeZone,
 		mainNumber: mainNumber(db, id),
@@ -36,6 +43,34 @@ export const load: PageServerLoad = ({ locals, cookies }) => {
 		}
 	};
 };
+
+/** Such as "3 people, 1 unused invite". */
+function describePeople(db: Db) {
+	const people = listPeople(db).length;
+	const invites = openInvites(db).length;
+	return (
+		`${people} ${people === 1 ? 'person' : 'people'}, ` +
+		`${invites || 'no'} unused ${invites === 1 ? 'invite' : 'invites'}`
+	);
+}
+
+const inWords = new Intl.ListFormat('en-GB', { type: 'conjunction' });
+
+/** Such as "Claude, 2 keys and a scale". */
+function describeConnected(db: Db, userId: number) {
+	const count = (things: unknown[], one: string) => {
+		if (things.length === 0) return [];
+		return [things.length === 1 ? `a ${one}` : `${things.length} ${one}s`];
+	};
+	// An app that's connected twice is named once.
+	const apps = new Set(listConnections(db, userId).map(({ appName }) => appName));
+	const connected = inWords.format([
+		...apps,
+		...count(listKeys(db, userId), 'key'),
+		...count(listWeightCodes(db, userId), 'scale')
+	]);
+	return connected ? connected[0].toUpperCase() + connected.slice(1) : 'Nothing is connected';
+}
 
 export const actions: Actions = {
 	async mainNumber({ request, locals }) {

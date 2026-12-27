@@ -60,7 +60,7 @@ A connection keeps the permission you picked. One from before there was a choice
 1. In Claude, open [Connectors](https://claude.ai/customize/connectors) and disconnect Macronaut
 2. Select **Connect**. Claude opens Macronaut
 3. Pick **Read and add** or **Read, add and manage**, then press **Allow**
-4. In Macronaut, open Settings and press **Manage connections**. Claude may be listed twice under **Apps**. Press **End** on the one with the old permission, then **End** again to confirm
+4. In Macronaut, open Settings and press **Connections**. Claude may be listed twice under **Apps**. Press **End** on the one with the old permission, then **End** again to confirm
 
 To let it do less, do the same and pick a smaller one.
 
@@ -140,7 +140,7 @@ If it's the wrong day, open Macronaut in a browser once. That's how it learns yo
 
 ## Stop Claude using your log
 
-1. In Macronaut, open Settings and press **Manage connections**
+1. In Macronaut, open Settings and press **Connections**
 2. Find Claude under **Apps**. It says what it can do, when it was added and when it was last used
 3. Press **End**. Macronaut says what Claude will no longer be able to do
 4. Press **End** again to confirm, or **Cancel** to keep it

@@ -93,7 +93,20 @@ test.each(['bottom bar', 'side strip'] as const)(
 test('Settings has the bottom bar, and the screens with their own way back do not', () => {
 	expect(pagesWithoutBottomBar).not.toContain('/settings');
 	expect(pagesWithoutBottomBar).toEqual(
-		expect.arrayContaining(['/add', '/scan', '/meals', '/today/entry/[id]', '/weight/[id]'])
+		expect.arrayContaining([
+			'/add',
+			'/scan',
+			'/meals',
+			'/today/entry/[id]',
+			'/weight/[id]',
+			'/settings/connections',
+			'/settings/food-data',
+			'/settings/people',
+			'/settings/people/[id]/remove',
+			'/settings/two-factor',
+			'/settings/two-factor/recovery-codes',
+			'/settings/two-factor/turn-off'
+		])
 	);
 });
 

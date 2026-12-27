@@ -7,10 +7,12 @@
 	interface Props {
 		/** What the button says. */
 		submit: string;
+		/** How the button looks. */
+		variant?: 'filled' | 'delete';
 		problems?: { password?: string; code?: string };
 	}
 
-	let { submit, problems }: Props = $props();
+	let { submit, variant = 'filled', problems }: Props = $props();
 </script>
 
 <!-- Asks for the password and a code before a change to 2FA. -->
@@ -25,5 +27,12 @@
 		required
 	/>
 	<CodeField error={problems?.code} />
-	<Button type="submit" size="large">{submit}</Button>
+	<Button type="submit" {variant} size="large">{submit}</Button>
 </form>
+
+<style>
+	form {
+		display: grid;
+		gap: var(--gap-sections);
+	}
+</style>
