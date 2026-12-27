@@ -1,26 +1,73 @@
 # Macronaut guides
 
-## Set it up
+Macronaut is a nutrition and calorie tracker you host yourself. These guides cover installing it, looking after it and using it.
 
-- [Install](install.md): from a Linux box with Docker to your first logged food
-- [Upgrade](install.md#upgrade)
-- [Back up and restore](backups.md)
+## If you're an AI agent
 
-## People
+These apply to every job:
 
-- [Add and remove people](people.md)
-- [Set up email](people.md#set-up-email): have Macronaut send your invites
-- [Locked out](locked-out.md): forgotten password, lost phone or lost recovery codes
+- **Look first.** Check the machine and what's already running: the operating system, Docker, any proxy, ports in use and any Macronaut already installed
+- **Ask only what you can't find out**, such as the domain and whether Cloudflare is in front. Then pick the matching [setup](https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md#get-it), which includes [trying it on the person's own computer](https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md#try-it-on-your-own-computer)
+- **Get a yes** before you install software, delete or overwrite data, restart the app, or change anything that was already there, including another site's proxy config and firewall rules
+- **Finish by checking** that the app is [healthy](#check-its-healthy). After an install, also say which address to open and [how to get the setup code](https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md#create-the-admin-account)
+- **Never ask for a password or a 2FA code.** The person creates the admin account themselves
 
-## Use it
+The same goes for other secrets, such as `SMTP_PASSWORD`, keys, weight codes and private keys. The person types them in themselves. Don't print them either: the whole of `.env` and `docker compose config` both show the mail password. If a command asks for a password, such as `sudo` or `ssh`, the person runs it.
 
-- [Put it on your phone](phone.md)
-- [Log food without a connection](offline.md)
-- [Take weights from a scale](scale.md): a Withings scale through IFTTT, or anything that can send JSON
-- [Connect Claude](connect-claude.md): the Claude app on the web, desktop and phone
-- [Connect Claude Code](connect-claude-code-and-codex.md#set-up-claude-code)
-- [Connect Codex](connect-claude-code-and-codex.md#set-up-codex)
+## Where things are
 
-## Know what's stored
+With Docker, run the `docker compose` commands from the folder Macronaut was cloned into.
 
-- [Privacy](../privacy.md): what's stored, and what leaves your box
+| What     | Where                                                                                                                        |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Settings | `.env` in the cloned folder. See [Settings](https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md#settings) |
+| Data     | `/data/macronaut.db` in the container, on the `data` volume                                                                  |
+| Backups  | `/backups` in the container, on the `backups` volume or the folder in `BACKUPS_PATH`                                         |
+| Log      | `docker compose logs app`, and `docker compose logs caddy` if Macronaut's Caddy is running                                   |
+
+To find a Macronaut that's already installed, run `docker compose ls -a`, which shows each project's folder. Also run `docker volume ls`, because the data stays after the containers have gone. Docker names volumes after the folder, such as `macronaut_data`, so a new copy in a folder with the same name picks up the old data.
+
+## Check it's healthy
+
+`docker compose ps` shows the app as `healthy` once it's answering. The `/health` address returns `ok`, which shows the server is answering but doesn't query the database. See [Check it's running](https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md#check-its-running).
+
+## When something isn't working
+
+Start with [Check it's running](https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md#check-its-running), which covers the app, its log and the page not loading. Then go to the part that's failing:
+
+- Can't sign in: [Locked out](https://github.com/olimorris/macronaut/blob/main/docs/guide/locked-out.md)
+- Claude won't connect: [If it doesn't connect](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude.md#if-it-doesnt-connect)
+- Claude Code or Codex won't connect: [If it doesn't connect](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude-code-and-codex.md#if-it-doesnt-connect)
+- No weight arrives: [If no weight arrives](https://github.com/olimorris/macronaut/blob/main/docs/guide/scale.md#if-no-weight-arrives)
+- An invite email doesn't arrive: [If an email isn't sent](https://github.com/olimorris/macronaut/blob/main/docs/guide/people.md#if-an-email-isnt-sent)
+- A backup failed: [Check they're working](https://github.com/olimorris/macronaut/blob/main/docs/guide/backups.md#check-theyre-working)
+- The camera is blocked: [Allow the camera](https://github.com/olimorris/macronaut/blob/main/docs/guide/phone.md#allow-the-camera)
+- Food waiting to send, or refused: [Log food without a connection](https://github.com/olimorris/macronaut/blob/main/docs/guide/offline.md)
+
+## The guides
+
+### Set it up
+
+- [Install](https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md): read it to install Macronaut, change how it's served or look up a setting
+- [Upgrade](https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md#upgrade): read it to get the newest version
+- [Back up and restore](https://github.com/olimorris/macronaut/blob/main/docs/guide/backups.md): read it to check backups, restore one, undo an upgrade or copy backups off the box
+
+### People
+
+- [Add and remove people](https://github.com/olimorris/macronaut/blob/main/docs/guide/people.md): read it to invite or remove someone
+- [Set up email](https://github.com/olimorris/macronaut/blob/main/docs/guide/people.md#set-up-email): read it to have Macronaut send your invites
+- [Locked out](https://github.com/olimorris/macronaut/blob/main/docs/guide/locked-out.md): read it for a forgotten password, a lost phone or lost recovery codes
+
+### Use it
+
+- [Everyday use](https://github.com/olimorris/macronaut/blob/main/docs/guide/everyday-use.md): read it for moving and deleting food, completing a day, weight, alcohol and caffeine, and Open Food Facts
+- [Put it on your phone](https://github.com/olimorris/macronaut/blob/main/docs/guide/phone.md): read it to add it to a home screen or scan barcodes
+- [Log food without a connection](https://github.com/olimorris/macronaut/blob/main/docs/guide/offline.md): read it to see what works offline
+- [Take weights from a scale](https://github.com/olimorris/macronaut/blob/main/docs/guide/scale.md): read it to set up a Withings scale through IFTTT, or anything that can send JSON
+- [Connect Claude](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude.md): read it for the Claude app on the web, desktop and phone
+- [Connect Claude Code](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude-code-and-codex.md#set-up-claude-code): read it to log food from Claude Code
+- [Connect Codex](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude-code-and-codex.md#set-up-codex): read it to log food from Codex, or another tool that sends a bearer token
+
+### Know what's stored
+
+- [Privacy](https://github.com/olimorris/macronaut/blob/main/docs/privacy.md): read it to see what's stored, and what leaves your box

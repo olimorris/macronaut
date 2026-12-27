@@ -39,6 +39,8 @@ These steps use [MailerSend](https://www.mailersend.com). They follow its help p
 
    `SMTP_FROM` has to be an address on the domain you verified. Keep the single quotes around the password, because a `$` or `#` in it could be misread without them
 
+   Type the password yourself, in an editor such as `nano .env`. If an AI agent is helping, it can add the other lines and leave `SMTP_PASSWORD=''` for you to fill in. Don't paste the password into the chat
+
 6. Run `docker compose up -d`
 7. In Settings, press **People**, and email an invite to an address of your own. Check that it arrives, and that its link starts with your Macronaut address. Then cancel the invite
 

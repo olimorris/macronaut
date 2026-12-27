@@ -1,103 +1,100 @@
-<h1>
-	<picture>
-		<source media="(prefers-color-scheme: dark)" srcset="assets/logo-wordmark-dark.svg">
-		<img src="assets/logo-wordmark.svg" alt="Macronaut" width="375">
-	</picture>
-</h1>
+# Macronaut
 
-A nutrition and calorie tracker you host yourself. It's for people who want to log what they eat without handing their log to someone else's service: you, and a few people you invite.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-wordmark-dark.svg">
+    <img src="assets/logo-wordmark.svg" alt="Macronaut" width="375">
+  </picture>
+</p>
 
-You need a Linux box with Docker, and to be comfortable with a terminal. You can [try it on your own computer](docs/guide/install.md#try-it-on-your-own-computer) first.
+Tracking what you eat usually means handing your food log to someone else's service. Macronaut is a nutrition and calorie tracker that you host yourself. It's for you and a few people you invite.
 
-## What it does
+## :sparkles: Features
 
-- **Today**: your meals, calories and macros against your daily targets, and how the week is going. You can mark a day complete once everything's logged
-- **Add food**: search about 2,900 generic UK foods, scan a barcode, type in calories, or create your own
-- **Saved meals and recipes**: log what you eat often in one tap, or a portion of a dish you cooked
-- **Weight**: type it in, and see it over time in kg, pounds, or stone and pounds
-- **Phone**: installs to the home screen. Without a connection it shows your last 7 days, and takes food you often log to send later. See the [phone guide](docs/guide/phone.md), which has been tested in Chrome but not on a real iPhone yet, and the [offline guide](docs/guide/offline.md)
-- **AI, if you want it**: tell Claude or Codex what you ate and it logs it, or ask how your month went
-- **People**: invite others with a one-time link, which Macronaut can email if you [set up a mail service](docs/guide/people.md#set-up-email). Each has their own log. Sign-in can ask for a code from an authenticator app
-- **Backups**: a full copy every night, and before an upgrade changes the database
+- :fork_and_knife: Shows your meals, calories, and macros beside your daily targets, and how your week is going
+- :mag_right: Searches about 2,900 generic UK foods, scans barcodes, and takes typed calories or your own foods
+- :stew: Saves meals and recipes, so you log what you eat often in one tap
+- :scales: Tracks your weight, typed in or sent by a scale
+- :iphone: Installs to your phone's home screen, and logs your usual food without a connection
+- :robot: Lets Claude or Codex log what you ate and answer questions, if you want it
+- :busts_in_silhouette: Gives each person you invite their own log, with optional two-factor sign-in
+- :floppy_disk: Backs up every night, and before an upgrade changes the database
 
-## Install it
+## :package: Installation
 
-Follow the [install guide](docs/guide/install.md). It takes you from a Linux box with Docker to your first logged food:
+You need a Linux box (x64 or arm64) with Docker Engine 28 or later, the Compose plugin, git, a domain you control, and to be comfortable with a terminal. To [try it on your own computer](docs/guide/install.md#try-it-on-your-own-computer) first, you only need Docker with Compose, and git.
 
-```sh
-git clone https://github.com/olimorris/macronaut.git macronaut
-```
-
-Caddy gets the certificate and serves the app over HTTPS, or you can use a Cloudflare Tunnel or your own proxy. There's no published image, so Docker builds it on your box.
-
-If you'd rather your AI agent installed it, paste this into Claude Code, Codex or similar, on your server or your own computer:
+Give this prompt to your AI agent, such as Claude Code or Codex. It works for installing Macronaut and for every job after that:
 
 ```
-Install Macronaut, a self-hosted calorie tracker, on this machine. Follow the install guide: https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md
+I want help with Macronaut, a self-hosted nutrition tracker. Its documentation is at https://github.com/olimorris/macronaut/blob/main/docs/guide/README.md
 
-- First look at this machine: the operating system, Docker, any proxy already running, ports in use and any Macronaut already installed
-- Ask me only what you can't find out, such as my domain and whether Cloudflare is in front. Then pick the matching setup from the guide, which includes trying it on my own computer
-- Ask before you install software or change anything that was already here, including another site's proxy config and firewall rules
-- Finish by checking the app is healthy. Then tell me the address to open and how to get the setup code
-- I'll create the admin account myself. Never ask for my password
+<what you want>
 ```
 
-## Where to go next
+Replace `<what you want>` with your request, for example:
 
-The [guide index](docs/guide/README.md) lists every guide, including [upgrading](docs/guide/install.md#upgrade), [backups](docs/guide/backups.md), [adding people](docs/guide/people.md) and [getting back in when locked out](docs/guide/locked-out.md).
+- "Install it on this machine"
+- "Upgrade it"
+- "Check the backups are working" or "Restore last night's backup"
+- "Set it up to email invites"
+- "Connect Claude to it" or "Connect Codex to it"
+- "Set up a Withings scale"
+- "Find out why it isn't working"
 
-## What's private
+To do it by hand instead, follow the [install guide](docs/guide/install.md).
 
-Your log is kept on your own box. Macronaut sends no usage statistics, and no email unless you set up a mail service for invites. It asks [Open Food Facts](https://world.openfoodfacts.org) about barcodes and searches, and sends what an AI reads to its company once you connect one. The [privacy page](docs/privacy.md) says exactly what, including what Cloudflare can see if you use it.
+## :rocket: Usage
 
-## Mark a day complete
+1. Open your install and [create the admin account](docs/guide/install.md#create-the-admin-account) with the setup code from the log
+2. [Log your first food](docs/guide/install.md#log-your-first-food), and set your daily targets in Settings
 
-Once you've logged everything you ate, press "Mark day complete" on Today. It works for past days too, and you can undo it. It's only a mark: you can still add, change or remove food, and the day stays complete.
+Then pick what you need:
 
-The average in "Last 7 days" leaves today out until you mark it complete. Past days count either way, as long as something is logged.
+- [Move or delete food, mark days complete, and track your weight](docs/guide/everyday-use.md)
+- [Put it on your phone and scan barcodes](docs/guide/phone.md), or [log without a connection](docs/guide/offline.md)
+- [Invite people](docs/guide/people.md), and [email the invites](docs/guide/people.md#set-up-email)
+- Connect [the Claude app](docs/guide/connect-claude.md), or [Claude Code and Codex](docs/guide/connect-claude-code-and-codex.md)
+- [Send weights from a scale](docs/guide/scale.md)
 
-## Track your weight
+The [guide index](docs/guide/README.md) lists every guide, including [upgrading](docs/guide/install.md#upgrade), [backups](docs/guide/backups.md), and [getting back in when locked out](docs/guide/locked-out.md).
 
-Type in your weight and Today shows the latest one. Press it for a chart of the last month, 3 months, year or everything, and a history of every weight. Adding one starts from your last weight. Press a weight in the history to correct or delete it. Deleting doesn't ask first, but you can undo it from the message that shows. Each person picks kg, pounds, or stone and pounds in Settings. Changing the unit doesn't change what's saved. [Removing someone's account](docs/guide/people.md#remove-someone) deletes their weights.
+## :gear: Configuration
 
-### From a scale
+Settings go in `.env`, in the folder you cloned into. After a change, run `docker compose up -d` again. Every setting is optional, and which ones you need depends on [how you run it](docs/guide/install.md#get-it).
 
-Step on a Withings scale and IFTTT can send the weight to Macronaut for you. Anything else that can send a JSON request works too. Your install has to be reachable from the internet, and IFTTT and Withings see the weight. It hasn't been tested with a real scale yet. The [scale guide](docs/guide/scale.md) has the setup.
+| Setting                                                                 | Default                      | What it does                                                        |
+| ----------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------- |
+| `DOMAIN`                                                                | None                         | Names the domain Caddy serves                                       |
+| `COMPOSE_FILE`                                                          | Caddy with Let's Encrypt     | Picks which compose files to use                                    |
+| `PUBLISHED_PORT`                                                        | `6227`                       | Sets the app's port on the box, without Macronaut's Caddy           |
+| `PROXY_NETWORK`                                                         | None                         | Names your proxy container's Docker network                         |
+| `ADDRESS_HEADER`                                                        | None                         | Names the header your proxy puts the visitor's address in           |
+| `XFF_DEPTH`                                                             | `1`                          | Counts the proxies you trust, with `x-forwarded-for`                |
+| `ORIGIN`                                                                | Worked out from each request | Sets the address people open. Claude and local use need it          |
+| `OPEN_FOOD_FACTS_CONTACT`                                               | None                         | Tells Open Food Facts how to reach you                              |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | None                         | Email invites, once you set all five                                |
+| `BACKUPS_PATH`                                                          | A Docker volume              | Keeps backups in a folder of your own                               |
+| `TZ`                                                                    | `UTC`                        | Sets the time zone for the nightly backup                           |
+| `DATABASE_PATH`                                                         | None                         | Names the database file when you run from source. Docker ignores it |
 
-## Scan barcodes
+The [install guide](docs/guide/install.md#settings) says more about each.
 
-Press Scan at the bottom of the screen on a phone, or on Add food, point your phone at a packet, check the amount, and press Add. The camera needs HTTPS.
+## :mag: How it works
 
-- **Amount**: if you've logged the food before, it starts at what you last had
-- **Meal**: pick it at the top of the camera before you scan, or beside the amount once a food is found. It stays picked for the next packets
-- **Next packet**: the camera is ready again after Add, so just point at the next one. The screen lists what you've added and the total calories, each food with Undo. Done takes you back to the day
-- **No camera, or a damaged barcode**: press "Type the barcode"
-- **Dark cupboard**: turn on the torch at the top right. The button only shows if your phone lets a web page use its torch
+Macronaut is one SvelteKit app, written in TypeScript, built with Bun, and run on Node. Docker Compose runs it on your box, and builds it there because there's no published image. Caddy gets the certificate and serves the app over HTTPS, or you can use a Cloudflare Tunnel or your own proxy.
 
-If the camera is blocked, the [phone guide](docs/guide/phone.md#allow-the-camera) says how to allow it. Scanning and the torch have been tested in Chrome with a simulated camera, but not on a real phone yet.
+Everything is in one SQLite database. The app saves a full copy every night and keeps the last 14. It also saves one before an upgrade changes the database, and doesn't upgrade if that copy fails. Every page needs you to sign in, apart from a short list such as sign-in itself and the health check.
 
-The first time anyone on your install scans a product, Macronaut looks it up in Open Food Facts and saves it. After that it comes from your own database. Products saved before Macronaut kept brands are looked up once more, to add the brand. If nobody has the product, you can create it with the barcode filled in, or just type its calories.
+Generic foods ship inside the app. Your browser reads a barcode, and your server looks up products it doesn't have in Open Food Facts and keeps them. Without a connection, your phone keeps the last 7 days and holds added food until it can send it. If it sends the same food twice, it's stored once.
 
-You can also press "Search Open Food Facts" under your search results. It's never searched while you type. Your whole install can look up 15 products and make 10 searches a minute, which are Open Food Facts' own limits.
+Claude, Codex and other AI tools connect to the app's Model Context Protocol (MCP) server at `/mcp`. The Claude app signs in with OAuth, and other tools send a key that you make. A scale sends weights to `/api/weight` with a weight code, which can't read anything.
 
-## Connect an AI
+## :lock: What's private
 
-Tell Claude "I had two eggs and toast" and it logs them, labelled as added by AI. Ask "how am I doing this month?" and it answers from your log. It can read your weight too, but not add or change it. You pick what it can do:
+Your log stays on your own box. Macronaut sends no usage statistics, and no email unless you set up a mail service for invites. It asks [Open Food Facts](https://world.openfoodfacts.org) about barcodes and searches, and sends what an AI reads to its company once you connect one. The [privacy page](docs/privacy.md) says exactly what, including what Cloudflare can see if you use it.
 
-- **Read only**: answer questions
-- **Read and add**: also log food, change entries, mark days complete and create foods
-- **Read, add and manage**: also set your goals, create saved meals and recipes, and correct foods. Save your turkey mince lunch once, then say "log my usual turkey mince lunch"
-
-To move to another one, [approve Claude again](docs/guide/connect-claude.md#change-what-claude-can-do) or [make a new key](docs/guide/connect-claude-code-and-codex.md#change-what-a-tool-can-do).
-
-Set one up:
-
-- [The Claude app](docs/guide/connect-claude.md): your install has to be reachable from the internet. It hasn't been tested with the real Claude app yet
-- [Claude Code and Codex](docs/guide/connect-claude-code-and-codex.md), or any tool that can send a fixed bearer token: your install only has to be reachable from the computer the tool runs on
-
-What an AI reads and logs is sent to the company that runs it, such as Anthropic or OpenAI.
-
-## Food data
+## :apple: Food data
 
 Generic foods come from McCance and Widdowson's [Composition of Foods Integrated Dataset (CoFID) 2021](https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid). Crown copyright. They ship with the app, so there's nothing to download or set up. See [`data/cofid/`](data/cofid/README.md) for what was changed.
 
@@ -105,11 +102,11 @@ Contains public sector information licensed under the [Open Government Licence v
 
 Products you scan or search for come from [Open Food Facts](https://world.openfoodfacts.org). Its database is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and its contents under the [Database Contents License](https://opendatacommons.org/licenses/dbcl/1-0/). Your install keeps the ones it has looked up. A few are in `src/lib/server/open-food-facts/responses/`, for the tests. [ADR 0021](docs/adr/0021-barcodes-are-looked-up-on-the-server-and-open-food-facts-foods-are-kept-in-their-own-tables.md) covers what the licence asks, and what we're still unsure of.
 
-## Licence
+## :scroll: Licence
 
-Macronaut's code is released under the [MIT licence](LICENSE). The licence doesn't cover the food data, which keeps its own licence: see [Food data](#food-data).
+Macronaut's code is released under the [MIT licence](LICENSE). The licence doesn't cover the food data, which keeps its own licence: see [Food data](#apple-food-data).
 
-## Run it locally
+## :computer: Run it locally
 
 You need [Node](https://nodejs.org) 24.7 or later and [Bun](https://bun.sh) (the version in `packageManager` in `package.json`).
 
@@ -132,7 +129,7 @@ DATABASE_PATH=macronaut.db ORIGIN=http://localhost:6227 bun run start
 
 It serves on <http://localhost:6227>. Set `PORT` to use another port, and change `ORIGIN` to match. Without `ORIGIN` it expects HTTPS, and refuses every form sent over plain HTTP. Use Chrome or Firefox, because Safari doesn't keep the sign-in cookie without HTTPS. Unlike `bun run dev`, `bun run start` doesn't read `.env`, so set these on the command line as above. Run it from the root of the repo, because it reads the migrations from `drizzle/`.
 
-## Change the database
+## :card_file_box: Change the database
 
 Edit `src/lib/server/db/schema.ts`, then generate a migration:
 
@@ -144,7 +141,7 @@ Commit what it adds to `drizzle/`. The app applies new migrations when it starts
 
 If main has gained a migration since you generated yours, [redo yours](docs/adr/0002-data-lives-in-one-sqlite-database-accessed-through-drizzle.md#redoing-a-branchs-migration).
 
-## Checks
+## :white_check_mark: Checks
 
 ```sh
 bun run check   # types

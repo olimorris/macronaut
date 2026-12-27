@@ -28,6 +28,8 @@ cd macronaut
 cp .env.example .env
 ```
 
+If Macronaut is already there, keep its `.env`: don't copy over it.
+
 Then pick one of these six and follow it:
 
 | Setup                                                           | Use it when                                                |
@@ -71,7 +73,7 @@ Cloudflare sits in front of your box and can read all the traffic that passes th
 1. In Cloudflare, point your domain at the box and turn the proxy on
 2. Set the SSL/TLS encryption mode to "Full (strict)"
 3. Under SSL/TLS, Origin Server, create an Origin Certificate for your domain
-4. In the repo on your box, make a `certs` folder. Save the certificate as `certs/origin.pem` and the private key as `certs/origin.key`, then run `chmod 600 certs/origin.key`
+4. In the repo on your box, make a `certs` folder. Save the certificate as `certs/origin.pem` and the private key as `certs/origin.key`, then run `chmod 600 certs/origin.key`. Save the private key yourself: don't paste it into an AI agent
 5. Allow ports 80 and 443 only from [Cloudflare's addresses](https://www.cloudflare.com/ips/). Ports that Docker publishes can bypass `ufw`, so a `ufw` rule may do nothing. Use a firewall that Docker's ports obey, such as your hosting provider's. After step 7, [test it](#test-your-firewall)
 6. In `.env`, set:
 
@@ -100,7 +102,7 @@ Cloudflare sits in front of your box and can read all the traffic that passes th
    ```
 
 2. Run `docker compose up -d`. The app is now on `127.0.0.1:6227`, which only the box itself can reach. If something else on the box uses that port, [change it](#change-the-port)
-3. [Create a tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) and run `cloudflared` on the box itself, not in a container
+3. [Create a tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) and run `cloudflared` on the box itself, not in a container. The install command Cloudflare shows contains the tunnel's token, so run it yourself rather than giving it to an AI agent
 4. Give the tunnel a public hostname, your domain, with the service `http://localhost:6227`
 5. Open your domain, then [create the admin account](#create-the-admin-account)
 
@@ -338,11 +340,25 @@ docker compose up -d --build
 
 The app updates the database itself when it starts. It [saves a backup](backups.md) first, and if that fails it stops without changing anything. `docker compose logs app` says why.
 
-Your data and backups are on volumes, so they survive the rebuild. `docker compose down -v` deletes the database, and the backups too unless you [keep them in your own folder](backups.md#keep-backups-in-another-folder), so leave off the `-v`. To go back to the old version, see [Undo an upgrade](backups.md#undo-an-upgrade).
+Your data and backups are on volumes, so they survive the rebuild. `docker compose down -v` deletes the database, and the backups too unless you [keep them in your own folder](backups.md#keep-backups-in-another-folder), so leave off the `-v`. Then [check it's running](#check-its-running). To go back to the old version, see [Undo an upgrade](backups.md#undo-an-upgrade).
 
 ## Check it's running
 
 `docker compose ps` shows the app as `healthy` once it's answering. `docker compose logs app` shows what it's doing.
+
+`/health` returns `ok`. It shows the server is answering, but doesn't query the database. Open `https://macronaut.example.com/health`, or without Macronaut's Caddy, on the box:
+
+```sh
+curl http://127.0.0.1:6227/health
+```
+
+If something isn't right:
+
+- **The app isn't `healthy`, or keeps restarting**: `docker compose logs app` says why, such as a backup that failed before an upgrade
+- **The page doesn't load**: if the app is healthy, the problem is in front of it. Check the DNS record, the open ports, and your proxy or tunnel. With Macronaut's Caddy, run `docker compose logs caddy`
+- **Every form is refused, with "Cross-site POST form submissions are forbidden"**: the address in the browser doesn't match the one the app sees. If `ORIGIN` is set, it has to match exactly. If it isn't, your proxy has to pass the `Host` header on
+
+The [guide index](README.md#when-something-isnt-working) covers the other parts.
 
 ## Back up
 
