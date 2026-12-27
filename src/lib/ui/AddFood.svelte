@@ -24,7 +24,7 @@
 	import FoodSearch from './FoodSearch.svelte';
 	import { whole } from './format.ts';
 	import ListRow from './ListRow.svelte';
-	import { addToLog, notice } from './log.svelte.ts';
+	import { addToLog, lastSent, notice } from './log.svelte.ts';
 	import { MEAL_LABELS, mealAt, type Meal } from './meals.ts';
 	import PlusIcon from './PlusIcon.svelte';
 	import { forAmount, kcal, quantity } from './portion.ts';
@@ -125,7 +125,7 @@
 		loadedAt = savedAt ?? (often && Date.now()) ?? 0;
 	});
 
-	/** What was last logged of a food, with anything this device has added since the server said. */
+	/** What was last logged of a food, with anything added or undone here since the server said. */
 	function lastOf(food: FoodResult, last: number | undefined) {
 		const mine = entriesOf(account)
 			.filter(
@@ -136,7 +136,7 @@
 					showsSince(entry, loadedAt)
 			)
 			.sort((a, b) => a.place - b.place);
-		return mine.at(-1)?.values.amount ?? last;
+		return mine.at(-1)?.values.amount ?? lastSent(account, food, loadedAt, last);
 	}
 
 	const openFood = (food: FoundFood) => show({ food, last: lastOf(food, food.last) });
@@ -154,7 +154,7 @@
 	type Add = Omit<Parameters<typeof addToLog>[0], 'account' | 'day' | 'meal'>;
 
 	/** Only an often-logged food can wait on the device. Any other has to be saved straight away. */
-	const foodToAdd = (food: FoodResult, amount: number, isOften = false): Add => ({
+	const foodToAdd = (food: FoodResult, amount: number, isOften = false, before?: number): Add => ({
 		action: 'add',
 		what: foodName(food),
 		fields: [
@@ -162,7 +162,8 @@
 			['foodId', String(food.id)],
 			['amount', String(amount)]
 		],
-		items: isOften ? [toLog(food, amount)] : undefined
+		items: isOften ? [toLog(food, amount)] : undefined,
+		eaten: { food, amount, before }
 	});
 
 	const mealToAdd = ({ id, name, itemIds, toLog }: MealToLog): Add => ({
@@ -187,7 +188,7 @@
 	/** `food` is the one that was opened, with any newer values from refreshing it. */
 	async function addOpened(amount: number, food: FoodResult) {
 		if (open === null || typeof open !== 'object') return;
-		await addAndLeave(foodToAdd(food, amount, open.often));
+		await addAndLeave(foodToAdd(food, amount, open.often, lastOf(food, open.last)));
 	}
 
 	const addTyped = (what: string, fields: Fields) => addAndLeave({ action: 'add', what, fields });
@@ -266,7 +267,8 @@
 				name: foodName(food),
 				detail: `1 portion, ${quantity(portionOf(food), food.per)}, ${kcal(forAmount(food.calories, portionOf(food)))}`,
 				open: () => openFood(food),
-				add: (row) => void addRow(row, foodToAdd(food, portionOf(food)))
+				add: (row) =>
+					void addRow(row, foodToAdd(food, portionOf(food), false, lastOf(food, food.last)))
 			}));
 		}
 		return (meal && listed ? listed[meal] : []).map((one) => ({
@@ -274,7 +276,8 @@
 			name: foodName(one.food),
 			detail: `${quantity(one.amount, one.food.per)}, ${kcal(forAmount(one.food.calories, one.amount))}`,
 			open: () => openOften(one),
-			add: (row) => void addRow(row, foodToAdd(one.food, one.amount, true))
+			add: (row) =>
+				void addRow(row, foodToAdd(one.food, one.amount, true, lastOf(one.food, one.last)))
 		}));
 	});
 
