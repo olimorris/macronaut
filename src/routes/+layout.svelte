@@ -74,7 +74,7 @@
 		padding-bottom: var(--page-pad-bottom);
 	}
 
-	/* The side strip takes the right-hand safe area. */
+	/* The side strip takes the right-hand safe area. There's none when it's on the left. */
 	:global(:root:is([data-layout='column'], [data-layout='split'])) .signed-in .column {
 		padding-right: 0;
 	}

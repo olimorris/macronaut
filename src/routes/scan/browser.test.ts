@@ -282,3 +282,33 @@ test('folding with a result open keeps its amount and meal, and Add stays on scr
 	await add('snacks');
 	expect(onServer(ann)).toMatchObject([{ amount: 40, meal: 'snacks' }]);
 });
+
+test('in the left half of an open phone, the camera and the sheet are beside the strip', async () => {
+	await page.evaluateOnNewDocument(() =>
+		Object.defineProperty(navigator, 'standalone', { value: true })
+	);
+	await use();
+	await pretendCamera(page);
+	await page.setViewport({ width: 469, height: 669, isMobile: true, hasTouch: true });
+	const session = await page.createCDPSession();
+	await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: 34 } });
+	await open('/scan?meal=lunch');
+	await page.waitForSelector('html[data-layout="column"][data-side="left"]');
+	const across = (selector: string) =>
+		page.$eval(selector, (element) => {
+			const { left, right } = element.getBoundingClientRect();
+			return [left, right];
+		});
+
+	await see('Point at a barcode');
+	expect(await across('.side-column')).toEqual([0, 84]);
+	expect(await across('.camera')).toEqual([84, 469]);
+
+	await scan(CRISPS);
+	expect(await across('.camera')).toEqual([84, 469]);
+	expect(await across('.sheet')).toEqual([84, 469]);
+	// What's below the sheet is reached by scrolling, and the strip stays.
+	await page.$eval('.sheet .below a', (link) => link.scrollIntoView());
+	expect(await page.$eval('.side-column', (side) => side.getBoundingClientRect().top)).toBe(0);
+	expect(await across('.side-column')).toEqual([0, 84]);
+});

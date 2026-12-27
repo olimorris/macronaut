@@ -6,10 +6,21 @@ const script = [
 	...readFileSync('src/app.html', 'utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)
 ].find(([, code]) => code.includes('dataset.layout'))![1];
 
-/** A page of a size, with a right-hand safe area, running the script. */
-function open(width: number, height: number, right = 0) {
-	const size = { width, height, right };
-	const dataset: { layout?: string; layoutHeld?: string } = {};
+/** How the page was opened: in a browser tab, or from the home screen, which has two ways to say so. */
+type Opened = 'tab' | 'standalone' | 'display-mode';
+
+const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
+
+/** A page of a size, with safe areas (a number is the right-hand one), running the script. */
+function open(
+	width: number,
+	height: number,
+	insets: number | Partial<typeof NO_INSETS> = 0,
+	opened: Opened = 'tab'
+) {
+	const given = typeof insets === 'number' ? { right: insets } : insets;
+	const size = { width, height, ...NO_INSETS, ...given };
+	const dataset: { layout?: string; layoutHeld?: string; side?: string } = {};
 	const root = {
 		dataset,
 		get clientWidth() {
@@ -28,15 +39,23 @@ function open(width: number, height: number, right = 0) {
 	let resized = () => {};
 
 	vi.stubGlobal('document', document);
+	vi.stubGlobal('navigator', { standalone: opened === 'standalone' });
 	vi.stubGlobal('matchMedia', (query: string) => ({
-		matches: [...query.matchAll(/\((min|max)-(width|height): ([\d.]+)px\)/g)].every(
-			([, end, side, px]) => {
-				const length = size[side as 'width' | 'height'];
-				return end === 'min' ? length >= Number(px) : length <= Number(px);
-			}
-		)
+		matches: query.includes('display-mode')
+			? query === '(display-mode: standalone)' && opened === 'display-mode'
+			: [...query.matchAll(/\((min|max)-(width|height): ([\d.]+)px\)/g)].every(
+					([, end, side, px]) => {
+						const length = size[side as 'width' | 'height'];
+						return end === 'min' ? length >= Number(px) : length <= Number(px);
+					}
+				)
 	}));
-	vi.stubGlobal('getComputedStyle', () => ({ paddingRight: `${size.right}px` }));
+	vi.stubGlobal('getComputedStyle', () => ({
+		paddingTop: `${size.top}px`,
+		paddingRight: `${size.right}px`,
+		paddingBottom: `${size.bottom}px`,
+		paddingLeft: `${size.left}px`
+	}));
 	vi.stubGlobal('addEventListener', (_: string, listener: () => void) => (resized = listener));
 	vi.stubGlobal(
 		'ResizeObserver',
@@ -48,6 +67,8 @@ function open(width: number, height: number, right = 0) {
 
 	return {
 		layout: () => dataset.layout,
+		/** The layout, and the side its strip is on. */
+		strip: () => [dataset.layout, dataset.side ?? 'right'],
 		dataset,
 		resize(next: Partial<typeof size>) {
 			Object.assign(size, next);
@@ -115,5 +136,106 @@ describe('the layout of a folding phone', () => {
 		delete phone.dataset.layoutHeld;
 		phone.resize({});
 		expect(phone.layout()).toBe('column');
+	});
+});
+
+describe('half of an open folding phone', () => {
+	const LEFT = { right: 0, bottom: 34 };
+	const RIGHT = { right: 84, bottom: 34 };
+	const onLeft = ['column', 'left'];
+	const onRight = ['column', 'right'];
+
+	test.each(['standalone', 'display-mode'] as const)(
+		'the installed app has its strip on the outer edge (%s)',
+		(opened) => {
+			expect(open(469, 669, LEFT, opened).strip()).toEqual(onLeft);
+			expect(open(469, 669, RIGHT, opened).strip()).toEqual(onRight);
+		}
+	);
+
+	test.each<[string, number, number, Partial<typeof NO_INSETS>, Opened]>([
+		['an ordinary phone', 390, 844, { top: 47, bottom: 34 }, 'standalone'],
+		['the widest ordinary phone', 440, 956, { top: 62, bottom: 34 }, 'standalone'],
+		['one that wide, but short', 440, 669, { bottom: 34 }, 'standalone'],
+		['a phone on its side', 956, 440, { right: 62, bottom: 21, left: 62 }, 'standalone'],
+		['a small phone on its side', 568, 320, { bottom: 21 }, 'standalone'],
+		['a Safari tab', 469, 669, { bottom: 34 }, 'tab'],
+		['a desktop window', 469, 669, {}, 'tab'],
+		['an installed desktop window', 469, 669, {}, 'display-mode'],
+		['a tablet in split view', 507, 768, { top: 24, bottom: 20 }, 'standalone'],
+		['a taller page without a status bar', 507, 768, { bottom: 20 }, 'standalone'],
+		['a page with a status bar', 507, 700, { top: 24, bottom: 20 }, 'standalone'],
+		['a page with room on its left', 469, 669, { bottom: 34, left: 84 }, 'standalone']
+	])('%s keeps the phone layout', (_, width, height, insets, opened) => {
+		const { dataset } = open(width, height, insets, opened);
+		expect(dataset).toEqual({});
+	});
+
+	test('a tablet keeps the layout of its size', () => {
+		const insets = { top: 24, bottom: 20 };
+		expect(open(744, 1133, insets, 'standalone').dataset).toEqual({ layout: 'upright' });
+		expect(open(1024, 768, insets, 'standalone').dataset).toEqual({});
+	});
+
+	test('the strip follows the app from half to half, and to the whole screen', () => {
+		const phone = open(469, 669, LEFT, 'standalone');
+
+		phone.resize(RIGHT);
+		expect(phone.strip()).toEqual(onRight);
+		phone.resize(LEFT);
+		expect(phone.strip()).toEqual(onLeft);
+		phone.resize({ width: 951, ...RIGHT });
+		expect(phone.strip()).toEqual(['split', 'right']);
+		phone.resize({ width: 469, ...LEFT });
+		expect(phone.strip()).toEqual(onLeft);
+		phone.resize({ width: 390, height: 844 });
+		expect(phone.dataset).toEqual({});
+	});
+
+	test.each([
+		['a shorter page', { height: 380 }],
+		['no home bar', { bottom: 0 }],
+		['both', { height: 380, bottom: 0 }]
+	])('the keyboard leaves the strip on the left: %s', (_, change) => {
+		const phone = open(469, 669, LEFT, 'standalone');
+
+		phone.type();
+		phone.resize(change);
+		expect(phone.strip()).toEqual(onLeft);
+		// It can close in two steps, the page first.
+		phone.resize({ height: 669 });
+		expect(phone.strip()).toEqual(onLeft);
+		phone.resize({ bottom: 34 });
+		expect(phone.strip()).toEqual(onLeft);
+	});
+
+	test.each([
+		['at the full height', {}],
+		['with the page made shorter', { height: 380, bottom: 0 }]
+	])('swapping halves while typing still moves the strip, %s', (_, change) => {
+		const phone = open(469, 669, LEFT, 'standalone');
+
+		phone.type();
+		phone.resize(change);
+		phone.resize({ right: 84 });
+		expect(phone.strip()).toEqual(onRight);
+	});
+
+	test('the side is held while the viewport is nudged, then chosen again', () => {
+		const phone = open(469, 669, LEFT, 'standalone');
+
+		phone.dataset.layoutHeld = '';
+		phone.resize(RIGHT);
+		expect(phone.strip()).toEqual(onLeft);
+		delete phone.dataset.layoutHeld;
+		phone.resize({});
+		expect(phone.strip()).toEqual(onRight);
+
+		phone.dataset.layoutHeld = '';
+		phone.resize(LEFT);
+		expect(phone.strip()).toEqual(onRight);
+		delete phone.dataset.layoutHeld;
+		phone.resize({});
+		expect(phone.strip()).toEqual(onLeft);
 	});
 });

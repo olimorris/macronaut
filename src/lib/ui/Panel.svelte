@@ -218,6 +218,11 @@
 		padding-right: var(--page-side);
 	}
 
+	:global(:root[data-side='left']) .panel {
+		margin-right: 0;
+		margin-left: var(--side-column);
+	}
+
 	/* Over the right side, so that the day stays in view. */
 	:global(:root[data-layout='split']) .panel {
 		margin-left: 50vw;
