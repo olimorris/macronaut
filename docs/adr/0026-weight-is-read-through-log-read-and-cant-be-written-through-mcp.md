@@ -1,13 +1,13 @@
 ---
 date: 2026-12-26
-topics: [auth, security]
+topics: [connected-apps, weight]
 paths:
-  [
-    'src/lib/server/mcp/**',
-    'src/lib/server/oauth/scopes.ts',
-    'src/routes/oauth/authorize/**',
-    'src/routes/settings/connections/**'
-  ]
+  - 'src/lib/server/mcp/**'
+  - 'src/lib/server/oauth/scopes.ts'
+  - 'src/routes/oauth/authorize/**'
+  - 'src/routes/settings/connections/**'
+amends: [14]
+amended_by: [30, 34]
 ---
 
 # Weight is read through log:read, and can't be written through MCP

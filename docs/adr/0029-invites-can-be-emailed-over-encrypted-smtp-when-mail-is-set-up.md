@@ -1,13 +1,12 @@
 ---
 date: 2026-12-26
-topics: [auth, security]
+topics: [sign-in, deployment]
 paths:
-  [
-    'src/lib/server/email/**',
-    'src/lib/server/invites/**',
-    'src/routes/settings/people/**',
-    'compose.yaml'
-  ]
+  - 'src/lib/server/email/**'
+  - 'src/lib/server/invites/**'
+  - 'src/routes/settings/people/**'
+  - 'compose.yaml'
+amends: [9]
 ---
 
 # Invites can be emailed over encrypted SMTP when mail is set up

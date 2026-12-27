@@ -1,14 +1,12 @@
 ---
 date: 2026-12-26
-topics: [auth, security, database]
+topics: [sign-in]
 paths:
-  [
-    'src/lib/server/two-factor/**',
-    'src/lib/server/auth/**',
-    'src/routes/(auth)/**',
-    'src/routes/settings/two-factor/**',
-    'scripts/turn-off-2fa.ts'
-  ]
+  - 'src/lib/server/two-factor/**'
+  - 'src/lib/server/auth/**'
+  - 'src/routes/(auth)/**'
+  - 'src/routes/settings/two-factor/**'
+  - 'scripts/turn-off-2fa.ts'
 ---
 
 # 2FA is optional, uses authenticator codes, and goes through one shared check

@@ -1,7 +1,10 @@
 ---
 date: 2026-12-26
-topics: [deployment, security]
-paths: ['compose*.yaml', '.env.example']
+topics: [deployment]
+paths:
+  - 'compose*.yaml'
+  - '.env.example'
+amends: [4]
 ---
 
 # A proxy in another container reaches the app over that proxy's Docker network

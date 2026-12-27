@@ -1,8 +1,12 @@
 ---
 date: 2026-12-26
-topics: [database, offline]
+topics: [log, offline]
 paths:
-  ['src/lib/server/log/**', 'src/lib/ui/sender.ts', 'src/lib/ui/log.svelte.ts', 'src/routes/add/**']
+  - 'src/lib/server/log/**'
+  - 'src/lib/ui/sender.ts'
+  - 'src/lib/ui/log.svelte.ts'
+  - 'src/routes/add/**'
+amended_by: [31, 39]
 ---
 
 # Log entry IDs are made on the device, and a repeated send is stored once

@@ -1,14 +1,13 @@
 ---
 date: 2026-12-27
-topics: [ui]
+topics: [layout, foods]
 paths:
-  [
-    'src/lib/ui/navigation.ts',
-    'src/lib/ui/SavedMeals.svelte',
-    'src/routes/foods/**',
-    'src/routes/meals/**',
-    'src/routes/recipes/**'
-  ]
+  - 'src/lib/ui/navigation.ts'
+  - 'src/lib/ui/SavedMeals.svelte'
+  - 'src/routes/foods/**'
+  - 'src/routes/meals/**'
+  - 'src/routes/recipes/**'
+amends: [33]
 ---
 
 # Foods holds saved meals and recipes, and the sidebar has no Recipes link

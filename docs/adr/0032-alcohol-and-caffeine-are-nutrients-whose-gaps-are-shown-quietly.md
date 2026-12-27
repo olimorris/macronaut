@@ -1,18 +1,18 @@
 ---
 date: 2026-12-26
-topics: [database, ui]
+topics: [foods]
 paths:
-  [
-    'src/lib/ui/nutrition.ts',
-    'src/lib/ui/DaySummary.svelte',
-    'src/lib/server/db/schema.ts',
-    'src/lib/server/foods/**',
-    'src/lib/server/open-food-facts/**',
-    'src/lib/server/mcp/**',
-    'src/routes/recipes/**',
-    'scripts/cofid.ts',
-    'data/cofid/**'
-  ]
+  - 'src/lib/ui/nutrition.ts'
+  - 'src/lib/ui/DaySummary.svelte'
+  - 'src/lib/server/db/schema.ts'
+  - 'src/lib/server/foods/**'
+  - 'src/lib/server/open-food-facts/**'
+  - 'src/lib/server/mcp/**'
+  - 'src/routes/recipes/**'
+  - 'scripts/cofid.ts'
+  - 'data/cofid/**'
+amends: [21, 28]
+amended_by: [38]
 ---
 
 # Alcohol and caffeine are nutrients whose gaps are shown quietly

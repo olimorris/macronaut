@@ -1,16 +1,15 @@
 ---
 date: 2026-12-26
-topics: [auth, security, database]
+topics: [connected-apps, foods]
 paths:
-  [
-    'src/lib/server/mcp/**',
-    'src/lib/server/oauth/scopes.ts',
-    'src/lib/server/meals/**',
-    'src/lib/server/recipes/**',
-    'src/lib/server/db/schema.ts',
-    'src/routes/oauth/authorize/**',
-    'src/routes/settings/connections/**'
-  ]
+  - 'src/lib/server/mcp/**'
+  - 'src/lib/server/oauth/scopes.ts'
+  - 'src/lib/server/meals/**'
+  - 'src/lib/server/recipes/**'
+  - 'src/lib/server/db/schema.ts'
+  - 'src/routes/oauth/authorize/**'
+  - 'src/routes/settings/connections/**'
+amends: [22, 26]
 ---
 
 # Managing goals, meals and foods is a third permission, and a repeated create is found by its call

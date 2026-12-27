@@ -1,16 +1,16 @@
 ---
 date: 2026-12-26
-topics: [offline, security, ui]
+topics: [offline, sign-in]
 paths:
-  [
-    'src/service-worker/**',
-    'src/lib/offline/**',
-    'src/lib/server/offline/**',
-    'src/routes/api/days/**',
-    'src/routes/offline/**',
-    'src/hooks.server.ts',
-    'vite.config.ts'
-  ]
+  - 'src/service-worker/**'
+  - 'src/lib/offline/**'
+  - 'src/lib/server/offline/**'
+  - 'src/routes/api/days/**'
+  - 'src/routes/offline/**'
+  - 'src/hooks.server.ts'
+  - 'vite.config.ts'
+amends: [6]
+amended_by: [23]
 ---
 
 # The last 7 days are kept on the device, for one account at a time

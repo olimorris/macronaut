@@ -1,7 +1,11 @@
 ---
 date: 2026-12-26
-topics: [database]
-paths: ['src/lib/server/meals/**', 'src/routes/meals/**', 'src/routes/add/**']
+topics: [foods, log]
+paths:
+  - 'src/lib/server/meals/**'
+  - 'src/routes/meals/**'
+  - 'src/routes/add/**'
+amended_by: [23]
 ---
 
 # Saved meals link to foods, take their values when logged, and are private

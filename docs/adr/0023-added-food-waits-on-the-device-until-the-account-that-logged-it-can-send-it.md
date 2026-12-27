@@ -1,16 +1,16 @@
 ---
 date: 2026-12-26
-topics: [offline, database, security]
+topics: [offline, log]
 paths:
-  [
-    'src/lib/offline/**',
-    'src/lib/server/log/**',
-    'src/lib/ui/log.svelte.ts',
-    'src/routes/add/**',
-    'src/routes/meals/**',
-    'src/routes/api/entries/**',
-    'src/routes/api/lists/**'
-  ]
+  - 'src/lib/offline/**'
+  - 'src/lib/server/log/**'
+  - 'src/lib/ui/log.svelte.ts'
+  - 'src/routes/add/**'
+  - 'src/routes/meals/**'
+  - 'src/routes/api/entries/**'
+  - 'src/routes/api/lists/**'
+amends: [20, 16]
+amended_by: [39, 40]
 ---
 
 # Added food waits on the device until the account that logged it can send it
@@ -29,6 +29,7 @@ People log food where there's no signal, or when their server is down. The answe
 - Often-logged foods and saved meals are saved on the device with their IDs before the first send, online too. There's one path, so a connection that drops halfway needs nothing special
 - They're in a database of their own, `macronaut-waiting`. Only `src/lib/offline/queue.ts` touches it. Clearing the saved days doesn't
 - An entry holds the account, day, meal, food and amount, or the typed-in values, and what to show meanwhile. A saved meal becomes one entry for each food, with no link back to the meal
+- This changes [0016](0016-saved-meals-link-to-foods-and-are-private.md): the app sends each food of a saved meal separately, so its "Logging is all or nothing" no longer holds there, and part of a meal can save
 - The database's version never changes, and fields are only ever added. Other versions of the app may have written what's there
 - Any other add still goes straight to the server through the actions on `/add`
 

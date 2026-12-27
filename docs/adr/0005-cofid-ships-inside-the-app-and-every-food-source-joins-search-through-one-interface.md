@@ -1,7 +1,12 @@
 ---
 date: 2026-12-26
-topics: [database, licensing]
-paths: ['src/lib/server/foods/**', 'data/cofid/**', 'scripts/**', 'src/hooks.server.ts']
+topics: [foods, licensing]
+paths:
+  - 'src/lib/server/foods/**'
+  - 'data/cofid/**'
+  - 'scripts/**'
+  - 'src/hooks.server.ts'
+amended_by: [28]
 ---
 
 # CoFID ships inside the app, and every food source joins search through one interface

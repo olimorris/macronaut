@@ -1,13 +1,12 @@
 ---
 date: 2026-12-27
-topics: [ui]
+topics: [log, layout]
 paths:
-  [
-    'src/lib/ui/Bowl.svelte',
-    'src/lib/ui/DaySummary.svelte',
-    'src/lib/ui/MacroBar.svelte',
-    'src/lib/ui/WeekChart.svelte'
-  ]
+  - 'src/lib/ui/Bowl.svelte'
+  - 'src/lib/ui/DaySummary.svelte'
+  - 'src/lib/ui/MacroBar.svelte'
+  - 'src/lib/ui/WeekChart.svelte'
+amends: [32]
 ---
 
 # An incomplete total shows a + explained once, and stripes mean over a target

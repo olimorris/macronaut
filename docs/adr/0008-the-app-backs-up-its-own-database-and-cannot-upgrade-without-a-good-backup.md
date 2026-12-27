@@ -2,7 +2,10 @@
 date: 2026-12-26
 topics: [database, deployment]
 paths:
-  ['src/lib/server/backup/**', 'src/lib/server/db/index.ts', 'src/hooks.server.ts', 'compose.yaml']
+  - 'src/lib/server/backup/**'
+  - 'src/lib/server/db/index.ts'
+  - 'src/hooks.server.ts'
+  - 'compose.yaml'
 ---
 
 # The app backs up its own database, and can't upgrade it without a good backup

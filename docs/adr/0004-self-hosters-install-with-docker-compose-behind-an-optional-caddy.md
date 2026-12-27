@@ -1,7 +1,14 @@
 ---
 date: 2026-12-26
-topics: [deployment, security]
-paths: ['Dockerfile', '.dockerignore', 'compose*.yaml', 'Caddyfile', 'docker/**', '.env.example']
+topics: [deployment]
+paths:
+  - 'Dockerfile'
+  - '.dockerignore'
+  - 'compose*.yaml'
+  - 'Caddyfile'
+  - 'docker/**'
+  - '.env.example'
+amended_by: [7]
 ---
 
 # Self-hosters install with Docker Compose, with Caddy by default and proxy headers untrusted

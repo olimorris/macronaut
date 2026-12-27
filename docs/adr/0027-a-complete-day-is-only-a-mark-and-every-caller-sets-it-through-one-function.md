@@ -1,14 +1,13 @@
 ---
 date: 2026-12-26
-topics: [database, ui]
+topics: [log]
 paths:
-  [
-    'src/lib/server/log/**',
-    'src/lib/server/offline/**',
-    'src/lib/offline/waiting.ts',
-    'src/lib/ui/MarkComplete.svelte',
-    'src/routes/+page.server.ts'
-  ]
+  - 'src/lib/server/log/**'
+  - 'src/lib/server/offline/**'
+  - 'src/lib/offline/waiting.ts'
+  - 'src/lib/ui/MarkComplete.svelte'
+  - 'src/routes/+page.server.ts'
+  - 'src/lib/server/mcp/mark-day.ts'
 ---
 
 # A complete day is only a mark, and every caller sets it through one function

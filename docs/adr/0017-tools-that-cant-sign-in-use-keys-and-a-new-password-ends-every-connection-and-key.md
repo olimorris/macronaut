@@ -1,17 +1,17 @@
 ---
 date: 2026-12-26
-topics: [auth, security, database]
+topics: [connected-apps, sign-in]
 paths:
-  [
-    'src/lib/server/keys/**',
-    'src/lib/server/mcp/**',
-    'src/lib/server/oauth/connections.ts',
-    'src/lib/server/oauth/approval.ts',
-    'src/lib/server/auth/reset.ts',
-    'src/lib/server/two-factor/manage.ts',
-    'src/routes/settings/connections/**',
-    'scripts/reset-password.ts'
-  ]
+  - 'src/lib/server/keys/**'
+  - 'src/lib/server/mcp/**'
+  - 'src/lib/server/oauth/connections.ts'
+  - 'src/lib/server/oauth/approval.ts'
+  - 'src/lib/server/auth/reset.ts'
+  - 'src/lib/server/two-factor/manage.ts'
+  - 'src/routes/settings/connections/**'
+  - 'scripts/reset-password.ts'
+amends: [14]
+amended_by: [22, 31]
 ---
 
 # Tools that can't sign in use keys, and a new password ends every connection and key

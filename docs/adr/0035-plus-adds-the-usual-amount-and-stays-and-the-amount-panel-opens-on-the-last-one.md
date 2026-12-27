@@ -1,13 +1,11 @@
 ---
 date: 2026-12-27
-topics: [ui]
+topics: [log, foods]
 paths:
-  [
-    'src/routes/add/**',
-    'src/lib/ui/Add*.svelte',
-    'src/lib/ui/AmountPanel.svelte',
-    'src/lib/server/log/often.ts'
-  ]
+  - 'src/routes/add/**'
+  - 'src/lib/ui/Add*.svelte'
+  - 'src/lib/ui/AmountPanel.svelte'
+  - 'src/lib/server/log/often.ts'
 ---
 
 # + adds the usual amount and stays on Add food, and the amount panel opens on the last one

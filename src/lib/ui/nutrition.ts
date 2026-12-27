@@ -13,7 +13,8 @@ export const NUTRIENTS = [
 ] as const;
 
 /**
- * Most foods give neither, so a gap in one is shown quietly and never as "incomplete" (ADR 0032).
+ * Most foods give neither. In the day summary a gap in one shows a +, as for any nutrient (ADR 0038).
+ * Recipes and the MCP tools show it quietly and don't call it "incomplete" (ADR 0032).
  */
 export const RARELY_GIVEN = ['alcohol', 'caffeine'] as const satisfies readonly Nutrient[];
 

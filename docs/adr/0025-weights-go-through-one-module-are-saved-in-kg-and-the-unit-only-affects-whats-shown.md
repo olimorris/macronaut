@@ -1,13 +1,12 @@
 ---
 date: 2026-12-26
-topics: [database, time]
+topics: [weight]
 paths:
-  [
-    'src/lib/server/weight/**',
-    'src/lib/ui/weight.ts',
-    'src/lib/ui/WeightChart.svelte',
-    'src/routes/weight/**'
-  ]
+  - 'src/lib/server/weight/**'
+  - 'src/lib/ui/weight.ts'
+  - 'src/lib/ui/WeightChart.svelte'
+  - 'src/routes/weight/**'
+amended_by: [36]
 ---
 
 # Weights go through one module, are saved in kg, and the unit only affects what's shown
