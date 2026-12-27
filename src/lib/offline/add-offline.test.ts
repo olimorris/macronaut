@@ -342,6 +342,26 @@ test('a saved day is not called unsaved while it is still being read', async () 
 	expect(await queued()).toEqual([]);
 });
 
+test('a waiting food still shows if the saved days cannot be read', async () => {
+	eatOften(ann, 'Cortado');
+	await use();
+	await site.set('stopped');
+	await add('Cortado');
+	await see('Waiting to send');
+
+	await reopen('/', (page) =>
+		page.evaluateOnNewDocument(() => {
+			const get = IDBObjectStore.prototype.get;
+			IDBObjectStore.prototype.get = function (key) {
+				if (key === 'days') throw new Error('Unreadable');
+				return get.call(this, key);
+			};
+		})
+	);
+	await see('Cortado');
+	await see('Waiting to send');
+});
+
 test('one that was never sent can be removed offline', async () => {
 	eatOften(ann, 'Lungo');
 	await use();

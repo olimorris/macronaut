@@ -132,7 +132,7 @@
 {:else if data && account}
 	<Day {data} {account} saved savedAt={saved!.updatedAt} endsToday={newest?.day === today} />
 	<Notice {day} {account} />
-{:else if account && (hasWaiting || canPutBack)}
+{:else if saved !== undefined && account && (hasWaiting || canPutBack)}
 	<Day
 		data={emptyDay(day, today, newest)}
 		{account}
