@@ -1,14 +1,18 @@
 <script lang="ts">
 	import '@fontsource-variable/dm-sans';
 	import '../app.css';
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import Connection from '#lib/offline/Connection.svelte';
 	import BottomBar from '#lib/ui/BottomBar.svelte';
 	import { pagesWithoutBottomBar } from '#lib/ui/navigation.ts';
 	import SideColumn from '#lib/ui/SideColumn.svelte';
 	import Sidebar from '#lib/ui/Sidebar.svelte';
+	import { watchViewportGap } from '#lib/ui/viewport-gap.ts';
 
 	let { children } = $props();
+
+	onMount(watchViewportGap);
 
 	/** Shown by the error page when there's no connection, and that has no route. */
 	const OFFLINE = ['/', '/add', '/foods', '/meals', '/scan', '/settings'];

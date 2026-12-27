@@ -9,7 +9,7 @@ const script = [
 /** A page of a size, with a right-hand safe area, running the script. */
 function open(width: number, height: number, right = 0) {
 	const size = { width, height, right };
-	const dataset: { layout?: string } = {};
+	const dataset: { layout?: string; layoutHeld?: string } = {};
 	const root = {
 		dataset,
 		get clientWidth() {
@@ -48,6 +48,7 @@ function open(width: number, height: number, right = 0) {
 
 	return {
 		layout: () => dataset.layout,
+		dataset,
 		resize(next: Partial<typeof size>) {
 			Object.assign(size, next);
 			resized();
@@ -90,5 +91,29 @@ describe('the layout of a folding phone', () => {
 		phone.resize({ height: 420 });
 
 		expect(phone.layout()).toBe('upright');
+	});
+
+	test('holds its choice while the viewport is nudged, then chooses again', () => {
+		const phone = open(951, 669, 84);
+
+		phone.dataset.layoutHeld = '';
+		phone.resize({ right: 0 });
+		expect(phone.layout()).toBe('split');
+
+		delete phone.dataset.layoutHeld;
+		phone.resize({ right: 84 });
+		expect(phone.layout()).toBe('split');
+	});
+
+	test('follows a fold made during a nudge once it ends', () => {
+		const phone = open(951, 669, 84);
+
+		phone.dataset.layoutHeld = '';
+		phone.resize({ width: 466, height: 678 });
+		expect(phone.layout()).toBe('split');
+
+		delete phone.dataset.layoutHeld;
+		phone.resize({});
+		expect(phone.layout()).toBe('column');
 	});
 });
