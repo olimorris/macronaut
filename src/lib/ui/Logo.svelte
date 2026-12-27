@@ -4,6 +4,9 @@
 	the other theme.
 -->
 <script lang="ts">
+	/** `markOnly` leaves out the name. */
+	let { markOnly = false }: { markOnly?: boolean } = $props();
+
 	const id = $props.id();
 
 	const bowl =
@@ -52,7 +55,9 @@
 			<path d={bowl} fill="url(#{id}-dark-bowl)" />
 		</g>
 	</svg>
-	<span>Macronaut</span>
+	{#if !markOnly}
+		<span>Macronaut</span>
+	{/if}
 </div>
 
 <style>
