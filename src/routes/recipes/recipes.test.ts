@@ -17,7 +17,7 @@ import { deleteFood, myFoods, resetFix, saveFix, updateFood } from '#lib/server/
 import { foodFinder, searchFoods } from '#lib/server/foods/search.ts';
 import { entriesForDay } from '#lib/server/log/entries.ts';
 import { listMeals, saveMeal } from '#lib/server/meals/index.ts';
-import { findRecipe, listRecipes } from '#lib/server/recipes/index.ts';
+import { findRecipe, listRecipes, type OwnRecipe } from '#lib/server/recipes/index.ts';
 import { actions as addActions, load as loadAdd } from '../add/+page.server.ts';
 import { actions as recipeActions, load as loadRecipe } from './[id]/+page.server.ts';
 import RecipeEditor from './RecipeEditor.svelte';
@@ -206,7 +206,7 @@ describe('creating', () => {
 test('an ingredient with a brand has it on the page and in the editor', async () => {
 	const id = await chilli();
 	db.update(offFoods).set({ brand: 'Butchers' }).run();
-	const recipe = findRecipe(db, ann, id)!;
+	const recipe = findRecipe(db, ann, id) as OwnRecipe;
 
 	const page = render(RecipePage, { props: { data: { recipe } as never } }).body;
 	const editor = render(RecipeEditor, { props: { title: 'Edit', recipe, back: '/' } }).body;
@@ -350,6 +350,68 @@ describe('sharing', () => {
 		expect(names(ben)).toEqual(['Kidney beans', 'Beef mince']);
 	});
 
+	describe('with an ingredient its creator has fixed', () => {
+		let id: number;
+
+		beforeEach(async () => {
+			db.update(offFoods).set({ brand: 'Butchers' }).run();
+			saveFix(db, ann, mince, {
+				...foodFinder(db, ann)('off', mince)!,
+				name: "Ann's mince",
+				calories: 300,
+				protein: 33
+			});
+			id = await chilli();
+		});
+
+		/** The ingredients from the recipe's page, then from the list. */
+		const both = (userId: number) => [
+			findRecipe(db, userId, id)!.ingredients,
+			listRecipes(db, userId)[0].ingredients
+		];
+
+		test('anyone else is sent only what the page shows about each one', () => {
+			for (const ingredients of both(ben)) {
+				expect(ingredients).toStrictEqual([
+					{ amount: 400, food: { name: 'Kidney beans', brand: null, per: 'g', calories: 100 } },
+					{ amount: 500, food: { name: 'Beef mince', brand: 'Butchers', per: 'g', calories: 300 } }
+				]);
+			}
+
+			db.delete(offFoods).run();
+
+			for (const ingredients of both(ben)) {
+				expect(ingredients[1]).toStrictEqual({ amount: 500, food: null });
+			}
+		});
+
+		test('its creator gets the whole food, and can save it from the editor', async () => {
+			const whole = foodFinder(db, ann)('off', mince)!;
+			expect(whole).toMatchObject({ name: "Ann's mince", protein: 33, fixed: true });
+			for (const ingredients of both(ann)) {
+				expect(ingredients[1]).toStrictEqual({ amount: 500, food: whole });
+			}
+
+			const { recipe } = (await loadEdit(event(ann, '/', { id: `${id}` }))) as {
+				recipe: OwnRecipe;
+			};
+			const { body } = render(RecipeEditor, { props: { title: 'Edit', recipe, back: '/' } });
+			const field = body.match(/<input[^>]*name="ingredients"[^>]*>/)![0];
+			const sent = JSON.parse(field.match(/value="([^"]*)"/)![1].replaceAll('&quot;', '"'));
+
+			expect(sent).toEqual(chilliParts());
+			expect(await edit(id, ann, recipeForm({}, sent))).toBe(`/recipes/${id}`);
+		});
+
+		test("anyone else's page shows its calories as the creator sees them", async () => {
+			const data = (await loadRecipe(event(ben, '/', { id: `${id}` }))) as never;
+			const { body } = render(RecipePage, { props: { data } });
+			const text = body.replace(/<!--.*?-->|<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+
+			expect(text).toMatch(/Butchers Beef mince 500 g, 1,?500 kcal/);
+		});
+	});
+
 	test('a deleted recipe is hidden, and saved meals with it still log', async () => {
 		const id = await chilli();
 		await log(id, 225, ben);
@@ -403,6 +465,12 @@ describe('sharing', () => {
 		expect(findRecipe(db, ben, id)).toMatchObject({
 			mine: false,
 			totals: { calories: { value: 1400 } }
+		});
+		expect(findRecipe(db, ben, id)!.ingredients[1].food).toStrictEqual({
+			name: 'Beef mince',
+			brand: null,
+			per: 'g',
+			calories: 200
 		});
 		expect(await edit(id, ben, recipeForm())).toBe(403);
 		expect(await remove(id, ben)).toBe(403);

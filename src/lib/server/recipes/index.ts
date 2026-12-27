@@ -7,7 +7,7 @@ import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Db } from '../db/index.ts';
 import { recipeIngredients, recipes } from '../db/schema.ts';
-import { finder } from '../foods/finder.ts';
+import { finder, type FoodResult } from '../foods/finder.ts';
 import { ingredientSources } from '../foods/sources.ts';
 import { foodOf, isFoodSource, linkTo } from '../log/foods.ts';
 import { readRecipes, type RecipeRow } from './source.ts';
@@ -29,32 +29,65 @@ export interface RecipeValues {
 	ingredients: z.infer<typeof ingredientsSchema>;
 }
 
+/** An ingredient. Its food is null once that no longer exists. */
+interface Ingredient<Food> {
+	amount: number;
+	food: Food | null;
+}
+
+/** All that anyone but the creator is sent about a food, which is what the recipe page shows. */
+type ShownFood = Required<Pick<FoodResult, 'name' | 'brand' | 'per' | 'calories'>>;
+
+type RecipeBase = Pick<RecipeRow, 'id' | 'name' | 'portions' | 'cookedWeight'> &
+	Omit<ReturnType<typeof readRecipes>[number], 'recipe' | 'ingredients'>;
+
+/** A recipe as its creator gets it, with each whole food, because editing needs them. */
+export type OwnRecipe = RecipeBase & { mine: true; ingredients: Ingredient<FoodResult>[] };
+
+export type Recipe =
+	OwnRecipe | (RecipeBase & { mine: false; ingredients: Ingredient<ShownFood>[] });
+
 /**
  * A recipe as the person sees it. The numbers are its creator's, and the ingredients' names are
- * the reader's own, so that one person's fix to a name stays private.
+ * the reader's own, so that one person's fix to a name stays private. A food's other values can
+ * be private fixes too, so only the creator is sent those (ADR 0019).
  */
-function shown(db: Db, userId: number, rows: RecipeRow[]) {
+function shown(db: Db, userId: number, rows: RecipeRow[]): Recipe[] {
 	const find = finder(db, userId, ingredientSources, { kept: true });
-	return readRecipes(db, rows, ingredientSources).map(
-		({ recipe, ingredients, weight, portionWeight, totals, per100 }) => ({
+	const nameOf = (food: FoodResult) => find(food.source, food.id)?.name ?? food.name;
+	return readRecipes(db, rows, ingredientSources).map(({ recipe, ingredients, ...nutrition }) => {
+		const base = {
 			id: recipe.id,
 			name: recipe.name,
 			portions: recipe.portions,
 			cookedWeight: recipe.cookedWeight,
-			mine: recipe.createdBy === userId,
-			weight,
-			portionWeight,
-			totals,
-			per100,
+			...nutrition
+		};
+		if (recipe.createdBy === userId) {
+			return {
+				...base,
+				mine: true,
+				ingredients: ingredients.map(({ amount, food }) => ({
+					amount,
+					food: food && { ...food, name: nameOf(food) }
+				}))
+			};
+		}
+		return {
+			...base,
+			mine: false,
 			ingredients: ingredients.map(({ amount, food }) => ({
 				amount,
-				food: food && { ...food, name: find(food.source, food.id)?.name ?? food.name }
+				food: food && {
+					name: nameOf(food),
+					brand: food.brand ?? null,
+					per: food.per,
+					calories: food.calories
+				}
 			}))
-		})
-	);
+		};
+	});
 }
-
-export type Recipe = ReturnType<typeof shown>[number];
 
 /** Every recipe on the install, by name. */
 export function listRecipes(db: Db, userId: number): Recipe[] {
