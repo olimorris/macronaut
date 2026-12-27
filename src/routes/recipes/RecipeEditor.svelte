@@ -3,7 +3,7 @@
 	import { untrack } from 'svelte';
 	import type { PageRouteId } from '$app/types';
 	import type { FoodResult } from '#lib/server/foods/search.ts';
-	import type { Recipe } from '#lib/server/recipes/index.ts';
+	import type { OwnRecipe } from '#lib/server/recipes/index.ts';
 	import AmountPanel from '#lib/ui/AmountPanel.svelte';
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
@@ -22,7 +22,7 @@
 	interface Props {
 		title: string;
 		/** The recipe being changed. */
-		recipe?: Recipe;
+		recipe?: OwnRecipe;
 		/** Where closing goes. */
 		back: string;
 		/** Why the last save was refused. */
