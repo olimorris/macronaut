@@ -350,6 +350,19 @@ describe('weight codes', () => {
 		expect(await show()).not.toContain('macronaut_');
 	});
 
+	test('the prompt says it has the weight code in it, and what someone with it can do', async () => {
+		const body = await showScalePage(await makeCode());
+		const section = body
+			.split('<section')
+			.find((part) => part.includes('Set it up with a prompt'))!
+			.split('</section>')[0];
+		// Not the prompt itself, or its button.
+		const said = section.replace(/<(pre|button)\b.*?<\/\1>/gs, '').replace(/\s+/g, ' ');
+
+		expect(said).toMatch(/contains your weight code/i);
+		expect(said).toMatch(/who(m|ever)\b[^.]*can add weights/i);
+	});
+
 	test.each(['Ann', 'Ann "the \\ scale" O\'Neil', '{{Weight}} <<<x>>>'])(
 		'the prompt comes before the separate values and has each of them, for the username %s',
 		async (username) => {

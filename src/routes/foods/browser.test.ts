@@ -1,4 +1,5 @@
-import { afterAll, beforeEach, expect, test, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { afterAll, beforeEach, expect, onTestFinished, test, vi } from 'vitest';
 import {
 	ann,
 	db,
@@ -17,8 +18,8 @@ import {
 	today,
 	use
 } from '#lib/offline/testing.ts';
-import { createdFoods, offFoods, savedMeals } from '#lib/server/db/schema.ts';
-import { createFood } from '#lib/server/foods/manage.ts';
+import { createdFoods, offFixes, offFoods, savedMeals } from '#lib/server/db/schema.ts';
+import { createFood, saveFix } from '#lib/server/foods/manage.ts';
 import { saveMeal } from '#lib/server/meals/index.ts';
 import { UNKNOWN } from '#lib/server/open-food-facts/testing.ts';
 
@@ -100,6 +101,24 @@ test('the search box filters the list as someone types, and says when nothing ma
 	await see('Nothing matches "BRULEE crx"');
 	expect(await text()).not.toContain('Crème');
 	expect(site.requests.join()).not.toContain('?/search');
+});
+
+test('the Open Food Facts credit goes when a search finds none of the fixed foods', async () => {
+	food('Granola');
+	const crisps = { barcode: '5012345678900', name: 'Crisps', per: 'g' } as const;
+	const { id } = db.insert(offFoods).values(crisps).returning().get();
+	onTestFinished(() => {
+		db.delete(offFixes).where(eq(offFixes.foodId, id)).run();
+		db.delete(offFoods).where(eq(offFoods.id, id)).run();
+	});
+	saveFix(db, ann, id, { ...NO_VALUES, name: 'Crisps', per: 'g' });
+	await open('/foods');
+	await see('Contains information from');
+
+	await page.type('.search input', 'granola');
+	await gone('Crisps');
+	expect(await text()).toContain('Granola');
+	expect(await text()).not.toContain('Contains information from');
 });
 
 test('a saved meal made from Foods can be logged once the connection drops', async () => {
