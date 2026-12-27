@@ -233,18 +233,19 @@
 	/** Whether its calories are shown with a +. */
 	const hasGap = (meal: MealToLog) => !meal.broken && meal.calories.incomplete && !allUnknown(meal);
 
-	function mealDetail(meal: MealToLog) {
+	function mealDetail(meal: MealToLog): Row['detail'] {
 		const { broken, toLog, calories } = meal;
 		if (broken) return 'Has a food that no longer exists';
 		const names = toLog.map(({ values }) => values.name ?? 'typed-in calories').join(', ');
 		if (allUnknown(meal)) return `${names}. ${kcal(null)}`;
-		return `${names}. ${whole(calories.value)}${hasGap(meal) ? '+' : ''} kcal`;
+		const total = `${names}. ${whole(calories.value)}`;
+		return hasGap(meal) ? [total, ' kcal'] : `${total} kcal`;
 	}
 
 	interface Row {
 		key: string;
 		name: string;
-		detail: string;
+		detail: string | [string, string];
 		open?: () => void;
 		add: (row: string) => void;
 	}

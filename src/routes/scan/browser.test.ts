@@ -47,6 +47,9 @@ beforeEach(() => {
 	db.insert(offServings).values({ foodId: id, name: '1 serving', multiplier: 0.3 }).run();
 });
 
+/** The hidden "or more" is on its own line in `innerText`. */
+const seeTotal = (words: string) =>
+	vi.waitFor(async () => expect((await text()).replace(/\s+/g, ' ')).toContain(words), SOON);
 const field = '.sheet input[inputmode="numeric"]';
 const button = (name: string) => `.screen ::-p-aria([name="${name}"][role="button"])`;
 const has = async (selector: string) => (await page.$(selector)) !== null;
@@ -117,7 +120,7 @@ test('unknown calories are never 0, and foods for different meals say which', as
 	await press('.sheet input[value="dinner"]');
 	await add('dinner');
 	await see('2 added\n');
-	await see('150+ kcal');
+	await seeTotal('150+ or more kcal');
 	await see('+ means');
 	expect(await list()).toEqual([
 		'Pringles Onion\n30 g, 150 kcal, dinner',

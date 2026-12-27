@@ -3,11 +3,12 @@
 	import type { PageRouteId } from '$app/types';
 	import type { Snippet } from 'svelte';
 	import ChevronIcon from './ChevronIcon.svelte';
+	import { orMore } from './MacroBar.svelte';
 
 	interface Props {
 		title: string;
-		/** The quieter second line. */
-		detail?: string;
+		/** The quieter second line. In two parts, it has a + between them, read out as "or more". */
+		detail?: string | [before: string, after: string];
 		/** A value or button at the end of the row. */
 		end?: Snippet;
 		/** Makes the words a button. */
@@ -25,7 +26,13 @@
 	<span class="lines">
 		<span class="title">{title}</span>
 		{#if detail}
-			<span class="detail">{detail}</span>
+			<span class="detail">
+				{#if typeof detail === 'string'}
+					{detail}
+				{:else}
+					{detail[0]}{@render orMore()}{detail[1]}
+				{/if}
+			</span>
 		{/if}
 	</span>
 {/snippet}

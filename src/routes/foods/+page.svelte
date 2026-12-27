@@ -39,12 +39,13 @@
 
 	const hasGap = ({ broken, calories }: MealToLog) => !broken && calories.incomplete;
 
-	function mealDetail({ itemIds, calories, toLog, broken }: MealToLog) {
+	function mealDetail({ itemIds, calories, toLog, broken }: MealToLog): Row['detail'] {
 		if (broken) return 'Has a food that no longer exists';
 		const count = itemIds.length === 1 ? '1 item' : `${itemIds.length} items`;
 		// With nothing known, the total is 0 and says nothing.
 		if (toLog.every(({ values }) => values.calories === null)) return `${count}, ${kcal(null)}`;
-		return `${count}, ${whole(calories.value)}${calories.incomplete ? '+' : ''} kcal`;
+		const total = `${count}, ${whole(calories.value)}`;
+		return calories.incomplete ? [total, ' kcal'] : `${total} kcal`;
 	}
 
 	const recipeDetail = (recipe: Recipe) =>
@@ -53,7 +54,7 @@
 	interface Row {
 		href: PageRouteId;
 		name: string;
-		detail: string;
+		detail: string | [string, string];
 	}
 
 	const foodRow = (food: (typeof data.created)[number]): Row => ({

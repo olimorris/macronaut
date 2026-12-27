@@ -11,6 +11,7 @@
 	import Button from './Button.svelte';
 	import Card from './Card.svelte';
 	import CloseIcon from './CloseIcon.svelte';
+	import { whole } from './format.ts';
 	import ListRow from './ListRow.svelte';
 	import { addToLog } from './log.svelte.ts';
 	import { MEAL_LABELS, mealAt, type Meal } from './meals.ts';
@@ -49,10 +50,18 @@
 
 	let query = $derived(`?day=${day}${meal ? `&meal=${meal}` : ''}`);
 
-	function detail({ itemIds, calories, broken }: MealToLog) {
+	const allUnknown = ({ toLog }: MealToLog) =>
+		toLog.every(({ values }) => values.calories === null);
+	/** Whether its calories are shown with a +. */
+	const hasGap = (meal: MealToLog) => !meal.broken && meal.calories.incomplete && !allUnknown(meal);
+
+	function detail(meal: MealToLog): string | [string, string] {
+		const { itemIds, calories, broken } = meal;
 		if (broken) return 'Has a food that no longer exists';
 		const count = itemIds.length === 1 ? '1 item' : `${itemIds.length} items`;
-		return `${count}, ${kcal(calories.value)}${calories.incomplete ? ', incomplete' : ''}`;
+		if (allUnknown(meal)) return `${count}, ${kcal(null)}`;
+		const total = `${count}, ${whole(calories.value)}`;
+		return hasGap(meal) ? [total, ' kcal'] : `${total} kcal`;
 	}
 
 	async function add({ id, name, itemIds, toLog }: MealToLog) {
@@ -117,6 +126,9 @@
 				</li>
 			{/each}
 		</Card>
+		{#if meals.some(hasGap)}
+			<p class="small">+ means a food's calories are unknown, so the total may be higher.</p>
+		{/if}
 	{/if}
 </div>
 
@@ -132,5 +144,9 @@
 	p {
 		margin: 0;
 		color: var(--color-quiet);
+	}
+
+	.small {
+		font-size: var(--text-second);
 	}
 </style>

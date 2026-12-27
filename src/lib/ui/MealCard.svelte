@@ -11,6 +11,7 @@
 	import { isFolded, toggleFolded } from './folded-meals.svelte.ts';
 	import { whole } from './format.ts';
 	import Icon from './Icon.svelte';
+	import { orMore } from './MacroBar.svelte';
 	import PlusIcon from './PlusIcon.svelte';
 	import { quantity } from './portion.ts';
 	import type { createSwipe } from './swipe.svelte.ts';
@@ -75,8 +76,10 @@
 		</h2>
 		{#if entries.length > 0}
 			<p class="total">
-				<strong>{whole(meal.calories.value)}</strong>{meal.calories.incomplete ? '+' : ''}
-				<small>kcal{meal.calories.incomplete ? ', incomplete' : ''}</small>
+				<strong>
+					{whole(meal.calories.value)}
+				</strong>{#if meal.calories.incomplete}{@render orMore()}{/if}
+				<small>kcal</small>
 			</p>
 		{:else if meal.copy.length > 0}
 			{#if offline}

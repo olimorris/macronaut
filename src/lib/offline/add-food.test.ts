@@ -43,6 +43,9 @@ const stored = (entries: object[]) =>
 	}, SOON);
 const gone = (words: string) =>
 	vi.waitFor(async () => expect(await text()).not.toContain(words), SOON);
+/** The hidden "or more" is on its own line in `innerText`. */
+const seeTotal = (words: string) =>
+	vi.waitFor(async () => expect((await text()).replace(/\s+/g, ' ')).toContain(words), SOON);
 const pathname = () => new URL(page.url()).pathname;
 const tab = (name: string) => press(`::-p-aria([name="${name}"][role="radio"])`);
 const typeQuery = (words: string) => page.type('.search input', words);
@@ -111,7 +114,7 @@ test('+ on a saved meal adds every food in it, and Undo removes them all', async
 	await open('/add?meal=lunch');
 	await tab('Saved meals');
 	await see('Oat milk, Juice. 125 kcal');
-	await see('Oat milk, Chutney. 50+ kcal');
+	await seeTotal('Oat milk, Chutney. 50+ or more kcal');
 	await see('+ means');
 
 	await press('button[aria-label="Add Usual"]');
@@ -142,9 +145,48 @@ test('the note about + shows only when a meal has some calories known and some n
 	saveMeal(db, ann, { name: 'With a gap', items: [drink(milk, 100), chutney] });
 	await open('/add?meal=lunch');
 	await tab('Saved meals');
-	await see('50+ kcal');
+	await seeTotal('50+ or more kcal');
 	await see('+ means');
 });
+
+/** Each offline saved meal's second line: what's shown, and what a screen reader hears. */
+const details = () =>
+	page.$$eval('main li .detail', (all) =>
+		all.map((one) => {
+			const heard = one.cloneNode(true) as Element;
+			heard.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => hidden.remove());
+			return [one, heard].map((each) => each.textContent!.replace(/\s+/g, ' ').trim());
+		})
+	);
+
+test.each([false, true])(
+	'offline, Saved meals explains the + only when a meal has one (%s)',
+	async (withGap) => {
+		const values = { calories: null, protein: null, carbs: null, fat: null, saturatedFat: null };
+		const others = { sugar: null, fibre: null, salt: null, alcohol: null, caffeine: null };
+		const unknown = { name: 'Chutney', amount: null, amountUnit: null, isEstimate: false };
+		const chutney = { kind: 'typed' as const, ...unknown, ...values, ...others };
+		const milk = eatOften(ann, 'Oat milk');
+		saveMeal(db, ann, { name: 'All unknown', items: [chutney] });
+		saveMeal(db, ann, { name: 'Known', items: [drink(milk, 100)] });
+		if (withGap) saveMeal(db, ann, { name: 'With a gap', items: [drink(milk, 100), chutney] });
+		await use();
+		await site.set('stopped');
+		await reopen('/meals?meal=lunch');
+		await see('All unknown');
+
+		const rows = await details();
+		expect(rows).toHaveLength(withGap ? 3 : 2);
+		expect(rows).toContainEqual(['1 item, Calories unknown', '1 item, Calories unknown']);
+		expect(rows).toContainEqual(['1 item, 50 kcal', '1 item, 50 kcal']);
+		if (withGap) {
+			expect(rows).toContainEqual(['2 items, 50+ or more kcal', '2 items, 50 or more kcal']);
+			await see("+ means a food's calories are unknown, so the total may be higher.");
+		} else {
+			expect(await text()).not.toContain('+ means');
+		}
+	}
+);
 
 test("a saved meal with a food that's gone says so, and + adds nothing", async () => {
 	const milk = eatOften(ann, 'Oat milk');

@@ -21,6 +21,7 @@
 	import { whole } from '#lib/ui/format.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import ListRow from '#lib/ui/ListRow.svelte';
+	import { orMore } from '#lib/ui/MacroBar.svelte';
 	import { MEAL_LABELS } from '#lib/ui/meals.ts';
 	import { total } from '#lib/ui/nutrition.ts';
 	import { kcal } from '#lib/ui/portion.ts';
@@ -44,7 +45,11 @@
 	<div class="title">
 		<h2 id="added">{added.length} added{oneMeal ? ` to ${inWords(added[0].meal)}` : ''}</h2>
 		<strong>
-			{allUnknown ? kcal(null) : `${whole(calories.value)}${calories.incomplete ? '+' : ''} kcal`}
+			{#if allUnknown}
+				{kcal(null)}
+			{:else}
+				{whole(calories.value)}{#if calories.incomplete}{@render orMore()}{/if} kcal
+			{/if}
 		</strong>
 	</div>
 	<ul>
