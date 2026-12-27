@@ -29,7 +29,7 @@
 	/** Null until the device has picked one, unless the address says. */
 	let meal = $state<Meal | null>(untrack(() => data.meal));
 
-	/** What's going on. All but `scan` and `looking` have the sheet to themselves. */
+	/** What's going on. `create` has the whole screen. The rest, but for `scan` and `looking`, have the sheet to themselves. */
 	let view = $state.raw<
 		| { name: 'scan' }
 		| { name: 'looking' }
@@ -39,7 +39,7 @@
 		| { name: 'create'; barcode: string }
 		| { name: 'calories'; barcode: string }
 	>({ name: 'scan' });
-	let screen: HTMLElement;
+	let screen = $state<HTMLElement>();
 	let form = $state<HTMLFormElement>();
 	/** The barcode field was asked for. It's always there without a camera. */
 	let typing = $state(false);
@@ -171,7 +171,7 @@
 		said = `Added ${what} to ${MEAL_LABELS[to].toLowerCase()}`;
 		scanAgain();
 		// Back up to the camera, ready for the next packet. Open on its side, only this half scrolls.
-		screen.scrollIntoView({ block: 'start' });
+		screen?.scrollIntoView({ block: 'start' });
 	}
 
 	/** `food` is the one that was found, with any newer values from refreshing it. */
@@ -238,156 +238,157 @@
 {/snippet}
 
 <SplitDay summary={data.summary} account={data.account} route="/scan" {meal}>
-	<div class={['screen', view.name]} bind:this={screen}>
-		<h1 class="visually-hidden">Scan a barcode</h1>
-		<!-- Always here, because screen readers only announce changes to a region they know about. -->
-		<p class="visually-hidden" role="status">
-			{view.name === 'looking' ? 'Looking it up…' : said}
-		</p>
+	{#if view.name === 'create'}
+		<FoodForm
+			title="Create a food"
+			about="Everyone on this server can find it. Only you can edit it."
+			back={scanAgain}
+			action="{resolve('/add')}?/create"
+			barcode={view.barcode}
+			submit="Save food"
+			onsaved={(saved) => {
+				if (view.name !== 'create') return;
+				const { barcode } = view;
+				view = { name: 'found', barcode, food: saved.food as FoodResult };
+			}}
+		/>
+	{:else}
+		<div class={['screen', view.name]} bind:this={screen}>
+			<h1 class="visually-hidden">Scan a barcode</h1>
+			<!-- Always here, because screen readers only announce changes to a region they know about. -->
+			<p class="visually-hidden" role="status">
+				{view.name === 'looking' ? 'Looking it up…' : said}
+			</p>
 
-		<div class={['camera', { full: scanning && !fieldOpen && added.length === 0 }]}>
-			{#if !noCamera && view.name !== 'create'}
-				<Camera
-					bind:this={camera}
-					bind:torch
-					{gate}
-					found={view.name === 'found'}
-					reading={view.name === 'scan' && !problem}
-					onread={lookUp}
-					onproblem={(why) => (noCamera = why)}
-				/>
-			{/if}
-
-			<div class="bar">
-				{#if !scanning || (typing && !noCamera)}
-					<Button variant="round" label="Back to scanning" onclick={scanAgain}>
-						<Icon name="left" size={22} />
-					</Button>
-				{:else}
-					<Button variant="round" label="Back to add food" href="/add" query={back}>
-						<Icon name="left" size={22} />
-					</Button>
+			<div class={['camera', { full: scanning && !fieldOpen && added.length === 0 }]}>
+				{#if !noCamera}
+					<Camera
+						bind:this={camera}
+						bind:torch
+						{gate}
+						found={view.name === 'found'}
+						reading={view.name === 'scan' && !problem}
+						onread={lookUp}
+						onproblem={(why) => (noCamera = why)}
+					/>
 				{/if}
-				<div class="meal">
-					{#if scanning && !noCamera}<AddMealPicker bind:meal />{/if}
-				</div>
-				{#if torch !== null}
-					<Button
-						variant="round"
-						label="Torch"
-						aria-pressed={torch}
-						onclick={() => camera?.setTorch(!torch)}
-					>
-						<ScanIcon name="torch" />
-					</Button>
-				{/if}
-			</div>
 
-			{#if scanning}
-				{#if noCamera}
-					<div class={['blocked', { short: added.length > 0 }]} role="alert">
-						<Icon name="warning" size={20} />
-						<h2>{noCamera.title}</h2>
-						<p>{noCamera.detail}</p>
+				<div class="bar">
+					{#if !scanning || (typing && !noCamera)}
+						<Button variant="round" label="Back to scanning" onclick={scanAgain}>
+							<Icon name="left" size={22} />
+						</Button>
+					{:else}
+						<Button variant="round" label="Back to add food" href="/add" query={back}>
+							<Icon name="left" size={22} />
+						</Button>
+					{/if}
+					<div class="meal">
+						{#if scanning && !noCamera}<AddMealPicker bind:meal />{/if}
 					</div>
-				{:else}
-					<div class="over">
-						{#if view.name === 'looking'}
-							<p>Looking it up…</p>
-						{:else if !problem}
-							<p>Point at {added.length > 0 ? 'the next' : 'a'} barcode</p>
-						{/if}
-						{#if !fieldOpen && added.length === 0}
-							<Button
-								variant="outlined"
-								size="large"
-								disabled={view.name === 'looking'}
-								onclick={openField}
-							>
-								<ScanIcon name="keyboard" size={20} />
-								Type the barcode
-							</Button>
-						{/if}
-					</div>
-				{/if}
-			{/if}
-		</div>
-
-		{#if !scanning}
-			<!-- Focused, because what had the focus has gone. -->
-			{#key view.name}
-				<section
-					class="sheet"
-					aria-label="Scanned barcode"
-					tabindex="-1"
-					{@attach (sheet) => sheet.focus({ preventScroll: true })}
-				>
-					{#if view.name === 'found' && meal}
-						<AmountPanel
-							sheet
-							food={view.food}
-							last={view.amount}
-							bind:meal={() => meal!, (picked) => (meal = picked)}
-							{back}
-							onadd={add}
-						/>
-					{:else if view.name === 'create'}
-						<FoodForm
-							action="{resolve('/add')}?/create"
-							barcode={view.barcode}
-							submit="Save food"
-							onsaved={(saved) => {
-								if (view.name !== 'create') return;
-								const { barcode } = view;
-								view = { name: 'found', barcode, food: saved.food as FoodResult };
-							}}
+					{#if torch !== null}
+						<Button
+							variant="round"
+							label="Torch"
+							aria-pressed={torch}
+							onclick={() => camera?.setTorch(!torch)}
 						>
-							{#snippet heading()}
-								<h2>Create a food</h2>
-							{/snippet}
-						</FoodForm>
-					{:else if view.name === 'calories' && meal}
-						<DirectEntry {meal} onadd={addTyped} />
-					{:else if view.name === 'missing'}
-						<h2>We don't know this one</h2>
-						<p role="alert">
-							Nobody here has added {view.barcode}, and Open Food Facts doesn't have it. Create it
-							from the label, and the next scan will find it.
-						</p>
-						<Button size="large" onclick={() => instead('create')}>Create a food</Button>
-						<div class="two">
-							<Button variant="outlined" size="large" onclick={scanAgain}>Scan again</Button>
-							<Button
-								variant="outlined"
-								size="large"
-								disabled={meal === null}
-								onclick={() => instead('calories')}
-							>
-								Type calories
-							</Button>
+							<ScanIcon name="torch" />
+						</Button>
+					{/if}
+				</div>
+
+				{#if scanning}
+					{#if noCamera}
+						<div class={['blocked', { short: added.length > 0 }]} role="alert">
+							<Icon name="warning" size={20} />
+							<h2>{noCamera.title}</h2>
+							<p>{noCamera.detail}</p>
+						</div>
+					{:else}
+						<div class="over">
+							{#if view.name === 'looking'}
+								<p>Looking it up…</p>
+							{:else if !problem}
+								<p>Point at {added.length > 0 ? 'the next' : 'a'} barcode</p>
+							{/if}
+							{#if !fieldOpen && added.length === 0}
+								<Button
+									variant="outlined"
+									size="large"
+									disabled={view.name === 'looking'}
+									onclick={openField}
+								>
+									<ScanIcon name="keyboard" size={20} />
+									Type the barcode
+								</Button>
+							{/if}
 						</div>
 					{/if}
-				</section>
-			{/key}
-		{:else if fieldOpen || added.length > 0}
-			<div class="sheet with-foot">
-				{#if added.length > 0}
-					<SessionList {added} onundo={undo} />
-				{/if}
-				{#if fieldOpen}
-					{@render barcodeForm()}
-				{:else}
-					<div class="foot">
-						<Button variant="outlined" size="large" onclick={openField}>
-							<ScanIcon name="keyboard" size={20} />
-							Type it
-						</Button>
-						<Button size="large" href="/" query={toDay}>Done</Button>
-					</div>
 				{/if}
 			</div>
-		{/if}
-	</div>
+
+			{#if !scanning}
+				<!-- Focused, because what had the focus has gone. -->
+				{#key view.name}
+					<section
+						class="sheet"
+						aria-label="Scanned barcode"
+						tabindex="-1"
+						{@attach (sheet) => sheet.focus({ preventScroll: true })}
+					>
+						{#if view.name === 'found' && meal}
+							<AmountPanel
+								sheet
+								food={view.food}
+								last={view.amount}
+								bind:meal={() => meal!, (picked) => (meal = picked)}
+								{back}
+								onadd={add}
+							/>
+						{:else if view.name === 'calories' && meal}
+							<DirectEntry {meal} onadd={addTyped} />
+						{:else if view.name === 'missing'}
+							<h2>We don't know this one</h2>
+							<p role="alert">
+								Nobody here has added {view.barcode}, and Open Food Facts doesn't have it. Create it
+								from the label, and the next scan will find it.
+							</p>
+							<Button size="large" onclick={() => instead('create')}>Create a food</Button>
+							<div class="two">
+								<Button variant="outlined" size="large" onclick={scanAgain}>Scan again</Button>
+								<Button
+									variant="outlined"
+									size="large"
+									disabled={meal === null}
+									onclick={() => instead('calories')}
+								>
+									Type calories
+								</Button>
+							</div>
+						{/if}
+					</section>
+				{/key}
+			{:else if fieldOpen || added.length > 0}
+				<div class="sheet with-foot">
+					{#if added.length > 0}
+						<SessionList {added} onundo={undo} />
+					{/if}
+					{#if fieldOpen}
+						{@render barcodeForm()}
+					{:else}
+						<div class="foot">
+							<Button variant="outlined" size="large" onclick={openField}>
+								<ScanIcon name="keyboard" size={20} />
+								Type it
+							</Button>
+							<Button size="large" href="/" query={toDay}>Done</Button>
+						</div>
+					{/if}
+				</div>
+			{/if}
+		</div>
+	{/if}
 </SplitDay>
 
 <Notice />
@@ -446,12 +447,6 @@
 
 	.found .camera {
 		--frame-at: 57%;
-	}
-
-	.create .camera {
-		flex: none;
-		min-height: 0;
-		padding-bottom: calc(var(--radius-panel) + var(--space-1-5));
 	}
 
 	.bar {
@@ -557,10 +552,6 @@
 		outline: none;
 	}
 
-	.create .sheet {
-		flex: 1;
-	}
-
 	.with-foot {
 		padding-bottom: 0;
 	}
@@ -641,10 +632,6 @@
 
 		:global(:where(:root:not([data-layout='split']))) .camera.full {
 			min-height: 32rem;
-		}
-
-		:global(:where(:root:not([data-layout='split']))) .create .camera {
-			min-height: 0;
 		}
 
 		:global(:where(:root:not([data-layout='split']))) .blocked {

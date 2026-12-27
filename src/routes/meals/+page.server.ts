@@ -1,14 +1,8 @@
-import { getDb } from '#lib/server/db/index.ts';
-import { mealsToLog } from '#lib/server/meals/index.ts';
-import { context } from './context.ts';
+import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ locals, cookies, url }) => {
-	const db = getDb();
-	const userId = locals.user!.id;
-	return {
-		account: String(userId),
-		...context(db, userId, cookies, url),
-		meals: mealsToLog(db, userId)
-	};
-};
+/**
+ * Saved meals are in Foods. Without a connection this address still works, and shows
+ * `SavedMeals.svelte`, which logs the ones on the device.
+ */
+export const load: PageServerLoad = () => redirect(307, '/foods?show=meals');

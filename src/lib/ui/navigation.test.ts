@@ -37,7 +37,7 @@ afterEach(() => {
 test.each([
 	['bottom bar', ['Today', 'Foods', 'Add food', 'Scan', 'Settings']],
 	['side strip', ['Today', 'Scan', 'Add food']],
-	['sidebar', ['Add food', 'Today', 'Foods', 'Recipes', 'Weight', 'Settings']]
+	['sidebar', ['Add food', 'Today', 'Foods', 'Weight', 'Settings']]
 ] as const)('the %s has the same links on every page, in order', (place, expected) => {
 	for (const current of ['/', '/foods', '/settings', '/weight']) {
 		expect(names(place, current)).toEqual(expected);

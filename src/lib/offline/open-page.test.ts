@@ -127,8 +127,13 @@ test('a saved meal added as the connection drops waits on the device', async () 
 	await page.type('input[name="name"]', 'Usual breakfast');
 	await press('button[form="meal"]');
 	await see('Usual breakfast');
+	await open('/add?meal=breakfast');
+	await press('::-p-aria([name="Saved meals"][role="radio"])');
+	await page.waitForSelector('button[aria-label="Add Usual breakfast"]');
 	await site.set(502);
 	await press('button[aria-label="Add Usual breakfast"]');
+	await see('Added Usual breakfast to breakfast');
+	await press('header a[aria-label="Close"]');
 
 	await see('1 waiting to send');
 	await see("You're offline");

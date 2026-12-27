@@ -17,7 +17,6 @@
 	import BarcodeIcon from './BarcodeIcon.svelte';
 	import Button from './Button.svelte';
 	import Card from './Card.svelte';
-	import ChevronIcon from './ChevronIcon.svelte';
 	import CloseIcon from './CloseIcon.svelte';
 	import DirectEntry from './DirectEntry.svelte';
 	import { foodName } from './food-name.ts';
@@ -331,29 +330,17 @@
 	{/if}
 {/snippet}
 
-<div class="screen">
-	{#if open === 'create'}
-		<div>
-			<!-- Focused, because what had the focus has gone. -->
-			<Button
-				variant="round"
-				label="Back to add food"
-				onclick={() => show(null)}
-				{@attach (button: HTMLElement) => button.focus()}
-			>
-				<ChevronIcon direction="left" size={24} />
-			</Button>
-		</div>
-		<FoodForm
-			action="?/create"
-			submit="Save food"
-			onsaved={(saved) => show({ food: saved.food as FoodResult })}
-		>
-			{#snippet heading()}
-				<h2 class="form-title">Create a food</h2>
-			{/snippet}
-		</FoodForm>
-	{:else}
+{#if open === 'create'}
+	<FoodForm
+		title="Create a food"
+		about="Everyone on this server can find it. Only you can edit it."
+		back={() => show(null)}
+		action="?/create"
+		submit="Save food"
+		onsaved={(saved) => show({ food: saved.food as FoodResult })}
+	/>
+{:else}
+	<div class="screen">
 		<header>
 			<h1><AddMealPicker bind:meal /></h1>
 			<Button variant="round" label="Close" href="/" query={toDay}><CloseIcon /></Button>
@@ -427,8 +414,8 @@
 				onclose={() => show(null)}
 			/>
 		{/if}
-	{/if}
-</div>
+	</div>
+{/if}
 
 <style>
 	.screen {
@@ -460,10 +447,6 @@
 	h2 {
 		margin-top: var(--space-1);
 		font-weight: 700;
-	}
-
-	.form-title {
-		font-size: var(--text-heading);
 	}
 
 	p {

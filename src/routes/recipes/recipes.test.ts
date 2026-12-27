@@ -24,6 +24,7 @@ import RecipeEditor from './RecipeEditor.svelte';
 import RecipePage from './[id]/+page.svelte';
 import { actions as editActions, load as loadEdit } from './[id]/edit/+page.server.ts';
 import { actions as newActions } from './new/+page.server.ts';
+import NewRecipePage from './new/+page.svelte';
 import AmountPanel from '#lib/ui/AmountPanel.svelte';
 
 let db: Db;
@@ -357,7 +358,7 @@ describe('sharing', () => {
 			items: [{ kind: 'food', source: 'recipe', foodId: id, amount: 225 }]
 		});
 
-		expect(await remove(id, ann)).toBe('/recipes');
+		expect(await remove(id, ann)).toBe('/foods?show=recipes');
 
 		expect(found()).toBeUndefined();
 		expect(listRecipes(db, ann)).toEqual([]);
@@ -455,6 +456,19 @@ describe('entries already logged stay as they are', () => {
 
 		expect(logged()).toEqual(before);
 	});
+});
+
+test('closing a recipe or a new one goes to Foods on Recipes', async () => {
+	const id = await chilli();
+	const data = await loadRecipe(event(ann, `/recipes/${id}`, { id: `${id}` }));
+	const props = { data: data as never, form: null };
+
+	for (const { body } of [
+		render(RecipePage, { props }),
+		render(NewRecipePage, { props: { form: null } as never })
+	]) {
+		expect(body).toMatch(/<a aria-label="Close" href="\/foods\?show=recipes"/);
+	}
 });
 
 test('once logged, it shows in "Often at" with the recipe as it is now', async () => {

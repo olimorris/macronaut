@@ -9,17 +9,23 @@ import {
 	createdServings,
 	offFixes,
 	offFoods,
+	offServings,
 	users
 } from '#lib/server/db/schema.ts';
 import { addUser } from '#lib/server/db/testing.ts';
 import { readFood } from '#lib/server/foods/form.ts';
 import { searchFoods } from '#lib/server/foods/search.ts';
 import { entriesForDay } from '#lib/server/log/entries.ts';
+import { saveMeal } from '#lib/server/meals/index.ts';
+import { saveRecipe } from '#lib/server/recipes/index.ts';
 import AmountPanel from '#lib/ui/AmountPanel.svelte';
 import { actions as addActions, load as addLoad } from '../add/+page.server.ts';
 import { actions, load } from './[source]/[id]/+page.server.ts';
+import { load as mealsLoad } from '../meals/+page.server.ts';
+import { load as recipesLoad } from '../recipes/+page.server.ts';
 import { load as listLoad } from './+page.server.ts';
 import Page from './+page.svelte';
+import EditPage from './[source]/[id]/+page.svelte';
 import { actions as newActions } from './new/+page.server.ts';
 
 let db: Db;
@@ -32,10 +38,15 @@ vi.mock(import('#lib/server/db/index.ts'), async (original) => ({
 	getDb: () => db
 }));
 
+/** The address the Foods page is at. */
+const at = vi.hoisted(() => ({ url: new URL('http://localhost/foods') }));
+vi.mock('$app/state', () => ({ page: at }));
+
 const TODAY = '2026-12-26';
 
 beforeEach(() => {
 	db = openDatabase(':memory:');
+	at.url = new URL('http://localhost/foods');
 	ann = addUser(db);
 	ben = addUser(db);
 	bar = db
@@ -108,6 +119,23 @@ const found = (name: string, userId = ann) => searchFoods(db, userId, name)[0];
 
 const list = async (userId = ann) =>
 	(await listLoad(event(userId, '/foods'))) as Awaited<ReturnType<typeof listLoad>> & object;
+
+/** Each row of the Foods page: where it goes, and what it says. */
+const rows = (body: string) =>
+	[...body.matchAll(/<a class="words[^"]*" href="([^"]*)">(.*?)<\/a>/gs)].map(
+		([, href, inside]) => ({ href, says: plain(inside) })
+	);
+const plain = (html: string) =>
+	html
+		.replace(/<!--.*?-->|<[^>]*>/gs, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
+
+/** The Foods page as Ann sees it, at an address such as `?show=meals`. */
+async function foodsPage(search = '', userId = ann) {
+	at.url = new URL(`http://localhost/foods${search}`);
+	return render(Page, { props: { data: (await list(userId)) as never } }).body;
+}
 
 /** What the fix form sends when nothing has been typed: the food's values as it shows them. */
 const asShown = { name: 'Oat bar', per: 'g', calories: '450', sugar: '20', salt: '1.23' };
@@ -337,7 +365,9 @@ test('a fix never stores the brand in the name, however often it is saved', asyn
 
 	const { body } = render(Page, { props: { data: (await list()) as never } });
 	expect(body).toContain('>Oaties Oat bar<');
-	expect(body).toContain('aria-label="Edit Oaties Oat bar"');
+	expect(rows(body)).toEqual([
+		{ href: `/foods/off/${bar}`, says: 'Oaties Oat bar 410 kcal per 100 g' }
+	]);
 });
 
 test.each(['save', 'reset', 'delete'] as const)(
@@ -402,6 +432,102 @@ test('the amount panel links to changing only a food that can be changed', async
 	expect(links.every((link) => link.split('>')[0].includes('target="_blank"'))).toBe(true);
 });
 
+describe('the Foods page', () => {
+	const drink = { kind: 'food', source: 'off', amount: 200 } as const;
+	const chutney = {
+		...{ kind: 'typed', name: 'Chutney', amount: null, amountUnit: null, isEstimate: false },
+		...{ calories: null, protein: null, carbs: null, fat: null, saturatedFat: null },
+		...{ sugar: null, fibre: null, salt: null, alcohol: null, caffeine: null }
+	} as const;
+
+	test('has foods of their own and fixed ones apart, and never shows unknown as 0', async () => {
+		await create({ name: 'Mystery stew', per: 'g', calories: '' });
+		await send('save', 'off', bar, { ...asShown, calories: '400' });
+
+		const text = plain(await foodsPage());
+
+		expect(text).toMatch(/Yours Mystery stew Calories unknown Fixed by you Oat bar 400 kcal/);
+	});
+
+	test('at ?show=meals, has their own saved meals, which open to edit', async () => {
+		const meal = (name: string, items: object[], userId = ann) =>
+			(saveMeal(db, userId, { name, items: items as never }) as { id: number }).id;
+		const known = meal('Known', [{ ...drink, foodId: bar }]);
+		const partly = meal('Partly', [{ ...drink, foodId: bar }, chutney]);
+		const unknown = meal('Unknown', [chutney]);
+		meal('Not hers', [chutney], ben);
+
+		const body = await foodsPage('?show=meals');
+
+		expect(rows(body)).toEqual([
+			{ href: `/meals/${known}`, says: 'Known 1 item, 900 kcal' },
+			{ href: `/meals/${partly}`, says: 'Partly 2 items, 900+ kcal' },
+			{ href: `/meals/${unknown}`, says: 'Unknown 1 item, Calories unknown' }
+		]);
+		expect(plain(body)).toContain('+ means');
+		expect(body).toContain('href="/meals/new"');
+		expect(body).not.toContain('href="/foods/new"');
+	});
+
+	test('at ?show=recipes, has the ones they created, which open on their page', async () => {
+		const recipe = (name: string, userId: number) =>
+			saveRecipe(db, userId, {
+				...{ name, portions: 2, cookedWeight: null },
+				ingredients: [{ source: 'off', foodId: bar, amount: 400 }]
+			}) as { id: number };
+		const { id } = recipe('Flapjacks', ann);
+		recipe('Not hers', ben);
+
+		const body = await foodsPage('?show=recipes');
+
+		expect(rows(body)).toEqual([
+			{ href: `/recipes/${id}`, says: 'Flapjacks 900 kcal per portion, makes 2' }
+		]);
+		expect(body).toContain('href="/recipes/new"');
+	});
+
+	test.each([
+		['', ['Foods you create will show here.', 'that you fix will show here.']],
+		['?show=meals', ['Meals you save will show here.']],
+		['?show=recipes', ['Recipes you create will show here.']]
+	])('at "%s", empty lists say what will be there', async (search, said) => {
+		const text = plain(await foodsPage(search));
+		for (const words of said) expect(text).toContain(words);
+	});
+
+	test('the old lists lead to it', async () => {
+		expect(await answer(() => mealsLoad(event(ann, '/meals?day=2026-12-20')))).toMatchObject({
+			location: '/foods?show=meals'
+		});
+		expect(await answer(() => recipesLoad(event(ann, '/recipes')))).toMatchObject({
+			location: '/foods?show=recipes'
+		});
+	});
+});
+
+test('a new food opens on an amount of it in Add food', async () => {
+	const made = await answer(() => newActions.default(event(ann, '/foods/new', {}, sourdough)));
+
+	const { id } = db.select().from(createdFoods).get()!;
+	expect(made).toMatchObject({ status: 303, location: `/add?food=created-${id}` });
+});
+
+test('a fix shows the brand, barcode and portions, and only the rest can be typed in', async () => {
+	db.update(offFoods).set({ brand: 'Oaties', barcode: '5053990101597' }).run();
+	db.insert(offServings).values({ foodId: bar, name: 'Tube', multiplier: 1.65 }).run();
+
+	const { body } = render(EditPage, { props: { data: (await open('off', bar)) as never } });
+
+	expect(plain(body)).toMatch(/Brand Oaties Barcode 5053990101597 .*Portions Tube 165 g/);
+	const boxes = [...body.matchAll(/<input[^>]*type="text"[^>]*>/g)].map(
+		([input]) => input.match(/ name="([^"]*)"/)?.[1]
+	);
+	expect(boxes).toEqual([
+		...['name', 'calories', 'protein', 'carbs', 'sugar', 'fat', 'saturatedFat'],
+		...['fibre', 'salt', 'alcohol', 'caffeine']
+	]);
+});
+
 describe('reading the form', () => {
 	const read = (fields: Record<string, string> | [string, string][]) => {
 		const form = new FormData();
@@ -423,6 +549,26 @@ describe('reading the form', () => {
 		['a barcode with letters', { name: 'A', per: 'g', barcode: 'abc' }, 'barcode']
 	])('refuses %s', (_, fields, field) => {
 		expect(read(fields as Record<string, string>)).toHaveProperty(`problems.${field}`);
+	});
+
+	test('says what to do about each mistake, in the order of the form', () => {
+		const { problems } = read([
+			...Object.entries({ name: ' ', barcode: 'x', per: 'g', basis: 'serving', serving: '0' }),
+			...Object.entries({ calories: '5l2', fat: '-1', sugar: 'low', caffeine: 'lots' }),
+			['portion-name', '1 bar'],
+			['portion-amount', '']
+		]) as { problems: Record<string, string> };
+
+		expect(Object.entries(problems)).toEqual([
+			['name', 'Give it a name'],
+			['barcode', 'The barcode must be digits only, such as 5012345678900'],
+			['serving', 'Give the serving a size above 0, such as 30'],
+			['calories', 'Calories must be a number, such as 512'],
+			['sugar', 'Sugar must be a number, such as 4.2'],
+			['fat', 'Fat must be a number, such as 24'],
+			['caffeine', 'Caffeine must be a number, such as 32'],
+			['portion-amount-0', 'Give "1 bar" a size above 0, such as 40']
+		]);
 	});
 
 	test('refuses two portions with one name', () => {

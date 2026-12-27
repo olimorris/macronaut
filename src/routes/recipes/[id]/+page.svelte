@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import type { PageRouteId } from '$app/types';
 	import Button from '#lib/ui/Button.svelte';
+	import Card from '#lib/ui/Card.svelte';
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
 	import { foodName } from '#lib/ui/food-name.ts';
 	import { fine, whole } from '#lib/ui/format.ts';
@@ -56,13 +56,15 @@
 	<title>{recipe.name} - Macronaut</title>
 </svelte:head>
 
-<PageHeader title={recipe.name}>
-	{#snippet actions()}
-		<a class="close" href={resolve('/recipes')} aria-label="Close"><CloseIcon /></a>
-	{/snippet}
-</PageHeader>
-
 <div class="body">
+	<PageHeader title={recipe.name}>
+		{#snippet actions()}
+			<Button variant="round" label="Close" href="/foods" query="?show=recipes">
+				<CloseIcon />
+			</Button>
+		{/snippet}
+	</PageHeader>
+
 	<p>
 		Makes {fine(recipe.portions)}
 		{recipe.portions === 1 ? 'portion' : 'portions'} of {quantity(recipe.portionWeight, 'g')}.
@@ -72,45 +74,49 @@
 
 	<section aria-labelledby="ingredients">
 		<h2 id="ingredients">Ingredients</h2>
-		<div>
+		<Card as="ul" rows>
 			{#each recipe.ingredients as { food, amount }, index (index)}
-				<ListRow
-					title={food ? foodName(food) : 'A food that no longer exists'}
-					detail={food
-						? `${quantity(amount, food.per)}, ${kcal(forAmount(food.calories, amount))}`
-						: fine(amount)}
-				/>
+				<li>
+					<ListRow
+						title={food ? foodName(food) : 'A food that no longer exists'}
+						detail={food
+							? `${quantity(amount, food.per)}, ${kcal(forAmount(food.calories, amount))}`
+							: fine(amount)}
+					/>
+				</li>
 			{/each}
-		</div>
+		</Card>
 	</section>
 
 	<section aria-labelledby="nutrition">
 		<h2 id="nutrition">Nutrition</h2>
-		<table>
-			<thead>
-				<tr>
-					<td></td>
-					<th scope="col">Per portion</th>
-					<th scope="col">Per 100 g</th>
-					<th scope="col">Whole recipe</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each rows as row (row.label)}
+		<Card>
+			<table>
+				<thead>
 					<tr>
-						<th scope="row">{row.label}</th>
-						{#each row.cells as cell, column (column)}
-							<td>
-								{cell}
-								{#if row.incomplete}
-									<span>incomplete</span>
-								{/if}
-							</td>
-						{/each}
+						<td></td>
+						<th scope="col">Per portion</th>
+						<th scope="col">Per 100 g</th>
+						<th scope="col">Whole recipe</th>
 					</tr>
-				{/each}
-			</tbody>
-		</table>
+				</thead>
+				<tbody>
+					{#each rows as row (row.label)}
+						<tr>
+							<th scope="row">{row.label}</th>
+							{#each row.cells as cell, column (column)}
+								<td>
+									{cell}
+									{#if row.incomplete}
+										<span>incomplete</span>
+									{/if}
+								</td>
+							{/each}
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</Card>
 		{#if rows.some((row) => row.gaps && !row.quiet)}
 			<p>
 				Some ingredients don't give every value. An incomplete total counts only the known ones, and
@@ -133,13 +139,13 @@
 					Delete {recipe.name} for everyone? It can't be undone. Entries already logged and saved meals
 					with it stay.
 				</p>
-				<Button type="submit" size="large">Yes, delete it</Button>
+				<Button type="submit" variant="delete" size="large">Yes, delete it</Button>
 				<Button variant="outlined" size="large" onclick={() => (confirming = false)}>
 					Keep it
 				</Button>
 			</form>
 		{:else}
-			<Button variant="outlined" size="large" onclick={() => (confirming = true)}>
+			<Button variant="delete" size="large" onclick={() => (confirming = true)}>
 				Delete recipe
 			</Button>
 		{/if}
@@ -152,34 +158,24 @@
 	form {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-4);
+		gap: var(--gap-cards);
 	}
 
 	.body {
+		gap: var(--gap-sections);
+		width: 100%;
 		max-width: 32rem;
-	}
-
-	section {
-		gap: var(--space-2);
-	}
-
-	h2 {
-		font-size: var(--text-large);
-		font-weight: 600;
 	}
 
 	p {
 		margin: 0;
 		color: var(--color-quiet);
-		font-size: var(--text-base);
-		line-height: 1.4;
 		overflow-wrap: anywhere;
 	}
 
 	table {
 		width: 100%;
 		border-collapse: collapse;
-		font-size: var(--text-base);
 	}
 
 	th,
@@ -190,9 +186,13 @@
 		vertical-align: top;
 	}
 
+	tbody tr:last-child > * {
+		border-bottom: 0;
+	}
+
 	thead th {
 		color: var(--color-quiet);
-		font-size: var(--text-small);
+		font-size: var(--text-second);
 		font-weight: 500;
 	}
 
@@ -205,16 +205,15 @@
 	td span {
 		display: block;
 		color: var(--color-quiet);
-		font-size: var(--text-small);
+		font-size: var(--text-second);
 	}
 
-	.close {
-		display: grid;
-		place-items: center;
-		width: var(--tap);
-		height: var(--tap);
-		border-radius: var(--radius-pill);
-		background: var(--color-soft);
-		color: var(--color-text);
+	:global(:root[data-layout]) .body {
+		max-width: none;
+	}
+
+	/* Open on its side, it stays left of the fold. */
+	:global(:root[data-layout='split']) .body {
+		max-width: calc(50vw - var(--page-pad-left) - var(--page-side));
 	}
 </style>

@@ -1,12 +1,29 @@
 /** Reads what `FoodForm.svelte` sends. */
-import { NUTRIENTS, type Nutrition } from '../log/nutrition.ts';
+import type { Nutrient, Nutrition } from '../log/nutrition.ts';
 import { editable, parseNumber } from '../../ui/format.ts';
 import { forAmount } from '../../ui/portion.ts';
 import type { CreatedValues } from './manage.ts';
 import type { Portion } from './sources.ts';
 
-/** What's wrong, by field. A portion's fields end in its row, such as `portion-name-0`. */
+/**
+ * What's wrong, by field, in the form's order. A portion's fields end in its row, such as
+ * `portion-name-0`. Each one is also listed away from its field, so it says what it's about.
+ */
 export type Problems = Record<string, string>;
+
+/** Each value's name and a likely number, in the form's order. */
+const VALUES: Record<Nutrient, [label: string, example: string]> = {
+	calories: ['Calories', '512'],
+	protein: ['Protein', '8.5'],
+	carbs: ['Carbs', '61'],
+	sugar: ['Sugar', '4.2'],
+	fat: ['Fat', '24'],
+	saturatedFat: ['Saturated fat', '3.1'],
+	fibre: ['Fibre', '6'],
+	salt: ['Salt', '0.8'],
+	alcohol: ['Alcohol', '4'],
+	caffeine: ['Caffeine', '32']
+};
 
 /**
  * The food the form describes, or what's wrong with it. Values typed per serving are converted to
@@ -21,22 +38,28 @@ export function readFood(
 	const problems: Problems = {};
 
 	let name = field('name');
-	if (!name) problems.name = 'Enter a name.';
+	if (!name) problems.name = 'Give it a name';
 	else if (name === current?.name.trim()) name = current.name;
 
+	const barcode = field('barcode').replaceAll(' ', '');
+	if (barcode && !/^\d+$/.test(barcode)) {
+		problems.barcode = 'The barcode must be digits only, such as 5012345678900';
+	}
+
 	const per = field('per');
-	if (per !== 'g' && per !== 'ml') problems.per = 'Choose grams or millilitres.';
+	if (per !== 'g' && per !== 'ml') problems.per = 'Choose grams or millilitres';
 
 	/** How much the typed values are for. */
 	let weight = 100;
 	if (field('basis') === 'serving') {
 		const typed = parseNumber(field('serving'));
 		if (typed !== null && typed > 0) weight = typed;
-		else problems.serving = "Enter the serving's weight or volume, above 0.";
+		else problems.serving = 'Give the serving a size above 0, such as 30';
 	}
 
 	const nutrition = {} as Nutrition;
-	for (const nutrient of NUTRIENTS) {
+	for (const [key, [label, example]] of Object.entries(VALUES)) {
+		const nutrient = key as Nutrient;
 		const text = field(nutrient);
 		const known = current?.[nutrient] ?? null;
 		if (current && text === editable(forAmount(known, weight))) {
@@ -46,13 +69,10 @@ export function readFood(
 		const typed = parseNumber(text);
 		const value = typed === null ? null : (typed * 100) / weight;
 		if (value !== null && !Number.isFinite(value)) {
-			problems[nutrient] = 'Enter a number, or leave it empty.';
+			problems[nutrient] = `${label} must be a number, such as ${example}`;
 		}
 		nutrition[nutrient] = value;
 	}
-
-	const barcode = field('barcode').replaceAll(' ', '');
-	if (barcode && !/^\d+$/.test(barcode)) problems.barcode = 'A barcode is digits only.';
 
 	const amounts = form.getAll('portion-amount').map(String);
 	const portions: Portion[] = [];
@@ -62,11 +82,11 @@ export function readFood(
 		// A row left empty is one they didn't fill in.
 		if (!portion && !amount) return;
 		const size = parseNumber(amount);
-		if (!portion) problems[`portion-name-${row}`] = 'Name this portion.';
+		if (!portion) problems[`portion-name-${row}`] = `Give the ${amount} ${per} portion a name`;
 		else if (size === null || !(size > 0)) {
-			problems[`portion-amount-${row}`] = 'Enter its weight or volume, above 0.';
+			problems[`portion-amount-${row}`] = `Give "${portion}" a size above 0, such as 40`;
 		} else if (portions.some((other) => other.name === portion)) {
-			problems[`portion-name-${row}`] = 'Two portions have this name.';
+			problems[`portion-name-${row}`] = `Two portions are called "${portion}". Change one`;
 		} else portions.push({ name: portion, multiplier: size / 100 });
 	});
 

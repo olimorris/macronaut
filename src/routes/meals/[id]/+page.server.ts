@@ -17,9 +17,8 @@ export const load: PageServerLoad = (event) => ({
 	...context(getDb(), event.locals.user!.id, event.cookies, event.url)
 });
 
-function backToList({ locals, cookies, url }: RequestEvent): never {
-	const { day, meal } = context(getDb(), locals.user!.id, cookies, url);
-	redirect(303, `/meals?day=${day}${meal ? `&meal=${meal}` : ''}`);
+function goBack({ locals, cookies, url }: RequestEvent): never {
+	redirect(303, context(getDb(), locals.user!.id, cookies, url).back);
 }
 
 export const actions: Actions = {
@@ -27,11 +26,11 @@ export const actions: Actions = {
 		const { id } = ownMeal(event);
 		const failed = await save(getDb(), event.locals.user!.id, event.request, id);
 		if (failed) return failed;
-		backToList(event);
+		goBack(event);
 	},
 
 	delete(event) {
 		deleteMeal(getDb(), event.locals.user!.id, ownMeal(event).id);
-		backToList(event);
+		goBack(event);
 	}
 };

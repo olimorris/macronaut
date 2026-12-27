@@ -1,7 +1,5 @@
-import { getDb } from '#lib/server/db/index.ts';
-import { listRecipes } from '#lib/server/recipes/index.ts';
+import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
-export const load: PageServerLoad = ({ locals }) => ({
-	recipes: listRecipes(getDb(), locals.user!.id)
-});
+/** Recipes are in Foods. */
+export const load: PageServerLoad = () => redirect(307, '/foods?show=recipes');

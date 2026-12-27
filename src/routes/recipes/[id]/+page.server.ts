@@ -13,6 +13,6 @@ export const actions: Actions = {
 		const userId = locals.user!.id;
 		const { id } = ownRecipeAt(userId, params.id);
 		if (!deleteRecipe(getDb(), userId, id)) error(404, "That recipe doesn't exist.");
-		redirect(303, '/recipes');
+		redirect(303, '/foods?show=recipes');
 	}
 };

@@ -9,7 +9,8 @@ export const actions: Actions = {
 		const read = readFood(await request.formData());
 		if ('problems' in read) return fail(400, { problems: read.problems });
 
-		createFood(getDb(), locals.user!.id, read.values);
-		redirect(303, '/foods');
+		const id = createFood(getDb(), locals.user!.id, read.values);
+		// Add food opens on an amount of it.
+		redirect(303, `/add?food=created-${id}`);
 	}
 };

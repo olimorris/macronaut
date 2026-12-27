@@ -73,7 +73,7 @@
 	});
 
 	/** The pages that load the same lists, or follow a change to them. */
-	const LISTS = ['/', '/add', '/meals'];
+	const LISTS = ['/', '/add', '/foods'];
 	let hasLists = false;
 
 	// Again each time a page's data changes, and once wherever the app is opened.
@@ -99,7 +99,8 @@
 		if (!worker) return;
 		// The first page is opened before the service worker, so it hasn't saved any days.
 		const [opened] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
-		if (opened?.workerStart) return;
+		// A redirect looks like signing out to the service worker, so it has removed the ones it had.
+		if (opened?.workerStart && opened.redirectCount === 0) return;
 		const update = () => worker.controller?.postMessage('update');
 		update();
 		worker.addEventListener('controllerchange', update);
