@@ -1,4 +1,4 @@
-/** Reads a weight that a device or another service sent, such as IFTTT. See ADR 0028. */
+/** Reads a weight that a device or another service sent, such as IFTTT. See ADR 0031. */
 import { createHash } from 'node:crypto';
 import { toKg, type WeightUnit } from '#lib/ui/weight.ts';
 import { isDay } from '../goals/days.ts';

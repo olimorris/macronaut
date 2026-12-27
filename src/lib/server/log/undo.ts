@@ -1,4 +1,4 @@
-/** Deleting an entry so that the page can put it back. See ADR 0033. */
+/** Deleting an entry so that the page can put it back. See ADR 0040. */
 import type { Db } from '../db/index.ts';
 import { undoTokens } from '../undo.ts';
 import { entriesForDay, findEntry, removeEntry, restoreEntry, type LogEntry } from './entries.ts';

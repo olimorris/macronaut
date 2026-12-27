@@ -31,9 +31,9 @@ A food can have unknown values, and an unknown value is never counted as 0 witho
 - Stripes mean over a target, and nothing else. The bowl stripes the share that's over, and a macro stripes its whole bar
 - The words always say it too, such as "240 kcal over 2,400" or "50 g over"
 
-**Changes to 0029**
+**Changes to 0032**
 
-- This replaces how [0029](0029-alcohol-and-caffeine-are-nutrients-whose-gaps-are-shown-quietly.md) words alcohol and caffeine in the day view. They have a + like the rest, in place of "Unknown" and a line of their own. The rest of 0029 still applies, including how recipes and the MCP tools word them
+- This replaces how [0032](0032-alcohol-and-caffeine-are-nutrients-whose-gaps-are-shown-quietly.md) words alcohol and caffeine in the day view. They have a + like the rest, in place of "Unknown" and a line of their own. The rest of 0032 still applies, including how recipes and the MCP tools word them
 
 A meal's own total still says "incomplete", and so does everything outside the day summary.
 
