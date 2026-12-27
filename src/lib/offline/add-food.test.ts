@@ -149,6 +149,30 @@ test('the note about + shows only when a meal has some calories known and some n
 	await see('+ means');
 });
 
+test('on a folding phone open on its side, a long list of meals with a + scrolls its side, not the page', async () => {
+	const values = { calories: null, protein: null, carbs: null, fat: null, saturatedFat: null };
+	const others = { sugar: null, fibre: null, salt: null, alcohol: null, caffeine: null };
+	const unknown = { name: 'Chutney', amount: null, amountUnit: null, isEstimate: false };
+	const chutney = { kind: 'typed' as const, ...unknown, ...values, ...others };
+	const milk = eatOften(ann, 'Oat milk');
+	for (let count = 1; count <= 25; count++) {
+		saveMeal(db, ann, { name: `Meal ${count}`, items: [drink(milk, 100), chutney] });
+	}
+	await use();
+	await page.setViewport({ width: 951, height: 669, isMobile: true, hasTouch: true });
+	const cdp = await page.createCDPSession();
+	await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { right: 84 } });
+	await open('/add?meal=lunch');
+	await tab('Saved meals');
+	await seeTotal('50+ or more kcal');
+
+	const beyond = (selector: string) =>
+		page.$eval(selector, (one) => one.scrollHeight - one.clientHeight);
+	expect(await page.evaluate(() => document.documentElement.dataset.layout)).toBe('split');
+	expect(await beyond('.split-main')).toBeGreaterThan(0);
+	expect(await beyond('html')).toBe(0);
+});
+
 /** Each offline saved meal's second line: what's shown, and what a screen reader hears. */
 const details = () =>
 	page.$$eval('main li .detail', (all) =>

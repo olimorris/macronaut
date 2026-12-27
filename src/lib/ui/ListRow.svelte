@@ -105,6 +105,8 @@
 	}
 
 	.detail {
+		/* Holds what's only for screen readers, which would make the page itself scroll. */
+		position: relative;
 		color: var(--color-quiet);
 		font-size: var(--text-second);
 	}
