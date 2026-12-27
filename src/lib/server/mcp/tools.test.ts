@@ -218,6 +218,15 @@ describe('permission', () => {
 	});
 });
 
+describe('a photo of a meal', () => {
+	const GUIDANCE = /for a photo or a description of a whole meal, log each food on its own/i;
+
+	test('is explained to a connection that can add, and not to a read-only one', async () => {
+		expect((await connect()).getInstructions()).toMatch(GUIDANCE);
+		expect((await connect(ann, 'log:read')).getInstructions()).not.toMatch(GUIDANCE);
+	});
+});
+
 describe('search_foods', () => {
 	test('finds foods, recipes and own saved meals, with what is needed to log each', async () => {
 		const ingredients = [{ source: 'cofid' as const, foodId: rice, amount: 300 }];

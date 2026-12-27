@@ -73,6 +73,8 @@ To log food:
 - "That was 200 g of rice, not 150 g"
 - "I had a double espresso, about 120 mg of caffeine"
 
+You can also send a photo of a meal and say "add this to my food log". You get a line for each food, such as turkey, potatoes and gravy. The amounts are guesses, even when the food came from Macronaut, so check them. The photo goes to Anthropic and not to Macronaut.
+
 To say you've finished logging a day:
 
 - "That's me done for today"

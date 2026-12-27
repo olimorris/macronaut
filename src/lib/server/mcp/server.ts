@@ -116,7 +116,14 @@ const INSTRUCTIONS =
 const CAN_ADD =
 	'To log food, find it with search_foods and log it with log_food. Only if nothing it ' +
 	'finds is what was eaten, log your own estimate with log_estimate. Afterwards, tell the person ' +
-	'what was logged and which day and meal it went to. When they say they have finished logging a ' +
+	'what was logged and which day and meal it went to. For a photo or a description of a whole ' +
+	'meal, log each food on its own, not the plate as one entry: judge how much of each there is, ' +
+	'search for each with search_foods and log it with log_food. Use log_estimate only for a food ' +
+	'that nothing found fits, never for several foods at once. A dish that cannot sensibly be ' +
+	'split, such as a curry or a sandwich from a shop, can be one entry, but search for it by name ' +
+	"first. Ask before logging only about something you can't see or tell that would change the " +
+	'numbers a lot, such as oil, butter or a sauce. Afterwards, list the amount you assumed for ' +
+	'each food, say those are guesses, and offer to correct them. When they say they have finished logging a ' +
 	'day, mark it with mark_day_complete. ';
 
 const CAN_ONLY_READ =
