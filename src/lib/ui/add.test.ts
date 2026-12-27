@@ -181,7 +181,7 @@ test('the brand is in front of the name in "Often at" and the amount panel', () 
 	const branded = { ...food, brand: 'Heinz' };
 	const often = { breakfast: [], lunch: [], snacks: [], dinner: [{ food: branded, amount: 200 }] };
 	const day = '2026-12-26';
-	const props = { account: '1', day, today: day, meal: 'dinner' as const, often };
+	const props = { account: '1', day, today: day, meal: 'dinner' as const, often, meals: [] };
 
 	const list = render(AddFood, { props }).body;
 	const panel = render(AddFood, { props: { ...props, picked: branded } }).body;
@@ -200,7 +200,7 @@ test.each([1.1, 0.58])('a portion of %f times 100 g shows as chosen', (multiplie
 		}
 	});
 
-	expect(body).toMatch(/aria-pressed="true"[^>]*>1 medium</);
+	expect(body).toMatch(/aria-pressed="true"[^>]*>1 medium, [\d.]+ g</);
 });
 
 test("a food's own 100 g portion isn't listed twice", () => {

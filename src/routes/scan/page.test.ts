@@ -59,6 +59,7 @@ interface Reply {
 	food?: FoodResult | null;
 	barcode?: string;
 	matches?: { barcode: string; name: string }[];
+	foods?: { last?: number }[];
 }
 
 const send = async (action: string, fields: Record<string, string>, userId = ann) =>
@@ -554,7 +555,7 @@ test('a test that would call the live service fails', async () => {
 	expect(liveCalls.splice(0)).toEqual([expect.stringContaining(`/product/${BEANS}.json`)]);
 });
 
-test('a scan starts at the amount last logged, and a search pick does not', async () => {
+test('a scan, a search and a search pick come with the amount last logged', async () => {
 	standIn();
 	const { food } = await scan(BEANS);
 	expect(await scan(BEANS)).not.toHaveProperty('amount');
@@ -564,7 +565,9 @@ test('a scan starts at the amount last logged, and a search pick does not', asyn
 
 	expect(await scan(BEANS)).toMatchObject({ amount: 150 });
 	expect(await scan(BEANS, ben)).not.toHaveProperty('amount');
-	expect(await send('lookup', { barcode: BEANS, source: 'off' })).not.toHaveProperty('amount');
+	expect(await send('lookup', { barcode: BEANS, source: 'off' })).toMatchObject({ amount: 150 });
+	expect(await send('search', { q: 'tomato' })).toMatchObject({ foods: [{ last: 150 }] });
+	expect((await send('search', { q: 'tomato' }, ben)).foods?.[0].last).toBeUndefined();
 });
 
 test('the screen takes a typed barcode, and goes back to the same day and meal', async () => {

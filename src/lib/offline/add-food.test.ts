@@ -1,0 +1,221 @@
+import { eq } from 'drizzle-orm';
+import { beforeEach, expect, test, vi } from 'vitest';
+import { createdFoods, recipes, savedMeals } from '#lib/server/db/schema.ts';
+import { addLogEntry } from '#lib/server/log/entries.ts';
+import { saveMeal } from '#lib/server/meals/index.ts';
+import { saveRecipe } from '#lib/server/recipes/index.ts';
+import type { Meal } from '#lib/ui/meals.ts';
+import {
+	ago,
+	ann,
+	db,
+	eatOften,
+	onServer,
+	open,
+	page,
+	press,
+	reopen,
+	see,
+	site,
+	startApp,
+	text,
+	today,
+	use
+} from './testing.ts';
+
+/** Add food in a real browser: adding in one tap, and what the amount panel opens on. */
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+startApp();
+
+beforeEach(() => {
+	db.delete(savedMeals).run();
+	db.delete(recipes).run();
+});
+
+const SOON = { timeout: 20_000, interval: 50 };
+const stored = (entries: object[]) =>
+	vi.waitFor(() => {
+		expect(onServer(ann)).toHaveLength(entries.length);
+		expect(onServer(ann)).toMatchObject(entries);
+	}, SOON);
+const gone = (words: string) =>
+	vi.waitFor(async () => expect(await text()).not.toContain(words), SOON);
+const pathname = () => new URL(page.url()).pathname;
+const tab = (name: string) => press(`::-p-aria([name="${name}"][role="radio"])`);
+const typeQuery = (words: string) => page.type('.search input', words);
+const inPanel = (selector: string) => `dialog[open] ${selector}`;
+const amount = () =>
+	page
+		.waitForSelector(inPanel('.stepper input'))
+		.then((input) => input!.evaluate((input) => (input as HTMLInputElement).value));
+
+/** Presses the row, not its +. */
+const openRow = (name: string) => press(`main li button.words ::-p-text(${name})`);
+
+/** Logs a food made by `eatOften` again, after everything before it. */
+function eatAgain(createdFoodId: number, name: string, eaten: number, meal: Meal) {
+	const entry = { userId: ann, day: ago(1), meal, addedBy: 'person', isEstimate: false } as const;
+	const food = { name, createdFoodId, amount: eaten, amountUnit: 'ml' } as const;
+	addLogEntry(db, { ...entry, ...food, id: crypto.randomUUID() });
+}
+
+const drink = (foodId: number, eaten: number) =>
+	({ kind: 'food', source: 'created', foodId, amount: eaten }) as const;
+
+test('+ adds the usual amount and stays, with the day beside it up to date, until Undo', async () => {
+	eatOften(ann, 'Flat white');
+	eatOften(ann, 'Oat latte');
+	await use();
+	const session = await page.createCDPSession();
+	await page.setViewport({ width: 951, height: 669, isMobile: true, hasTouch: true });
+	await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { right: 84 } });
+	await open('/add?meal=breakfast');
+	const rows = () => page.$$eval('main li .title', (all) => all.map((one) => one.textContent));
+	const before = await rows();
+	expect(before).toHaveLength(2);
+	const beside = () => page.$eval('.split-day', (day) => (day as HTMLElement).innerText);
+	const withoutIt = await beside();
+
+	await press('button[aria-label="Add Flat white"]');
+	await see('Added Flat white to breakfast');
+	await stored([{ name: 'Flat white', amount: 200, meal: 'breakfast' }]);
+	await page.waitForSelector('button[aria-label="Added Flat white"]');
+	await vi.waitFor(async () => expect(await beside()).not.toBe(withoutIt), SOON);
+	expect(pathname()).toBe('/add');
+	expect(await rows()).toEqual(before);
+
+	await press('.message .undo');
+	await stored([]);
+	await page.waitForSelector('button[aria-label="Add Flat white"]');
+	await vi.waitFor(async () => expect(await beside()).toBe(withoutIt), SOON);
+});
+
+test('+ on a saved meal adds every food in it, and Undo removes them all', async () => {
+	const [milk, juice] = [eatOften(ann, 'Oat milk'), eatOften(ann, 'Juice')];
+	saveMeal(db, ann, { name: 'Usual', items: [drink(milk, 100), drink(juice, 150)] });
+	const values = { calories: null, protein: null, carbs: null, fat: null, saturatedFat: null };
+	const others = { sugar: null, fibre: null, salt: null, alcohol: null, caffeine: null };
+	const unknown = { name: 'Chutney', amount: null, amountUnit: null, isEstimate: false };
+	const chutney = { kind: 'typed' as const, ...unknown, ...values, ...others };
+	saveMeal(db, ann, { name: 'With a gap', items: [drink(milk, 100), chutney] });
+	await use();
+	await open('/add?meal=lunch');
+	await tab('Saved meals');
+	await see('Oat milk, Juice. 125 kcal');
+	await see('Oat milk, Chutney. 50+ kcal');
+	await see('+ means');
+
+	await press('button[aria-label="Add Usual"]');
+	await see('Added Usual to lunch');
+	await stored([
+		{ name: 'Oat milk', amount: 100, meal: 'lunch' },
+		{ name: 'Juice', amount: 150, meal: 'lunch' }
+	]);
+	expect(pathname()).toBe('/add');
+
+	await press('.message .undo');
+	await stored([]);
+});
+
+test("a saved meal with a food that's gone says so, and + adds nothing", async () => {
+	const milk = eatOften(ann, 'Oat milk');
+	saveMeal(db, ann, { name: 'Usual', items: [drink(milk, 100)] });
+	db.$client.pragma('foreign_keys = off');
+	db.delete(createdFoods).where(eq(createdFoods.id, milk)).run();
+	db.$client.pragma('foreign_keys = on');
+	await use();
+	await open('/add?meal=lunch');
+	await tab('Saved meals');
+	await see('Has a food that no longer exists');
+
+	await press('button[aria-label="Add Usual"]');
+
+	await see('Usual has a food that no longer exists.');
+	expect(onServer(ann)).toEqual([]);
+});
+
+test('+ on a recipe adds one portion, and then its panel opens on the last amount', async () => {
+	const milk = eatOften(ann, 'Oat milk');
+	const ingredients = [{ source: 'created' as const, foodId: milk, amount: 700 }];
+	saveRecipe(db, ann, { name: 'Porridge', portions: 2, cookedWeight: null, ingredients });
+	await use();
+	await open('/add?meal=lunch');
+	await tab('Recipes');
+	await see('1 portion, 350 g, 175 kcal');
+
+	await press('button[aria-label="Add Porridge"]');
+	await see('Added Porridge to lunch');
+	await stored([{ name: 'Porridge', amount: 350, amountUnit: 'g', calories: 175 }]);
+	expect(pathname()).toBe('/add');
+
+	await openRow('Porridge');
+	await see('Last time you had 350 g');
+	expect(await amount()).toBe('1');
+	await press(inPanel('button[aria-label="More"]'));
+	await press(inPanel('button[type="submit"]'));
+	await vi.waitFor(() => expect(pathname()).toBe('/'), SOON);
+	await stored([{ amount: 350 }, { amount: 525 }]);
+});
+
+test('the panel opens on the last amount, not the usual one, on and offline', async () => {
+	const milk = eatOften(ann, 'Soya drink');
+	eatAgain(milk, 'Soya drink', 200, 'breakfast');
+	eatAgain(milk, 'Soya drink', 330, 'dinner');
+	await use();
+	await open('/add?meal=breakfast');
+	await see('200 ml, 100 kcal');
+	await openRow('Soya drink');
+	await see('Last time you had 330 ml');
+	expect(await amount()).toBe('330');
+	await press(inPanel('button[aria-label="Close"]'));
+
+	// + adds the usual amount, and then that's the last one.
+	await press('button[aria-label="Add Soya drink"]');
+	await stored([{ amount: 200 }]);
+	await openRow('Soya drink');
+	await see('Last time you had 200 ml');
+	await press(inPanel('button[aria-label="Close"]'));
+	await press('.message .undo');
+	await stored([]);
+
+	await typeQuery('soya drink');
+	await see('50 kcal per 100 ml');
+	await openRow('Soya drink');
+	await see('Last time you had 330 ml');
+
+	await open('/');
+	await vi.waitFor(async () => expect(await text()).toContain('Nothing logged yet'), SOON);
+	await site.set('stopped');
+	await reopen('/add?meal=breakfast');
+	await openRow('Soya drink');
+	await see('Last time you had 330 ml');
+	expect(await amount()).toBe('330');
+});
+
+test('what was typed and the list are still there after a search and a panel', async () => {
+	eatOften(ann, 'Hazelnut milk');
+	saveMeal(db, ann, { name: 'Usual', items: [drink(eatOften(ann, 'Juice'), 100)] });
+	await use();
+	await open('/add?meal=lunch');
+	await tab('Saved meals');
+	await typeQuery('hazelnut');
+	await openRow('Hazelnut milk');
+	await page.waitForSelector(inPanel('.stepper'));
+	await press(inPanel('button[aria-label="Close"]'));
+
+	expect(await page.$eval('.search input', (input) => (input as HTMLInputElement).value)).toBe(
+		'hazelnut'
+	);
+	await see('50 kcal per 100 ml');
+	expect(await text()).not.toContain('Usual');
+	expect(site.requests.join()).not.toContain('searchOff');
+
+	await page.$eval('.search input', (input) => {
+		(input as HTMLInputElement).value = '';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+	});
+	await see('Usual');
+	await gone('50 kcal per 100 ml');
+	expect(onServer(ann, today)).toEqual([]);
+});

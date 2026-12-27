@@ -6,9 +6,12 @@
 	import { entriesOf } from '#lib/offline/send.svelte.ts';
 	import { withWaiting, type ShownEntry } from '#lib/offline/waiting.ts';
 	import type { FoodResult } from '#lib/server/foods/search.ts';
+	import type { FoundFood } from '#lib/server/log/often.ts';
 	import type { DayData } from '#lib/server/offline/days.ts';
+	import AddMealPicker from './AddMealPicker.svelte';
 	import AmountPanel from './AmountPanel.svelte';
 	import Button from './Button.svelte';
+	import Card from './Card.svelte';
 	import CloseIcon from './CloseIcon.svelte';
 	import DayHeader from './DayHeader.svelte';
 	import DaySummary from './DaySummary.svelte';
@@ -20,7 +23,7 @@
 	import { fine, whole } from './format.ts';
 	import { addToLog, moveEntry, moves } from './log.svelte.ts';
 	import MarkComplete from './MarkComplete.svelte';
-	import { MEAL_LABELS, mealAt, MEALS, type Meal } from './meals.ts';
+	import { MEAL_LABELS, mealAt, type Meal } from './meals.ts';
 	import RefusedElsewhere from './RefusedElsewhere.svelte';
 	import WaitingEntry from './WaitingEntry.svelte';
 
@@ -109,7 +112,7 @@
 	// The wide screen's search bar. The meal is the device's to pick, so it waits for the browser.
 	let meal = $state<Meal | null>(null);
 	let query = $state('');
-	let picked = $state<FoodResult | null>(null);
+	let picked = $state.raw<FoundFood | null>(null);
 	/** The meal whose copy is waiting for the server. */
 	let copying = $state<Meal | null>(null);
 
@@ -197,27 +200,28 @@
 {/snippet}
 
 {#snippet addButton()}
-	<Button size="large" href="/add" query="?day={data.day}{meal ? `&meal=${meal}` : ''}">
+	<Button
+		variant="soft"
+		size="large"
+		href="/add"
+		query="?day={data.day}{meal ? `&meal=${meal}` : ''}"
+	>
 		{meal ? `Add to ${MEAL_LABELS[meal].toLowerCase()}` : 'Add food'}
 	</Button>
 {/snippet}
 
 {#snippet amountPanel()}
-	<div class="picked">
+	<Card>
 		<div class="picked-controls">
-			<select aria-label="Meal" bind:value={meal}>
-				{#each MEALS as option (option)}
-					<option value={option}>{MEAL_LABELS[option]}</option>
-				{/each}
-			</select>
+			<AddMealPicker bind:meal />
 			<Button variant="round" label="Close" onclick={() => (picked = null)}>
 				<CloseIcon />
 			</Button>
 		</div>
 		{#key `${picked!.source}-${picked!.id}`}
-			<AmountPanel food={picked!} meal={meal!} onadd={addPicked} />
+			<AmountPanel food={picked!} last={picked!.last} meal={meal!} onadd={addPicked} />
 		{/key}
-	</div>
+	</Card>
 {/snippet}
 
 <div class="split today" {@attach drag.surface}>
@@ -527,33 +531,17 @@
 		gap: 5px;
 	}
 
-	.finder,
-	.picked {
+	.finder {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-4);
-	}
-
-	.picked {
-		padding: var(--space-5);
-		border: 1px solid var(--color-line);
-		border-radius: var(--radius-large);
+		gap: var(--space-3);
 	}
 
 	.picked-controls {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-	}
-
-	select {
-		min-height: var(--tap);
-		padding: 0 var(--space-3);
-		border: 1px solid var(--color-line);
-		border-radius: var(--radius-small);
-		background: var(--color-bg);
-		color: var(--color-text);
-		font-size: var(--text-medium);
+		margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) var(--space-1) 0;
 	}
 
 	.empty {

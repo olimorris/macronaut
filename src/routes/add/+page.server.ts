@@ -8,8 +8,8 @@ import { isDay } from '#lib/server/goals/days.ts';
 import { todayFor } from '#lib/server/goals/today.ts';
 import { addLogEntry, copyEntries, findEntry, removeEntry } from '#lib/server/log/entries.ts';
 import { eaten, isFoodSource, lastAmount } from '#lib/server/log/foods.ts';
-import { oftenFoods } from '#lib/server/log/often.ts';
-import { logMeal } from '#lib/server/meals/index.ts';
+import { oftenFoods, withLast } from '#lib/server/log/often.ts';
+import { logMeal, mealsToLog } from '#lib/server/meals/index.ts';
 import {
 	lookUp,
 	NoAnswer,
@@ -17,6 +17,7 @@ import {
 	searchOpenFoodFacts
 } from '#lib/server/open-food-facts/index.ts';
 import { loadDay } from '#lib/server/offline/days.ts';
+import { listRecipes } from '#lib/server/recipes/index.ts';
 import { readBarcode } from '#lib/ui/barcode.ts';
 import { parseNumber } from '#lib/ui/format.ts';
 import { isMeal } from '#lib/ui/meals.ts';
@@ -36,10 +37,11 @@ export const load: PageServerLoad = ({ locals, cookies, url }) => {
 	const find = foodFinder(db, userId);
 	// A food to open the amount panel on, such as "created-5", after editing or fixing it.
 	const [source, foodId] = (url.searchParams.get('food') ?? '').split('-');
+	const picked = find(source, Number(foodId));
 
 	return {
 		account: String(userId),
-		picked: find(source, Number(foodId)) ?? null,
+		picked: picked ? withLast(db, userId, picked) : null,
 		timeZone,
 		today,
 		day,
@@ -48,7 +50,13 @@ export const load: PageServerLoad = ({ locals, cookies, url }) => {
 		/** Null to have the device pick one from its own clock. */
 		meal: isMeal(meal) ? meal : null,
 		// Every meal's, so that changing the meal doesn't wait for the server.
-		often: oftenFoods(db, userId)
+		often: oftenFoods(db, userId),
+		meals: mealsToLog(db, userId),
+		/** As the foods they're logged as, with a portion's weight in `portions`. */
+		recipes: listRecipes(db, userId).flatMap(({ id }) => {
+			const food = find('recipe', id);
+			return food ? [withLast(db, userId, food)] : [];
+		})
 	};
 };
 
@@ -93,12 +101,15 @@ export const actions: Actions = {
 		const field = reader(await request.formData());
 		// The recipe editor searches for ingredients, which can't be recipes.
 		const sources = field('ingredients') ? ingredientSources : undefined;
-		return { foods: searchFoods(getDb(), locals.user!.id, field('q'), { sources }) };
+		const db = getDb();
+		const userId = locals.user!.id;
+		const foods = searchFoods(db, userId, field('q'), { sources });
+		return { foods: foods.map((food) => withLast(db, userId, food)) };
 	},
 
 	/**
-	 * Finds a food by its barcode. No food means that nobody has it, Open Food Facts included. A
-	 * scan also gets the amount the person last logged of it, if they have.
+	 * Finds a food by its barcode, with the amount the person last logged of it, if they have. No food
+	 * means that nobody has it, Open Food Facts included.
 	 */
 	async lookup({ locals, request }) {
 		const field = reader(await request.formData());
@@ -109,8 +120,7 @@ export const actions: Actions = {
 		const db = getDb();
 		return orWhyNot(
 			lookUp(db, locals.user!.id, barcode, { offOnly }).then((food) => {
-				// A food picked from search starts as any other does.
-				const amount = food && !offOnly ? lastAmount(db, locals.user!.id, food) : undefined;
+				const amount = food ? lastAmount(db, locals.user!.id, food) : undefined;
 				return { food, barcode, ...(amount !== undefined && { amount }) };
 			})
 		);

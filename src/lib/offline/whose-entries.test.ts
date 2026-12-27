@@ -35,6 +35,12 @@ const gone = (words: string) =>
 const stored = (entries: object[], day = today, userId = ann) =>
 	vi.waitFor(() => expect(onServer(userId, day)).toMatchObject(entries), SOON);
 
+/** Goes from Add food to Today, once something has been added. */
+async function toToday() {
+	await see('Added ');
+	await press('header a[aria-label="Close"]');
+}
+
 /** Signs Ann in, and adds foods with the server stopped. It's left stopped. */
 async function waitWith(names: string[], day = today) {
 	await use();
@@ -42,6 +48,7 @@ async function waitWith(names: string[], day = today) {
 	for (const name of names) {
 		await open(`/add?meal=breakfast&day=${day}`);
 		await press(`button[aria-label="Add ${name}"]`);
+		await toToday();
 		await see('waiting to send');
 	}
 }
@@ -213,6 +220,7 @@ test('a page left open while the account changes keeps the entry for whoever add
 	await open('/add?meal=breakfast');
 	await takeSessionOf('Bob');
 	await press('button[aria-label="Add Flat white"]');
+	await toToday();
 
 	await see('Nothing logged yet');
 	expect(await text()).not.toContain('Flat white');

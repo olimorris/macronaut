@@ -33,10 +33,17 @@ const gone = (words: string) =>
 const stored = (entries: object[], day = today) =>
 	vi.waitFor(() => expect(onServer(ann, day)).toMatchObject(entries), SOON);
 
-/** Adds an often-logged food at its usual amount. */
+/** Goes from Add food to Today, once something has been added. */
+async function toToday() {
+	await see('Added ');
+	await press('header a[aria-label="Close"]');
+}
+
+/** Adds an often-logged food at its usual amount, then goes to Today. */
 async function add(name: string, query = '?meal=breakfast') {
 	await open(`/add${query}`);
 	await press(`button[aria-label="Add ${name}"]`);
+	await toToday();
 }
 
 /** Moves the clock of a page that's about to open, by whole days. */
@@ -63,6 +70,7 @@ test('a food added offline shows in Today, survives closing the app, and is stor
 	await page.waitForSelector('select[aria-label="Meal"]');
 	await page.select('select[aria-label="Meal"]', 'breakfast');
 	await press('button[aria-label="Add Flat white"]');
+	await toToday();
 
 	await see('1 waiting to send');
 	await see('330');
@@ -154,6 +162,7 @@ test('a day that was never loaded can be opened and added to', async () => {
 	await page.waitForSelector('select[aria-label="Meal"]');
 	await page.select('select[aria-label="Meal"]', 'breakfast');
 	await press('button[aria-label="Add Espresso"]');
+	await toToday();
 
 	await see('1 waiting to send');
 	await see(title(ago(-1)));
@@ -201,6 +210,7 @@ async function loseTheAnswer(name: string) {
 	await site.set('stopped');
 	answer.release();
 	expect(onServer(ann)).toMatchObject([{ name }]);
+	await toToday();
 	await see('1 waiting to send');
 }
 

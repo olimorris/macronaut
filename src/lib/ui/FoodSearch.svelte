@@ -4,23 +4,25 @@
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import type { FoodResult } from '#lib/server/foods/search.ts';
-	import { foodName } from './food-name.ts';
-	import ListRow from './ListRow.svelte';
+	import type { FoundFood } from '#lib/server/log/often.ts';
+	import AddResult from './AddResult.svelte';
+	import Card from './Card.svelte';
 	import { latestOnly } from './latest.ts';
 	import { post } from './log.svelte.ts';
 	import OffSearch from './OffSearch.svelte';
-	import { kcal } from './portion.ts';
 	import TextField from './TextField.svelte';
+	import WarningBox from './WarningBox.svelte';
 
 	interface Props {
-		onpick: (food: FoodResult) => void;
+		onpick: (food: FoundFood) => void;
 		query?: string;
 		/** Leaves out what can't go into a recipe. */
 		ingredientsOnly?: boolean;
 		/** Shown beside the box. */
 		beside?: Snippet;
-		/** Shown in place of the matches, such as the panel for a picked one. */
+		/** What to do when nothing matches. */
+		advice?: string;
+		/** Shown in place of the matches, such as the panel for a picked one. They're there again after. */
 		instead?: Snippet;
 		children?: Snippet;
 	}
@@ -30,20 +32,21 @@
 		query = $bindable(''),
 		ingredientsOnly = false,
 		beside,
+		advice = 'Look in Open Food Facts.',
 		instead,
 		children
 	}: Props = $props();
 
-	let answer = $state<{ query: string; result: FoodResult[] | 'failed' } | null>(null);
+	let answer = $state<{ query: string; result: FoundFood[] | 'failed' } | null>(null);
 
-	const search = latestOnly<FoodResult[]>(
+	const search = latestOnly<FoundFood[]>(
 		async (query, signal) => {
 			const body = new FormData();
 			body.append('q', query);
 			if (ingredientsOnly) body.append('ingredients', 'yes');
 			const reply = await post('search', body, signal);
 			if (reply.type !== 'success') throw new Error('The search failed');
-			return reply.data!.foods as FoodResult[];
+			return reply.data!.foods as FoundFood[];
 		},
 		(latest) => (answer = latest)
 	);
@@ -62,34 +65,36 @@
 	{@render beside?.()}
 </div>
 
-{#if instead}
-	{@render instead()}
-{:else if !query.trim()}
-	{@render children?.()}
+{@render instead?.()}
+{#if !query.trim()}
+	{#if !instead}{@render children?.()}{/if}
 {:else if answer}
-	<div class="results" aria-label="Matching foods" role="region">
-		{#if answer.result === 'failed'}
-			<p role="alert">Search didn't work. Check your connection.</p>
-		{:else if answer.result.length === 0}
-			<p role="status">No foods match "{answer.query.trim()}".</p>
-		{:else}
-			{#each answer.result as food (`${food.source}-${food.id}`)}
-				<ListRow
-					title={foodName(food)}
-					detail="{kcal(food.calories)} per 100 {food.per}"
-					onclick={() => onpick(food)}
-				/>
-			{/each}
-		{/if}
+	<div class="found" hidden={instead !== undefined}>
+		<div aria-label="Matching foods" role="region">
+			{#if answer.result === 'failed'}
+				<WarningBox role="alert" title="Search didn't work.">Check your connection.</WarningBox>
+			{:else if answer.result.length === 0}
+				<div class="none" role="status">
+					<h2>No foods match "{answer.query.trim()}"</h2>
+					<p>{advice}</p>
+				</div>
+			{:else}
+				<Card as="ul" rows>
+					{#each answer.result as food (`${food.source}-${food.id}`)}
+						<AddResult {food} onclick={() => onpick(food)} />
+					{/each}
+				</Card>
+			{/if}
+		</div>
+		<!-- Keyed, so that other words start with nothing found and nothing asked. -->
+		{#key query.trim()}
+			<OffSearch
+				words={query.trim()}
+				credit={answer.result !== 'failed' && answer.result.some((food) => food.source === 'off')}
+				{onpick}
+			/>
+		{/key}
 	</div>
-	<!-- Keyed, so that other words start with nothing found and nothing asked. -->
-	{#key query.trim()}
-		<OffSearch
-			words={query.trim()}
-			credit={answer.result !== 'failed' && answer.result.some((food) => food.source === 'off')}
-			{onpick}
-		/>
-	{/key}
 {/if}
 
 <style>
@@ -98,9 +103,32 @@
 		gap: var(--space-2);
 	}
 
+	.found {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+	}
+
+	.found[hidden] {
+		display: none;
+	}
+
+	.none {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--space-3);
+		padding: 2.5rem 1.5rem;
+		text-align: center;
+		overflow-wrap: anywhere;
+	}
+
+	h2 {
+		font-weight: 700;
+	}
+
 	p {
 		margin: 0;
 		color: var(--color-quiet);
-		font-size: var(--text-base);
 	}
 </style>

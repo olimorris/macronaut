@@ -255,6 +255,8 @@ test('a new version is used straight away, and takes over once the old one is cl
 		await site.set('stopped');
 		await page.select('select[aria-label="Meal"]', 'breakfast');
 		await press('button[aria-label="Add Flat white"]');
+		await see('Added Flat white');
+		await press('header a[aria-label="Close"]');
 		await see('1 waiting to send');
 		await site.set('up');
 

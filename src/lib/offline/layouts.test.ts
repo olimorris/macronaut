@@ -70,6 +70,8 @@ test('a message sits above the bottom bar, and clear of the side strip', async (
 	await open('/add?meal=breakfast');
 	await press('button[aria-label="Add Flat white"]');
 	await see('Added Flat white to breakfast');
+	await press('header a[aria-label="Close"]');
+	await page.waitForSelector('.bottom-bar');
 	// Has the focus, so that it stays.
 	await page.focus('.message .undo');
 
@@ -118,5 +120,23 @@ test('folding keeps what was typed, on Add food and on Settings', async () => {
 			await fold(session, layout, NAVIGATION[layout] !== '.bottom-bar');
 			expect(await page.$eval(field, (input) => (input as HTMLInputElement).value)).toBe('123');
 		}
+	}
+});
+
+test('folding keeps the amount panel open, with the amount that was typed', async () => {
+	eatOften(ann, 'Flat white');
+	await use();
+	const session = await page.createCDPSession();
+	await open('/add?meal=breakfast');
+	await press('main li button.words');
+	const field = 'dialog[open] .stepper input';
+	await page.waitForSelector(field);
+	await page.type(field, '5');
+	const typed = () => page.$eval(field, (input) => (input as HTMLInputElement).value);
+	const before = await typed();
+	expect(before).toContain('5');
+	for (const layout of ['closed', 'open', 'upright', 'desktop', 'phone'] as const) {
+		await fold(session, layout, false);
+		expect(await typed(), layout).toBe(before);
 	}
 });

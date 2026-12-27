@@ -1,28 +1,37 @@
-<!-- Add food, online and offline. Offline it only has what's saved on the device. -->
+<!--
+	Add food, online and offline. Foods, saved meals and recipes are in one place. Offline it only has
+	what's saved on the device.
+-->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { goto, invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { connection } from '#lib/offline/connection.svelte.ts';
-	import { toLog, type ToLog } from '#lib/offline/waiting.ts';
+	import { entriesOf } from '#lib/offline/send.svelte.ts';
+	import { showsSince, toLog } from '#lib/offline/waiting.ts';
 	import type { FoodResult } from '#lib/server/foods/search.ts';
-	import type { OftenFoods } from '#lib/server/log/often.ts';
+	import type { FoundFood, OftenFoods } from '#lib/server/log/often.ts';
+	import type { MealToLog } from '#lib/server/meals/index.ts';
+	import AddMealPicker from './AddMealPicker.svelte';
 	import AmountPanel from './AmountPanel.svelte';
 	import BarcodeIcon from './BarcodeIcon.svelte';
 	import Button from './Button.svelte';
+	import Card from './Card.svelte';
 	import ChevronIcon from './ChevronIcon.svelte';
 	import CloseIcon from './CloseIcon.svelte';
 	import DirectEntry from './DirectEntry.svelte';
 	import { foodName } from './food-name.ts';
 	import FoodForm from './FoodForm.svelte';
 	import FoodSearch from './FoodSearch.svelte';
-	import Icon from './Icon.svelte';
+	import { whole } from './format.ts';
 	import ListRow from './ListRow.svelte';
-	import { addToLog } from './log.svelte.ts';
-	import { isMeal, MEAL_LABELS, mealAt, MEALS, type Meal } from './meals.ts';
+	import { addToLog, notice } from './log.svelte.ts';
+	import { MEAL_LABELS, mealAt, type Meal } from './meals.ts';
 	import PlusIcon from './PlusIcon.svelte';
 	import { forAmount, kcal, quantity } from './portion.ts';
 	import type { Fields } from './sender.ts';
+	import Switch from './Switch.svelte';
+	import WarningBox from './WarningBox.svelte';
 
 	interface Props {
 		/** Whose log it's added to. */
@@ -33,322 +42,457 @@
 		meal: Meal | null;
 		/** Null if none are saved on this device. */
 		often: OftenFoods | null;
+		/** Null if none are saved on this device. */
+		meals: MealToLog[] | null;
+		/** They can only be added with a connection. */
+		recipes?: FoundFood[];
 		/** A food to open the amount panel on. */
-		picked?: FoodResult | null;
+		picked?: FoundFood | null;
 		/** Shown without the server, from what's saved. */
 		saved?: boolean;
+		/** When that was saved, in milliseconds. */
+		savedAt?: number;
 	}
 
-	let { account, day, today, meal: asked, often, picked = null, saved = false }: Props = $props();
+	let {
+		account,
+		day,
+		today,
+		meal: asked,
+		often,
+		meals,
+		recipes = [],
+		picked = null,
+		saved = false,
+		savedAt
+	}: Props = $props();
 
 	let offline = $derived(saved || connection.offline);
 
 	/** Null until the device has picked one, unless the address says. */
 	let meal = $state<Meal | null>(untrack(() => asked));
 	let query = $state('');
-	/** What's open over the list: a food's amount panel, typed-in values, or a new food. */
-	let open = $state<
-		{ food: FoodResult; start?: number; often?: boolean } | 'direct' | 'create' | null
-	>(untrack(() => (picked ? { food: picked } : null)));
-	/** The often-logged food whose plus button is waiting for the server. */
-	let adding = $state<string | null>(null);
+	let tab = $state<'foods' | 'meals' | 'recipes'>('foods');
+	/** Recipes need a connection. The choice is kept for when it's back. */
+	let showing = $derived(offline && tab === 'recipes' ? 'foods' : tab);
+	/**
+	 * What's open: a food's amount or typed-in values, over the list, or a new food in its place. A
+	 * food that's `often` logged can wait on the device.
+	 */
+	let open = $state.raw<
+		| { food: FoodResult; start?: number; last?: number; often?: boolean }
+		| 'direct'
+		| 'create'
+		| null
+	>(untrack(() => (picked ? { food: picked, last: picked.last } : null)));
+
+	/** The rows whose + is waiting for the server. */
+	let adding = $state<string[]>([]);
+	/** The last one that went through, whose + is a tick until its message goes. */
+	let added = $state.raw<{ row: string; ids: string[] } | null>(null);
+
+	/** Adding a food changes which are logged most, and a list mustn't move while it's being used. */
+	let listed = $state.raw(untrack(() => often));
 
 	onMount(() => {
 		meal ??= mealAt(new Date());
 	});
 
-	// An amount that's being chosen would be lost if the page was opened again.
+	// An amount that's being chosen would be lost if the page was opened again, and so would Undo.
 	$effect(() => {
-		connection.busy = open !== null || adding !== null;
+		const canUndo = notice.added?.kept === true && notice.added.day === day;
+		connection.busy = open !== null || adding.length > 0 || canUndo;
 		return () => (connection.busy = false);
 	});
 
 	let title = $derived(meal ? `Add to ${MEAL_LABELS[meal].toLowerCase()}` : 'Add food');
+	let toMeal = $derived(`?day=${day}${meal ? `&meal=${meal}` : ''}`);
 	// Today's own address has no day, so that it moves on at midnight.
-	let backHref = $derived(day === today ? resolve('/') : `${resolve('/')}?day=${day}`);
+	let toDay = $derived(day === today ? '' : `?day=${day}`);
 
 	/** Brings someone back here from editing the food that's open. */
 	let back = $derived(`?meal=${meal}${day === today ? '' : `&day=${day}`}` as `?${string}`);
 
-	async function add(what: string, fields: Fields, items?: ToLog[]) {
-		// Back to Today, which shows the entry and offers to undo it.
-		if (await addToLog({ action: 'add', account, day, meal: meal!, what, fields, items })) {
+	function show(next: typeof open) {
+		// It was said in the panel that's closing.
+		notice.problem = null;
+		open = next;
+	}
+
+	// Worked out again each time the server sends the lists.
+	let loadedAt = $derived.by(() => savedAt ?? (often && Date.now()) ?? 0);
+
+	/** What was last logged of a food, with anything this device has added since the server said. */
+	function lastOf(food: FoodResult, last: number | undefined) {
+		const mine = entriesOf(account)
+			.filter(
+				(entry) =>
+					entry.food?.source === food.source &&
+					entry.food.foodId === food.id &&
+					entry.values.amountUnit === food.per &&
+					showsSince(entry, loadedAt)
+			)
+			.sort((a, b) => a.place - b.place);
+		return mine.at(-1)?.values.amount ?? last;
+	}
+
+	const openFood = (food: FoundFood) => show({ food, last: lastOf(food, food.last) });
+
+	const same = (a: FoodResult, b: FoodResult) => a.source === b.source && a.id === b.id;
+
+	function openOften({ food, amount, last }: OftenFoods[Meal][number]) {
+		// The list on screen can be older than what the server last sent.
+		const now = Object.values(often ?? {})
+			.flat()
+			.find((row) => same(row.food, food));
+		show({ food, start: amount, last: lastOf(food, now ? now.last : last), often: true });
+	}
+
+	type Add = Omit<Parameters<typeof addToLog>[0], 'account' | 'day' | 'meal'>;
+
+	/** Only an often-logged food can wait on the device. Any other has to be saved straight away. */
+	const foodToAdd = (food: FoodResult, amount: number, isOften = false): Add => ({
+		action: 'add',
+		what: foodName(food),
+		fields: [
+			['source', food.source],
+			['foodId', String(food.id)],
+			['amount', String(amount)]
+		],
+		items: isOften ? [toLog(food, amount)] : undefined
+	});
+
+	const mealToAdd = ({ id, name, itemIds, toLog }: MealToLog): Add => ({
+		action: 'saved',
+		what: name,
+		fields: [
+			['saved', String(id)],
+			...itemIds.map((item): [string, string] => ['from', `${item}`])
+		],
+		count: itemIds.length,
+		items: toLog
+	});
+
+	/** Adds something, then goes to Today, which shows it and offers to undo it. */
+	async function addAndLeave(add: Add) {
+		if (await addToLog({ account, day, meal: meal!, ...add })) {
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
-			await goto(backHref);
+			await goto(resolve('/') + toDay);
 		}
 	}
 
-	/** Only an often-logged food can wait on the device. Any other has to be saved straight away. */
-	const addFood = (food: FoodResult, amount: number, isOften = false) =>
-		add(
-			foodName(food),
-			[
-				['source', food.source],
-				['foodId', String(food.id)],
-				['amount', String(amount)]
-			],
-			isOften ? [toLog(food, amount)] : undefined
-		);
-
 	/** `food` is the one that was opened, with any newer values from refreshing it. */
 	async function addOpened(amount: number, food: FoodResult) {
-		if (open !== null && typeof open === 'object') await addFood(food, amount, open.often);
+		if (open === null || typeof open !== 'object') return;
+		await addAndLeave(foodToAdd(food, amount, open.often));
 	}
 
-	async function addUsual(food: FoodResult, amount: number) {
-		adding = `${food.source}-${food.id}`;
-		await addFood(food, amount, true);
-		adding = null;
+	const addTyped = (what: string, fields: Fields) => addAndLeave({ action: 'add', what, fields });
+
+	/** Adds a row in one tap, and stays here for the next one. */
+	async function addRow(row: string, add: Add) {
+		// The button isn't disabled meanwhile, as that would take the focus from it.
+		if (adding.includes(row)) return;
+		adding.push(row);
+		const ids = await addToLog({ account, day, meal: meal!, ...add });
+		adding.splice(adding.indexOf(row), 1);
+		if (ids) {
+			added = { row, ids };
+			const refused = entriesOf(account).find(
+				(entry) => ids.includes(entry.id) && entry.state === 'refused'
+			);
+			if (refused) {
+				notice.problem = `Couldn't save ${add.what}. ${refused.problem?.message} You can change or discard it on Today.`;
+			}
+		} else if (add.action === 'saved' && !connection.offline) {
+			// The meal may have changed since the list was read.
+			await invalidateAll();
+		}
 	}
+
+	const isAdded = (row: string) =>
+		(adding.includes(row) && notice.added?.kept) ||
+		(added?.row === row && notice.added?.ids[0] === added.ids[0]);
+
+	function addMeal(row: string, saved: MealToLog) {
+		if (!saved.broken) return void addRow(row, mealToAdd(saved));
+		notice.added = null;
+		notice.problem = `${saved.name} has a food that no longer exists. Edit the meal to remove it.`;
+	}
+
+	/** One portion of a recipe, in grams. */
+	const portionOf = (recipe: FoodResult) => recipe.portions[0].multiplier * 100;
+
+	const hasGap = ({ broken, calories }: MealToLog) => !broken && calories.incomplete;
+
+	function mealDetail({ broken, toLog, calories }: MealToLog) {
+		if (broken) return 'Has a food that no longer exists';
+		const names = toLog.map(({ values }) => values.name ?? 'typed-in calories').join(', ');
+		const unknown = toLog.every(({ values }) => values.calories === null);
+		if (unknown) return `${names}. ${kcal(null)}`;
+		return `${names}. ${whole(calories.value)}${calories.incomplete ? '+' : ''} kcal`;
+	}
+
+	interface Row {
+		key: string;
+		name: string;
+		detail: string;
+		open?: () => void;
+		add: (row: string) => void;
+	}
+
+	let rows = $derived.by((): Row[] => {
+		if (showing === 'meals') {
+			return (meals ?? []).map((one) => ({
+				key: `meal-${one.id}`,
+				name: one.name,
+				detail: mealDetail(one),
+				open: offline
+					? undefined
+					: // eslint-disable-next-line svelte/no-navigation-without-resolve
+						() => void goto(resolve('/meals/[id]', { id: `${one.id}` }) + toMeal),
+				add: (row) => addMeal(row, one)
+			}));
+		}
+		if (showing === 'recipes') {
+			return recipes.map((food) => ({
+				key: `recipe-${food.id}`,
+				name: foodName(food),
+				detail: `1 portion, ${quantity(portionOf(food), food.per)}, ${kcal(forAmount(food.calories, portionOf(food)))}`,
+				open: () => openFood(food),
+				add: (row) => void addRow(row, foodToAdd(food, portionOf(food)))
+			}));
+		}
+		return (meal && listed ? listed[meal] : []).map((one) => ({
+			key: `often-${one.food.source}-${one.food.id}`,
+			name: foodName(one.food),
+			detail: `${quantity(one.amount, one.food.per)}, ${kcal(forAmount(one.food.calories, one.amount))}`,
+			open: () => openOften(one),
+			add: (row) => void addRow(row, foodToAdd(one.food, one.amount, true))
+		}));
+	});
+
+	/** Said when there are no rows. */
+	let nothing = $derived.by(() => {
+		if (showing === 'recipes')
+			return 'Recipes will show here. Everyone on this install can log them.';
+		if (!(showing === 'meals' ? meals : listed)) {
+			return 'None are saved on this device yet. Open Macronaut once with a connection.';
+		}
+		if (showing === 'meals') return 'Meals you save will show here, to add in one tap.';
+		return meal && `Foods you log at ${MEAL_LABELS[meal].toLowerCase()} will show here.`;
+	});
+
+	const MEALS_TAB = { value: 'meals', label: 'Saved meals' } as const;
 </script>
 
 <svelte:head>
 	<title>{title} - Macronaut</title>
 </svelte:head>
 
-{#snippet oftenList()}
-	{#if meal}
-		<section aria-labelledby="often">
-			<h2 id="often">Often at {MEAL_LABELS[meal].toLowerCase()}</h2>
-			{#if !often}
-				<p>None are saved on this device yet. Open Macronaut once with a connection.</p>
-			{:else if often[meal].length === 0}
-				<p>Foods you log at {MEAL_LABELS[meal].toLowerCase()} will show here.</p>
-			{:else}
-				<div>
-					{#each often[meal] as { food, amount } (`${food.source}-${food.id}`)}
-						<ListRow
-							title={foodName(food)}
-							detail="{quantity(amount, food.per)}, {kcal(forAmount(food.calories, amount))}"
-							onclick={() => (open = { food, start: amount, often: true })}
-						>
-							{#snippet end()}
-								<Button
-									variant="round"
-									tinted
-									label="Add {foodName(food)}"
-									disabled={adding !== null}
-									onclick={() => addUsual(food, amount)}
-								>
-									<PlusIcon />
-								</Button>
-							{/snippet}
-						</ListRow>
-					{/each}
-				</div>
-			{/if}
-		</section>
+{#snippet lists()}
+	<Switch
+		label="What to add"
+		options={offline
+			? [{ value: 'foods', label: 'Often' }, MEALS_TAB]
+			: [{ value: 'foods', label: 'Foods' }, MEALS_TAB, { value: 'recipes', label: 'Recipes' }]}
+		bind:value={() => showing, (next) => (tab = next!)}
+	/>
+	{#if showing === 'foods' && meal}
+		<h2>Often at {MEAL_LABELS[meal].toLowerCase()}</h2>
+	{/if}
+	{#if rows.length > 0}
+		<Card as="ul" rows>
+			{#each rows as { key, name, detail, open, add } (key)}
+				{const row = $derived(`${meal} ${key}`)}
+				<li>
+					<ListRow title={name} {detail} onclick={open}>
+						{#snippet end()}
+							<Button
+								variant="round"
+								tinted
+								added={isAdded(row)}
+								label="{isAdded(row) ? 'Added' : 'Add'} {name}"
+								disabled={meal === null}
+								onclick={() => add(row)}
+							>
+								<PlusIcon />
+							</Button>
+						{/snippet}
+					</ListRow>
+				</li>
+			{/each}
+		</Card>
+		{#if showing === 'meals' && meals?.some(hasGap)}
+			<p class="small">+ means a food's calories are unknown, so the total may be higher.</p>
+		{/if}
+	{:else if nothing}
+		<p>{nothing}</p>
 	{/if}
 {/snippet}
 
-<div class={['screen', { picked: open !== null }]}>
-	{#if open === null}
+<div class="screen">
+	{#if open === 'create'}
+		<div>
+			<!-- Focused, because what had the focus has gone. -->
+			<Button
+				variant="round"
+				label="Back to add food"
+				onclick={() => show(null)}
+				{@attach (button: HTMLElement) => button.focus()}
+			>
+				<ChevronIcon direction="left" size={24} />
+			</Button>
+		</div>
+		<FoodForm
+			action="?/create"
+			submit="Save food"
+			onsaved={(saved) => show({ food: saved.food as FoodResult })}
+		>
+			{#snippet heading()}
+				<h2 class="form-title">Create a food</h2>
+			{/snippet}
+		</FoodForm>
+	{:else}
 		<header>
-			<h1>
-				{title}
-				<span class="chevron" aria-hidden="true"><Icon name="down" size={20} /></span>
-				<!-- The title is the meal picker: the list lies over it, unseen. -->
-				<select
-					aria-label="Meal"
-					value={meal}
-					disabled={meal === null}
-					onchange={(event) => {
-						const chosen = event.currentTarget.value;
-						if (isMeal(chosen)) meal = chosen;
-					}}
-				>
-					{#each MEALS as option (option)}
-						<option value={option}>{MEAL_LABELS[option]}</option>
-					{/each}
-				</select>
-			</h1>
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-			<a class="round" href={backHref} aria-label="Close"><CloseIcon /></a>
+			<h1><AddMealPicker bind:meal /></h1>
+			<Button variant="round" label="Close" href="/" query={toDay}><CloseIcon /></Button>
 		</header>
 
 		{#if offline}
-			<p>
+			<WarningBox icon="offline" title="No connection">
 				You can add foods you often log, and saved meals. They send when you're back online with
 				Macronaut open. Searching, scanning, typing in calories, recipes and creating a food need a
 				connection.
-			</p>
-			{@render oftenList()}
+			</WarningBox>
+			{@render lists()}
 		{:else}
-			<FoodSearch bind:query onpick={(food) => (open = { food })}>
+			<FoodSearch
+				bind:query
+				onpick={openFood}
+				advice="Look in Open Food Facts, or add it yourself with the buttons below."
+			>
 				{#snippet beside()}
-					<Button size="large" href="/scan" query="?day={day}{meal ? `&meal=${meal}` : ''}">
+					<Button variant="soft" size="large" href="/scan" query={toMeal}>
 						<BarcodeIcon />
 						Scan
 					</Button>
 				{/snippet}
-				{@render oftenList()}
+				{@render lists()}
 			</FoodSearch>
+
+			<div class="other-ways">
+				{#if query.trim() || showing === 'foods'}
+					<Button
+						variant="outlined"
+						size="large"
+						disabled={meal === null}
+						onclick={() => show('direct')}
+					>
+						Type in calories
+					</Button>
+					<Button
+						variant="outlined"
+						size="large"
+						disabled={meal === null}
+						onclick={() => show('create')}
+					>
+						Create a food
+					</Button>
+				{:else if showing === 'meals'}
+					<Button variant="outlined" size="large" href="/meals/new" query={toMeal}>
+						<PlusIcon />
+						New saved meal
+					</Button>
+				{:else}
+					<Button variant="outlined" size="large" href="/recipes/new">
+						<PlusIcon />
+						New recipe
+					</Button>
+				{/if}
+			</div>
 		{/if}
 
-		<!-- A row, so that other ways of adding can sit beside this one. -->
-		<div class="other-ways">
-			{#if !offline}
-				<Button
-					variant="outlined"
-					size="large"
-					disabled={meal === null}
-					onclick={() => (open = 'direct')}
-				>
-					Type in calories
-				</Button>
-				<Button
-					variant="outlined"
-					size="large"
-					disabled={meal === null}
-					onclick={() => (open = 'create')}
-				>
-					Create a food
-				</Button>
-				<Button variant="outlined" size="large" href="/recipes">Recipes</Button>
-			{/if}
-			<Button
-				variant="outlined"
-				size="large"
-				href="/meals"
-				query="?day={day}{meal ? `&meal=${meal}` : ''}"
-			>
-				Saved meals
-			</Button>
-		</div>
-	{:else if meal}
-		<!-- Focused, because what had the focus has gone. -->
-		<button
-			type="button"
-			class="round"
-			aria-label="Back to add food"
-			onclick={() => (open = null)}
-			{@attach (button) => button.focus()}
-		>
-			<ChevronIcon direction="left" />
-		</button>
-		<div class="sheet">
-			{#if open === 'direct'}
-				<DirectEntry {meal} onadd={add} />
-			{:else if open === 'create'}
-				<FoodForm
-					action="?/create"
-					submit="Save food"
-					onsaved={(saved) => (open = { food: saved.food as FoodResult })}
-				>
-					{#snippet heading()}
-						<h2 class="form-title">Create a food</h2>
-					{/snippet}
-				</FoodForm>
-			{:else}
-				<AmountPanel food={open.food} start={open.start} {meal} {back} onadd={addOpened} />
-			{/if}
-		</div>
+		<!-- Kept if the connection drops, with whatever was typed. -->
+		{#if meal && open === 'direct'}
+			<DirectEntry {meal} onadd={addTyped} onclose={() => show(null)} />
+		{:else if meal && typeof open === 'object' && open}
+			<AmountPanel
+				food={open.food}
+				start={open.start}
+				last={open.last}
+				{meal}
+				{back}
+				onadd={addOpened}
+				onclose={() => show(null)}
+			/>
+		{/if}
 	{/if}
 </div>
 
 <style>
 	.screen {
+		--side-left: var(--page-pad-left);
+		--side-right: var(--page-pad-right);
+
 		display: flex;
 		flex: 1;
 		flex-direction: column;
-		gap: var(--space-6);
+		gap: var(--space-3);
 		width: 100%;
 		max-width: 32rem;
 	}
 
+	/* As tall as the page's top padding and the picker, so the search box is right under it. */
 	header {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: var(--space-3);
+		gap: var(--space-1);
+		min-height: 3.5rem;
+		margin: calc(-1 * var(--page-pad-top)) calc(-1 * var(--space-2)) calc(-1 * var(--space-3)) 0;
 	}
 
 	h1 {
-		position: relative;
-		display: flex;
-		align-items: center;
-		gap: var(--space-1);
-		min-height: var(--tap);
-		font-weight: 700;
-		font-size: var(--text-title);
-		letter-spacing: -0.01em;
-	}
-
-	h1:has(select:focus-visible) {
-		outline: 3px solid var(--color-main);
-		outline-offset: 2px;
-	}
-
-	.chevron {
-		display: grid;
-		color: var(--color-main);
-	}
-
-	select {
-		position: absolute;
-		inset: 0;
-		width: 100%;
-		opacity: 0;
-		cursor: pointer;
-		font-size: var(--text-medium);
-	}
-
-	.round {
-		display: grid;
-		flex: none;
-		place-items: center;
-		width: var(--tap);
-		height: var(--tap);
-		padding: 0;
-		border: 0;
-		border-radius: var(--radius-pill);
-		background: transparent;
-		color: var(--color-main);
-	}
-
-	section {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
+		font-size: var(--text-heading);
 	}
 
 	h2 {
-		color: var(--color-quiet);
-		font-size: var(--text-base);
-		font-weight: 600;
+		margin-top: var(--space-1);
+		font-weight: 700;
 	}
 
 	.form-title {
-		color: var(--color-text);
-		font-size: 1.625rem;
-		letter-spacing: -0.01em;
+		font-size: var(--text-heading);
 	}
 
 	p {
 		margin: 0;
 		color: var(--color-quiet);
-		font-size: var(--text-base);
-		line-height: 1.4;
 	}
 
+	.small {
+		font-size: var(--text-second);
+	}
+
+	/* Stays at the foot of the screen while the list scrolls. */
 	.other-ways {
+		position: sticky;
+		bottom: 0;
+		z-index: 1;
 		display: flex;
-		flex-wrap: wrap;
 		gap: var(--space-2);
-		margin-top: auto;
-	}
-
-	.other-ways :global(.button) {
-		flex: 1 0 auto;
-	}
-
-	/* On a phone the panel sits at the bottom of the screen. */
-	.sheet {
-		margin: auto calc(-1 * var(--page-pad-right)) calc(-1 * var(--page-pad-bottom))
-			calc(-1 * var(--page-pad-left));
-		padding: var(--space-7) var(--page-pad-right) var(--page-pad-bottom) var(--page-pad-left);
+		margin: auto calc(-1 * var(--side-right)) calc(-1 * var(--page-pad-bottom))
+			calc(-1 * var(--side-left));
+		padding: var(--space-3) var(--side-right) calc(var(--safe-bottom) + var(--space-2))
+			var(--side-left);
 		border-top: 1px solid var(--color-line);
-		border-radius: 28px 28px 0 0;
+		background: var(--color-bg);
+	}
+
+	.other-ways > :global(.button) {
+		flex: 1 1 0;
+		padding-inline: var(--space-2);
 	}
 
 	:global(:root[data-layout]) .screen {
@@ -356,40 +500,41 @@
 	}
 
 	:global(:root:is([data-layout='column'], [data-layout='split'])) {
-		.screen {
-			gap: var(--space-5);
-
-			/* Tighter rows, so that more foods show. */
-			section :global(.row) {
-				padding: 9px 0;
-			}
-
-			section :global(.title) {
-				font-size: var(--text-medium);
-			}
+		.other-ways {
+			padding-bottom: max(2.625rem, calc(var(--safe-bottom) + var(--space-2)));
 		}
 
-		h1 {
-			font-size: 1.5rem;
+		/* Above the buttons, which have the foot of the screen here. */
+		&:has(.other-ways) :global(.place) {
+			bottom: calc(max(2.625rem, var(--safe-bottom) + var(--space-2)) + 4.5rem);
 		}
+	}
 
-		.sheet {
-			--panel-gap: 14px;
+	/* The same sides as on a phone. */
+	:global(:root[data-layout='split']) .screen {
+		--side-left: var(--page-side);
+		--side-right: var(--page-side);
 
-			padding-top: var(--space-5);
+		width: auto;
+		margin-right: calc(var(--page-side) - var(--page-pad-right));
+		margin-left: calc(var(--page-side) - var(--page-pad-left));
+
+		/* The side scrolls, not the page, and what sticks stops at its padding. */
+		.other-ways {
+			bottom: calc(-1 * var(--page-pad-bottom));
 		}
 	}
 
 	@media (min-width: 768px) {
-		:global(:where(:root:not([data-layout='split']))) .other-ways {
+		:global(:where(:root:not([data-layout='split']))) header {
 			margin-top: 0;
 		}
 
-		:global(:where(:root:not([data-layout='split']))) .sheet {
+		:global(:where(:root:not([data-layout='split']))) .other-ways {
+			position: static;
 			margin: 0;
-			border: 1px solid var(--color-line);
-			border-radius: 28px;
-			padding-bottom: var(--space-7);
+			padding: 0;
+			border: 0;
 		}
 	}
 </style>

@@ -33,7 +33,6 @@
 	p {
 		margin: 0;
 		color: var(--color-quiet);
-		font-size: var(--text-small);
-		line-height: 1.5;
+		font-size: var(--text-second);
 	}
 </style>
