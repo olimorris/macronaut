@@ -52,20 +52,19 @@ Tracking what you eat usually means handing your food log to someone else's serv
 - :robot: Lets Claude or Codex log what you ate and answer questions, if you want it
 - :busts_in_silhouette: Gives each person you invite their own log, with optional two-factor sign-in
 - :floppy_disk: Backs up every night, and before an upgrade changes the database
+- :lock: Keeps your log on your own box and sends no usage statistics. The [privacy page](docs/privacy.md) says what can leave it
 
 ## :package: Installation
 
 You need a Linux box (x64 or arm64) with Docker Engine 28 or later, the Compose plugin, git, a domain you control, and to be comfortable with a terminal. To [try it on your own computer](docs/guide/install.md#try-it-on-your-own-computer) first, you only need Docker with Compose, and git.
 
-Give this prompt to your AI agent, such as Claude Code or Codex. It works for installing Macronaut and for every job after that:
+Give this prompt to your AI agent, such as Claude Code or Codex, to install Macronaut and for every job after that:
 
-```
-I want help with Macronaut, a self-hosted nutrition tracker. Its documentation is at https://github.com/olimorris/macronaut/blob/main/docs/guide/README.md
-
-<what you want>
+```text
+Read https://raw.githubusercontent.com/olimorris/macronaut/main/docs/guide/README.md and help me with Macronaut. I might want to ask about it, install it, update it, or use it. Ask me which, and show me each command before you run it.
 ```
 
-Replace `<what you want>` with your request, for example:
+Once you've pasted it, you can ask for things like:
 
 - "Install it on this machine"
 - "Upgrade it"
@@ -76,6 +75,17 @@ Replace `<what you want>` with your request, for example:
 - "Find out why it isn't working"
 
 To do it by hand instead, follow the [install guide](docs/guide/install.md).
+
+### Upgrade
+
+In the folder you cloned into, run:
+
+```sh
+git pull
+docker compose up -d --build
+```
+
+If the new version changes the database, the app saves a backup first. The guide covers [checking it's running](docs/guide/install.md#check-its-running) and [going back to the old version](docs/guide/backups.md#undo-an-upgrade).
 
 ## :rocket: Usage
 
@@ -121,74 +131,11 @@ Everything is in one SQLite database. The app saves a full copy every night and 
 
 Generic foods ship inside the app. Your browser reads a barcode, and your server looks up products it doesn't have in Open Food Facts and keeps them. Without a connection, your phone keeps the last 7 days and holds added food until it can send it. If it sends the same food twice, it's stored once.
 
-Claude, Codex and other AI tools connect to the app's Model Context Protocol (MCP) server at `/mcp`. The Claude app signs in with OAuth, and other tools send a key that you make. A scale sends weights to `/api/weight` with a weight code, which can't read anything.
-
-## :lock: What's private
-
-Your log stays on your own box. Macronaut sends no usage statistics, and no email unless you set up a mail service for invites. It asks [Open Food Facts](https://world.openfoodfacts.org) about barcodes and searches, and sends what an AI reads to its company once you connect one. The [privacy page](docs/privacy.md) says exactly what, including what Cloudflare can see if you use it.
-
-## :apple: Food data
-
-Generic foods come from McCance and Widdowson's [Composition of Foods Integrated Dataset (CoFID) 2021](https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid). Crown copyright. They ship with the app, so there's nothing to download or set up. See [`data/cofid/`](data/cofid/README.md) for what was changed.
-
-Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
-
-Products you scan or search for come from [Open Food Facts](https://world.openfoodfacts.org). Its database is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and its contents under the [Database Contents License](https://opendatacommons.org/licenses/dbcl/1-0/). Your install keeps the ones it has looked up. A few are in `src/lib/server/open-food-facts/responses/`, for the tests. [ADR 0021](docs/adr/0021-barcodes-are-looked-up-on-the-server-and-open-food-facts-foods-are-kept-in-their-own-tables.md) covers what the licence asks, and what we're still unsure of.
+Claude, Codex, and other AI tools connect to the app's Model Context Protocol (MCP) server at `/mcp`. The Claude app signs in with OAuth, and other tools send a key that you make. A scale sends weights to `/api/weight` with a weight code, which can't read anything.
 
 ## :scroll: Licence
 
-Macronaut's code is released under the [MIT licence](LICENSE). The licence doesn't cover the food data, which keeps its own licence: see [Food data](#apple-food-data).
+Macronaut's code is released under the [MIT licence](LICENSE). The food data keeps its own licences:
 
-## :computer: Run it locally
-
-You need [Node](https://nodejs.org) 24.7 or later and [Bun](https://bun.sh) (the version in `packageManager` in `package.json`).
-
-```sh
-bun install
-cp .env.example .env
-bun run dev
-```
-
-`DATABASE_PATH` in `.env` is the path of the SQLite database file. The app needs it: without it, `bun run dev` answers every page with an error and `bun run start` exits. The app creates the file if it's missing, but not the folder it's in.
-
-Then open the address it prints, usually <http://localhost:5173>. The first time, it asks you to [create the admin account](docs/guide/install.md#create-the-admin-account). The setup code is in the terminal, and `bun run dev` prints it when you open the first page.
-
-To run the built app instead:
-
-```sh
-bun run build
-DATABASE_PATH=macronaut.db ORIGIN=http://localhost:6227 bun run start
-```
-
-It serves on <http://localhost:6227>. Set `PORT` to use another port, and change `ORIGIN` to match. Without `ORIGIN` it expects HTTPS, and refuses every form sent over plain HTTP. Use Chrome or Firefox, because Safari doesn't keep the sign-in cookie without HTTPS. Unlike `bun run dev`, `bun run start` doesn't read `.env`, so set these on the command line as above. Run it from the root of the repo, because it reads the migrations from `drizzle/`.
-
-To retake the screenshots at the top of this page after a design change:
-
-```sh
-bun run screenshots
-```
-
-It builds the app, fills a temporary database with a made-up week and saves the images in `docs/screenshots/`. It needs Google Chrome, as some tests do (see [Checks](#white_check_mark-checks)).
-
-## :card_file_box: Change the database
-
-Edit `src/lib/server/db/schema.ts`, then generate a migration:
-
-```sh
-bun run db:generate --name add_something
-```
-
-Commit what it adds to `drizzle/`. The app applies new migrations when it starts, so restart `bun run dev` to get them. If the database already exists, the app first saves a copy in `backups/` next to it. `bun run dev` doesn't take nightly backups.
-
-If main has gained a migration since you generated yours, [redo yours](docs/adr/0002-data-lives-in-one-sqlite-database-accessed-through-drizzle.md#redoing-a-branchs-migration).
-
-## :white_check_mark: Checks
-
-```sh
-bun run check   # types
-bun run lint    # formatting and lint rules (`bun run format` fixes formatting)
-bun run test
-bun run build
-```
-
-Some tests run the built app in Google Chrome, in a separate headless copy with its own profile. If Chrome isn't in the usual place, set `CHROME_PATH`.
+- **Generic foods** come from McCance and Widdowson's [Composition of Foods Integrated Dataset (CoFID) 2021](https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid), [adapted for Macronaut](data/cofid/README.md#changes-made-to-the-data). Crown copyright. Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)
+- **Scanned and searched products** come from [Open Food Facts](https://world.openfoodfacts.org). Its database is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and its contents under the [Database Contents License](https://opendatacommons.org/licenses/dbcl/1-0/)
