@@ -1,22 +1,33 @@
-<!-- How much of a picked food was eaten, what that comes to, and the button that logs it. -->
+<!--
+	How much of a picked food was eaten, what that comes to, and the button that logs it. It's part of
+	the page, unless there's an `onclose`: then it slides up over it.
+-->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { resolve } from '$app/paths';
+	import type { PageRouteId } from '$app/types';
 	import { connection } from '#lib/offline/connection.svelte.ts';
 	import type { FoodResult } from '#lib/server/foods/search.ts';
+	import { per100 } from './AddResult.svelte';
 	import { ask } from './ask.ts';
 	import Button from './Button.svelte';
+	import Chips from './Chips.svelte';
 	import { foodName } from './food-name.ts';
 	import { editable, parseNumber, whole } from './format.ts';
+	import { notice } from './log.svelte.ts';
 	import { MEAL_LABELS, type Meal } from './meals.ts';
 	import OffCredit from './OffCredit.svelte';
-	import { forAmount, less, more, quantity } from './portion.ts';
+	import Panel from './Panel.svelte';
+	import { forAmount, quantity } from './portion.ts';
+	import Stepper from './Stepper.svelte';
 	import Switch from './Switch.svelte';
+	import WarningBox from './WarningBox.svelte';
 
 	interface Props {
 		food: FoodResult;
 		/** The amount to start at. Without one it's the first portion, or 100. */
 		start?: number;
+		/** What the person last logged of it, if they have. It starts there, and says so. */
+		last?: number;
 		/** The meal it's added to, which the button names unless there's a `label`. */
 		meal?: Meal;
 		label?: string;
@@ -24,11 +35,10 @@
 		back?: `?${string}`;
 		/** Resolves once the add has been tried. */
 		onadd: (amount: number, food: FoodResult) => Promise<unknown>;
+		onclose?: () => void;
 	}
 
-	let { food: given, start, meal, label, back, onadd }: Props = $props();
-
-	const uid = $props.id();
+	let { food: given, start, last, meal, label, back, onadd, onclose }: Props = $props();
 
 	/** The food as Open Food Facts has it now, once someone has refreshed it. */
 	let refreshed = $state.raw<FoodResult | null>(null);
@@ -50,54 +60,66 @@
 		return Math.abs(count * 100 - Math.round(count * 100)) < 1e-6;
 	};
 
+	/** As the stepper shows it, so that a chosen portion equals the amount: 1.1 * 100 isn't 110. */
+	const rounded = (value: number) => parseNumber(editable(value))!;
+
 	// The panel is made again for each food, so these only need the first values.
+	const first = untrack(() => last ?? start);
 	let measure = $state<'portions' | 'grams'>(
 		untrack(() =>
-			portionSize && (start === undefined || inPortions(start)) ? 'portions' : 'grams'
+			portionSize && (first === undefined || inPortions(first)) ? 'portions' : 'grams'
 		)
 	);
-	let text = $state(
-		untrack(() => {
-			if (measure === 'portions') return editable(start === undefined ? 1 : start / portionSize);
-			return editable(start ?? (food.portions[0]?.multiplier ?? 1) * 100);
-		})
+	/** The number in the stepper. Null while it isn't one above zero. */
+	let typed = $state<number | null>(
+		untrack(() =>
+			rounded(
+				measure === 'portions'
+					? (first ?? portionSize) / portionSize
+					: (first ?? (food.portions[0]?.multiplier ?? 1) * 100)
+			)
+		)
 	);
 	let sending = $state(false);
 
-	/** What one of the number in the field weighs. */
+	/** What one of the number in the stepper weighs. */
 	let unit = $derived(measure === 'portions' ? portionSize : 1);
-	let step = $derived(measure === 'portions' ? 0.5 : 10);
-	let typed = $derived(parseNumber(text));
-	let amount = $derived(typed !== null && typed > 0 ? typed * unit : null);
+	let amount = $derived(typed === null ? null : typed * unit);
 
 	/** Keeps the amount when changing what it's measured in. */
 	function measureIn(next: 'portions' | 'grams') {
 		if (next === measure) return;
-		if (amount !== null) text = editable(next === 'portions' ? amount / portionSize : amount);
+		if (amount !== null) typed = rounded(next === 'portions' ? amount / portionSize : amount);
 		measure = next;
 	}
 
-	let hundred = $derived({ name: quantity(100, food.per), amount: 100 });
-	/** The buttons under the field, with the number each one puts in it. */
+	let hundred = $derived(quantity(100, food.per));
+	/** The amounts under the stepper, with the number each one puts in it. */
 	let portions = $derived(
 		measure === 'portions'
 			? [
-					{ name: '½ portion', amount: 0.5 },
-					{ name: '1 portion', amount: 1 },
-					{ name: '2 portions', amount: 2 }
+					{ label: '½ portion', amount: 0.5 },
+					{ label: '1 portion', amount: 1 },
+					{ label: '2 portions', amount: 2 }
 				]
 			: [
-					hundred,
+					{ label: hundred, amount: 100 },
 					...food.portions
 						// Some foods come with their own "100 g".
-						.filter(({ name }) => name !== hundred.name)
-						// Rounded as the field rounds it, so a chosen portion equals the amount: 1.1 * 100
-						// isn't 110.
-						.map(({ name, multiplier }) => ({
-							name,
-							amount: parseNumber(editable(multiplier * 100))
-						}))
+						.filter(({ name }) => name !== hundred)
+						.map(({ name, multiplier }) => {
+							const amount = rounded(multiplier * 100);
+							const weight = quantity(amount, food.per);
+							return { label: name.includes(weight) ? name : `${name}, ${weight}`, amount };
+						})
 				]
+	);
+	/** The one that was pressed, as two can be the same amount. */
+	let pressed = $state(-1);
+	let chosen = $derived(
+		portions[pressed]?.amount === typed
+			? pressed
+			: portions.findIndex(({ amount }) => amount === typed)
 	);
 
 	let numbers = $derived(
@@ -113,6 +135,21 @@
 			const shown = amount === null ? '–' : value === null ? 'Unknown' : whole(value) + unit;
 			return { label, shown, unknown: amount !== null && value === null };
 		})
+	);
+
+	let detail = $derived(
+		[
+			per100(food) +
+				(SOURCES[food.source] ? `, from ${SOURCES[food.source]}` : '') +
+				(food.fixed ? ', with your fix' : ''),
+			portionSize ? `1 portion is ${quantity(portionSize, 'g')}` : '',
+			// A refresh can change its unit, and then the number means something else.
+			last !== undefined && food.per === given.per
+				? `Last time you had ${quantity(last, food.per)}`
+				: ''
+		]
+			.filter(Boolean)
+			.join('. ')
 	);
 
 	/**
@@ -144,246 +181,129 @@
 	}
 </script>
 
-<form class="panel" onsubmit={add} novalidate>
-	<div class="heading">
-		<h2>{foodName(food)}</h2>
-		<span class="quiet">
-			{food.calories === null ? 'Calories unknown' : `${whole(food.calories)} kcal`} per 100 {food.per}{SOURCES[
-				food.source
-			]
-				? `, from ${SOURCES[food.source]}`
-				: ''}{food.fixed ? ', with your fix' : ''}{portionSize
-				? `. 1 portion is ${quantity(portionSize, 'g')}`
-				: ''}
-		</span>
-		{#if change}
-			<!-- Built with `resolve`, then given its query. -->
-			<!-- eslint-disable svelte/no-navigation-without-resolve -->
-			<a
-				href={resolve('/foods/[source]/[id]', { source: food.source, id: String(food.id) }) +
-					(back ?? '')}
-			>
-				{change}
-			</a>
-			<!-- eslint-enable svelte/no-navigation-without-resolve -->
-		{/if}
-	</div>
-
-	{#if portionSize}
-		<Switch
-			label="Measure in"
-			options={[
-				{ value: 'portions', label: 'Portions' },
-				{ value: 'grams', label: 'Grams' }
-			]}
-			bind:value={() => measure, (next) => measureIn(next!)}
-		/>
-	{/if}
-
-	<div class="amount">
-		<button
-			type="button"
-			aria-label="Less"
-			disabled={amount === null}
-			onclick={() => (text = editable(less(typed!, step)))}
-		>
-			<svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-				<path d="M3 10h14" stroke="currentColor" stroke-width="2.2" />
-			</svg>
-		</button>
-		<div class="typed">
-			<label class="visually-hidden" for="{uid}-amount">
-				{measure === 'portions' ? 'Number of portions' : `Amount in ${food.per}`}
-			</label>
-			<input
-				id="{uid}-amount"
-				type="text"
-				inputmode="decimal"
-				autocomplete="off"
-				size={Math.max(text.length, 1)}
-				aria-invalid={amount === null ? 'true' : undefined}
-				bind:value={text}
+{#snippet contents()}
+	<form onsubmit={add} novalidate>
+		{#if portionSize}
+			<Switch
+				label="Measure in"
+				options={[
+					{ value: 'portions', label: 'Portions' },
+					{ value: 'grams', label: 'Grams' }
+				]}
+				bind:value={() => measure, (next) => measureIn(next!)}
 			/>
-			<span aria-hidden="true">
-				{measure === 'grams' ? food.per : typed === 1 ? 'portion' : 'portions'}
-			</span>
-		</div>
-		<button
-			type="button"
-			aria-label="More"
-			onclick={() => (text = editable(more(amount === null ? 0 : typed!, step)))}
-		>
-			<svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-				<path d="M10 3v14M3 10h14" stroke="currentColor" stroke-width="2.2" />
-			</svg>
-		</button>
-	</div>
+		{/if}
 
-	<div class="portions" role="group" aria-label="Common portions">
-		{#each portions as portion (portion.name)}
-			<button
-				type="button"
-				aria-pressed={amount !== null && typed === portion.amount}
-				onclick={() => (text = editable(portion.amount))}
-			>
-				{portion.name}
-			</button>
-		{/each}
-	</div>
+		<Stepper
+			label={measure === 'portions' ? 'Number of portions' : `Amount in ${food.per}`}
+			unit={measure === 'grams' ? food.per : typed === 1 ? 'portion' : 'portions'}
+			step={measure === 'portions' ? 0.5 : 10}
+			bind:value={typed}
+		/>
 
-	<dl aria-live="polite">
-		{#each numbers as number (number.label)}
-			<div>
-				<dt>{number.label}</dt>
-				<dd class={{ unknown: number.unknown }}>{number.shown}</dd>
+		<Chips
+			label="Common amounts"
+			options={portions.map(({ label }, value) => ({ value, label }))}
+			value={chosen}
+			onchange={(index) => {
+				pressed = index;
+				typed = portions[index].amount;
+			}}
+		/>
+
+		<dl aria-live="polite">
+			{#each numbers as number (number.label)}
+				<div>
+					<dt>{number.label}</dt>
+					<dd class={{ unknown: number.unknown }}>{number.shown}</dd>
+				</div>
+			{/each}
+		</dl>
+
+		<!-- A panel covers the page's own message. -->
+		{#if onclose && notice.problem}
+			<WarningBox role="alert" title={notice.problem} />
+		{/if}
+
+		<Button type="submit" size="large" disabled={amount === null || sending}>
+			{label ?? `Add to ${MEAL_LABELS[meal!].toLowerCase()}`}
+		</Button>
+
+		{#if change || food.source === 'off'}
+			<div class="more">
+				{#if change}
+					<Button
+						variant="outlined"
+						href={`/foods/${food.source}/${food.id}` as PageRouteId}
+						query={back}
+					>
+						{change}
+					</Button>
+				{/if}
+				{#if food.source === 'off' && !connection.offline}
+					<Button variant="outlined" disabled={refreshing} onclick={refresh}>
+						{refreshing ? 'Refreshing…' : 'Refresh from Open Food Facts'}
+					</Button>
+				{/if}
 			</div>
-		{/each}
-	</dl>
-
-	<Button type="submit" size="large" disabled={amount === null || sending}>
-		{label ?? `Add to ${MEAL_LABELS[meal!].toLowerCase()}`}
-	</Button>
-
-	{#if food.source === 'off'}
-		<div class="source">
+		{/if}
+		{#if food.source === 'off'}
 			{#if connection.offline}
-				<span class="quiet">Refreshing from Open Food Facts needs a connection.</span>
-			{:else}
-				<Button variant="outlined" disabled={refreshing} onclick={refresh}>
-					{refreshing ? 'Refreshing…' : 'Refresh from Open Food Facts'}
-				</Button>
+				<p>Refreshing from Open Food Facts needs a connection.</p>
 			{/if}
 			<!-- Always here, because screen readers only announce changes to a region they know about. -->
-			<span class="quiet" role="status">{outcome}</span>
+			<p role="status">{outcome}</p>
 			<OffCredit barcode={food.barcode} />
+		{/if}
+	</form>
+{/snippet}
+
+{#if onclose}
+	<Panel open title={foodName(food)} {detail} {onclose}>{@render contents()}</Panel>
+{:else}
+	<div class="inline">
+		<div>
+			<h2>{foodName(food)}</h2>
+			<p>{detail}</p>
 		</div>
-	{/if}
-</form>
+		{@render contents()}
+	</div>
+{/if}
 
 <style>
-	.panel {
+	form,
+	.inline {
 		display: flex;
 		flex-direction: column;
-		gap: var(--panel-gap, 22px);
-	}
-
-	.heading {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
+		gap: var(--space-3-5);
 	}
 
 	h2 {
+		font-size: var(--text-heading);
 		font-weight: 700;
-		font-size: 1.625rem;
-		letter-spacing: -0.01em;
+		line-height: 1.2;
+		overflow-wrap: anywhere;
 	}
 
-	.quiet {
+	p {
+		margin: 0;
 		color: var(--color-quiet);
-		font-size: var(--text-base);
+		font-size: var(--text-second);
 	}
 
-	.source {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: var(--space-2);
+	h2 + p {
+		margin-top: var(--space-1);
 	}
 
 	[role='status']:empty {
 		display: none;
 	}
 
-	.heading a {
-		display: flex;
-		align-items: center;
-		align-self: flex-start;
-		min-height: var(--tap);
-		font-size: var(--text-base);
-		font-weight: 600;
-	}
-
-	.amount {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding: var(--space-2);
-		border-radius: 16px;
-		background: var(--color-soft);
-	}
-
-	.amount button {
-		display: grid;
-		flex: none;
-		place-items: center;
-		width: 3.25rem;
-		height: 3.25rem;
-		border: 0;
-		border-radius: var(--radius-medium);
-		background: var(--color-bg);
-		color: var(--color-text);
-	}
-
-	.typed {
-		display: flex;
-		align-items: baseline;
-		justify-content: center;
-		gap: 0.3ch;
-		min-width: 0;
-		font-weight: 700;
-		font-size: 1.875rem;
-	}
-
-	input {
-		min-width: 2ch;
-		max-width: 7ch;
-		field-sizing: content;
-		padding: 0;
-		border: 0;
-		background: transparent;
-		color: var(--color-text);
-		font-weight: 600;
-		text-align: right;
-	}
-
-	input[aria-invalid] {
-		text-decoration: underline wavy;
-	}
-
-	.portions {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-	}
-
-	.portions button {
-		flex: 1 0 auto;
-		white-space: nowrap;
-		min-height: var(--tap);
-		padding: 0 var(--space-3);
-		border: 1px solid var(--color-line);
-		border-radius: var(--radius-pill);
-		background: var(--color-bg);
-		color: var(--color-text);
-		font-size: var(--text-base);
-		font-weight: 500;
-	}
-
-	.portions button[aria-pressed='true'] {
-		border: 2px solid var(--color-accent);
-		background: var(--color-tint);
-		color: var(--color-accent);
-		font-weight: 600;
-	}
-
 	dl {
 		display: grid;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
-		gap: var(--space-2);
 		margin: 0;
-		color: var(--color-quiet);
-		font-size: var(--text-small);
+		text-align: center;
 	}
 
 	/* The number sits above its name. */
@@ -391,39 +311,32 @@
 		display: flex;
 		flex-direction: column-reverse;
 		justify-content: flex-end;
-		gap: 3px;
+	}
+
+	dt {
+		color: var(--color-quiet);
+		font-size: var(--text-second);
 	}
 
 	dd {
 		margin: 0;
-		color: var(--color-text);
-		font-weight: 600;
-		font-size: var(--text-logo);
+		font-size: var(--text-heading);
+		font-weight: 700;
 	}
 
+	/* A word is wider than a number. As tall as one, so that the names stay level. */
 	dd.unknown {
-		font-size: var(--text-medium);
-		line-height: 1.5;
+		font-size: var(--text-body);
+		line-height: calc(var(--text-heading) * var(--line-height));
 	}
 
-	/* A folding phone, closed or open on its side, is short: each number sits beside its name. */
-	:global(:root:is([data-layout='column'], [data-layout='split'])) dl {
+	.more {
 		display: flex;
 		flex-wrap: wrap;
-		justify-content: space-between;
+		gap: var(--space-2);
+	}
 
-		div {
-			flex-direction: row-reverse;
-			align-items: baseline;
-			gap: var(--space-1);
-		}
-
-		dt {
-			text-transform: lowercase;
-		}
-
-		dd {
-			font-size: var(--text-base);
-		}
+	.more :global(.button) {
+		flex: 1 0 auto;
 	}
 </style>

@@ -88,11 +88,21 @@
 	<PageHeader {title} />
 {:else if adds && account}
 	{#if path === '/add'}
-		<AddFood {account} {day} {today} {meal} often={lists?.often ?? null} saved />
+		<AddFood
+			{account}
+			{day}
+			{today}
+			{meal}
+			often={lists?.often ?? null}
+			meals={lists?.meals ?? null}
+			saved
+			savedAt={saved?.updatedAt ?? 0}
+		/>
+		<Notice {day} {account} />
 	{:else}
 		<SavedMeals {account} {day} {today} {meal} meals={lists?.meals ?? null} saved />
+		<Notice />
 	{/if}
-	<Notice />
 {:else if path !== '/'}
 	<EmptyPage icon="offline" {title}>
 		{message}

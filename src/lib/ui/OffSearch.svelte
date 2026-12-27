@@ -5,19 +5,19 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import type { FoodResult } from '#lib/server/foods/search.ts';
+	import type { FoundFood } from '#lib/server/log/often.ts';
 	import type { Match } from '#lib/server/open-food-facts/index.ts';
+	import AddResult from './AddResult.svelte';
 	import { ask } from './ask.ts';
 	import Button from './Button.svelte';
-	import { foodName } from './food-name.ts';
-	import ListRow from './ListRow.svelte';
+	import Card from './Card.svelte';
 	import OffCredit from './OffCredit.svelte';
-	import { kcal } from './portion.ts';
 
 	interface Props {
 		words: string;
 		/** True when the results above have foods from Open Food Facts, which need its credit too. */
 		credit: boolean;
-		onpick: (food: FoodResult) => void;
+		onpick: (food: FoundFood) => void;
 	}
 
 	let { words, credit, onpick }: Props = $props();
@@ -47,14 +47,16 @@
 		const answer = await ask('lookup', { barcode, source: 'off' });
 		if (!here) return;
 		busy = null;
-		if (answer.data?.food) onpick(answer.data.food as FoodResult);
-		else problem = answer.problem ?? "Open Food Facts doesn't have that food any more.";
+		if (answer.data?.food) {
+			const last = answer.data.amount as number | undefined;
+			onpick({ ...(answer.data.food as FoodResult), last });
+		} else problem = answer.problem ?? "Open Food Facts doesn't have that food any more.";
 	}
 </script>
 
 <section aria-label="Open Food Facts">
 	{#if matches === null}
-		<Button variant="outlined" size="large" disabled={busy !== null} onclick={search}>
+		<Button variant="soft" size="large" disabled={busy !== null} onclick={search}>
 			Search Open Food Facts
 		</Button>
 	{:else if matches.length > 0}
@@ -69,15 +71,11 @@
 				: problem || (matches?.length === 0 ? `Open Food Facts has nothing for "${words}".` : '')}
 	</p>
 	{#if matches?.length}
-		<div>
+		<Card as="ul" rows>
 			{#each matches as match (match.barcode)}
-				<ListRow
-					title={foodName(match)}
-					detail="{kcal(match.calories)} per 100 {match.per}"
-					onclick={() => pick(match)}
-				/>
+				<AddResult food={match} onclick={() => pick(match)} />
 			{/each}
-		</div>
+		</Card>
 	{/if}
 	{#if credit || matches?.length}
 		<OffCredit />
@@ -92,16 +90,14 @@
 	}
 
 	h2 {
-		color: var(--color-quiet);
-		font-size: var(--text-base);
-		font-weight: 600;
+		margin-top: var(--space-1);
+		font-weight: 700;
 	}
 
 	p {
 		margin: 0;
 		color: var(--color-quiet);
-		font-size: var(--text-base);
-		line-height: 1.4;
+		text-align: center;
 	}
 
 	p:empty {

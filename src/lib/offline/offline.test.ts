@@ -170,7 +170,8 @@ test('pages that need the server say so', async () => {
 	await see(
 		'Searching, scanning, typing in calories, recipes and creating a food need a connection.'
 	);
-	expect(await page.$$('main input')).toEqual([]);
+	// Often and Saved meals are radio buttons.
+	expect(await page.$$('main input:not([type="radio"])')).toEqual([]);
 	expect(await text()).not.toContain('Create a food');
 	await reopen('/meals');
 	await see('Creating and changing saved meals needs a connection.');
