@@ -42,4 +42,4 @@
 	/>
 </SplitDay>
 
-<Notice day={data.day} account={data.account} />
+<Notice day={data.day} account={data.account} savedMeals />

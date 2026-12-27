@@ -4,14 +4,21 @@
 	import { notice, undoLastAdd } from './log.svelte.ts';
 	import Message, { type Shown } from './Message.svelte';
 
-	/** The day on screen, to offer the undo of an add to it. Without one, only problems show. */
-	let { day, account }: { day?: string; account?: string } = $props();
+	/**
+	 * `day` is the day on screen, to offer the undo of an add to it. `savedMeals` is for a page that
+	 * lists them, to offer the undo of deleting one. With neither, only problems show.
+	 */
+	let {
+		day,
+		account,
+		savedMeals = false
+	}: { day?: string; account?: string; savedMeals?: boolean } = $props();
 
 	let added = $derived.by(() => {
 		const { added } = notice;
-		if (added?.day !== day) return null;
+		if (!added || (added.savedMeal ? !savedMeals : added.day !== day)) return null;
 		// Not every page says whose log it adds to.
-		return added?.account === undefined || added.account === account ? added : null;
+		return added.account === undefined || added.account === account ? added : null;
 	});
 	let canUndo = $derived(added && (added.kept || !connection.offline));
 

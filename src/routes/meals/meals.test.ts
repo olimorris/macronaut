@@ -17,7 +17,10 @@ import { addUser } from '#lib/server/db/testing.ts';
 import { deleteFood, saveFix } from '#lib/server/foods/manage.ts';
 import { foodSources } from '#lib/server/foods/sources.ts';
 import { addLogEntry, entriesForDay, updateEntry } from '#lib/server/log/entries.ts';
-import { listMeals, type SavedMeal } from '#lib/server/meals/index.ts';
+import { deleteEntry } from '#lib/server/log/undo.ts';
+import { listMeals, saveMeal, type SavedMeal } from '#lib/server/meals/index.ts';
+import { undoToken } from '#lib/server/weight/undo.ts';
+import type { Weight } from '#lib/server/weight/weights.ts';
 import { actions as addActions } from '../add/+page.server.ts';
 import { load as loadList } from '../foods/+page.server.ts';
 import { actions as editActions, load as loadEdit } from './[id]/+page.server.ts';
@@ -446,4 +449,113 @@ test('removing a person deletes their saved meals', async () => {
 
 	expect(db.select().from(savedMeals).all()).toEqual([]);
 	expect(db.select().from(savedMealItems).all()).toEqual([]);
+});
+
+describe('undoing a delete', () => {
+	const at = (action: string, id: number, userId = ann, fields?: [string, string][]) =>
+		event(userId, `/meals/${id}?/${action}`, { id: `${id}` }, fields ?? []);
+	const gone = async (id: number, userId = ann) =>
+		((await editActions.remove(at('remove', id, userId))) as { undo: string | null }).undo;
+	const restore = (id: number, undo: string, userId = ann) =>
+		editActions.restore(at('restore', id, userId, [['undo', undo]]));
+	const refused = { status: 400, data: { message: "That can't be undone any more." } };
+
+	const stored = () => ({
+		meals: db.select().from(savedMeals).all(),
+		items: db.select().from(savedMealItems).all()
+	});
+
+	const mixed = () =>
+		made([
+			food('cofid', rice, 100),
+			typed({ protein: 1, amount: 5, amountUnit: 'g', isEstimate: true }),
+			food('off', bar, 50),
+			food('created', milk, 200),
+			typed({ name: null })
+		]);
+
+	test('puts the same meal back, with its items, amounts and order, and twice is once', async () => {
+		const saved = await mixed();
+		db.update(savedMeals).set({ callId: 'call' }).run();
+		const before = stored();
+
+		const undo = (await gone(saved.id))!;
+		expect(stored()).toEqual({ meals: [], items: [] });
+		vi.advanceTimersByTime(60_000);
+
+		expect(await restore(saved.id, undo)).toBeUndefined();
+		expect(stored()).toEqual(before);
+		expect(listMeals(db, ann)).toMatchObject([{ id: saved.id, name: 'Usual breakfast' }]);
+
+		expect(await restore(saved.id, undo)).toBeUndefined();
+		expect(stored()).toEqual(before);
+	});
+
+	test("leaves an item's link empty if its food has gone from the database", async () => {
+		const saved = await mixed();
+		const undo = (await gone(saved.id))!;
+		db.delete(cofidFoods).where(eq(cofidFoods.id, rice)).run();
+
+		expect(await restore(saved.id, undo)).toBeUndefined();
+
+		const { items } = stored();
+		expect(items).toHaveLength(5);
+		expect(items[0]).toMatchObject({ kind: 'food', amount: 100, cofidFoodId: null });
+		expect(items[2]).toMatchObject({ offFoodId: bar });
+	});
+
+	test('leaves out the call if another meal has been made with it since', async () => {
+		const saved = await made([typed()]);
+		db.update(savedMeals).set({ callId: 'call' }).run();
+		const undo = (await gone(saved.id))!;
+		saveMeal(db, ann, { name: 'Again', items: [typed()], callId: 'call' });
+
+		expect(await restore(saved.id, undo)).toBeUndefined();
+
+		expect(stored().meals).toMatchObject([
+			{ id: saved.id, callId: null },
+			{ name: 'Again', callId: 'call' }
+		]);
+	});
+
+	test('restores nothing from a token that was changed, made up or given to someone else', async () => {
+		const saved = await made([typed()]);
+		const undo = (await gone(saved.id))!;
+		const [body, signature] = undo.split('.');
+		const other = { ...JSON.parse(Buffer.from(body, 'base64url').toString()), name: 'Mine' };
+		const changed = `${Buffer.from(JSON.stringify(other)).toString('base64url')}.${signature}`;
+
+		for (const token of [changed, body, 'made.up', '']) {
+			expect(await restore(saved.id, token)).toMatchObject(refused);
+		}
+		expect(await restore(saved.id, undo, ben)).toMatchObject(refused);
+		expect(stored()).toEqual({ meals: [], items: [] });
+	});
+
+	test('restores nothing from a token for a deleted food or weight', async () => {
+		addLogEntry(db, {
+			id: 'a',
+			userId: ann,
+			day: TODAY,
+			meal: 'lunch',
+			addedBy: 'person',
+			isEstimate: false,
+			calories: 1
+		});
+		const forFood = deleteEntry(db, ann, 'a')!;
+		const forWeight = undoToken({ userId: ann, createdAt: new Date() } as Weight);
+
+		for (const token of [forFood, forWeight]) {
+			expect(await restore(1, token)).toMatchObject(refused);
+		}
+		expect(stored()).toEqual({ meals: [], items: [] });
+	});
+
+	test("deletes nothing of another person's, and offers no Undo", async () => {
+		const saved = await made([typed()]);
+
+		expect(await gone(saved.id, ben)).toBeNull();
+
+		expect(listMeals(db, ann)).toHaveLength(1);
+	});
 });

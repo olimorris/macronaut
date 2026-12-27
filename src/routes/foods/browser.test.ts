@@ -12,11 +12,14 @@ import {
 	see,
 	site,
 	startApp,
+	takeSessionOf,
 	text,
+	today,
 	use
 } from '#lib/offline/testing.ts';
 import { createdFoods, offFoods, savedMeals } from '#lib/server/db/schema.ts';
 import { createFood } from '#lib/server/foods/manage.ts';
+import { saveMeal } from '#lib/server/meals/index.ts';
 import { UNKNOWN } from '#lib/server/open-food-facts/testing.ts';
 
 /** Foods and the food form in a real browser: the address, the focus, and leaving. */
@@ -361,4 +364,86 @@ test('undoing what was typed, and saving or resetting, ask nothing', async () =>
 	await at('/foods');
 	await gone('500 kcal');
 	expect(await text()).not.toContain(ASKS);
+});
+
+/** A saved meal with a linked food and a typed-in item. */
+function usual() {
+	const item = { kind: 'typed' as const, name: 'Coffee', amount: null, amountUnit: null };
+	const saved = saveMeal(db, ann, {
+		name: 'Usual breakfast',
+		items: [
+			{ kind: 'food', source: 'created', foodId: food('Granola'), amount: 40 },
+			{ ...item, ...NO_VALUES, calories: 30, isEstimate: false }
+		]
+	});
+	return (saved as { id: number }).id;
+}
+const mealsKept = () => db.select().from(savedMeals).all();
+
+test.each([
+	['Foods', '/foods?show=meals', '2 items, 70 kcal'],
+	['Add food', '/add?meal=lunch', 'Granola, Coffee. 70 kcal']
+])('a meal deleted from %s goes at once, and Undo puts it back there', async (_, from, listed) => {
+	const id = usual();
+	const query = from.startsWith('/add') ? `?day=${today}&meal=lunch` : '';
+	const back = from.startsWith('/add') ? `/add?day=${today}&meal=lunch` : from;
+	await open(`/meals/${id}${query}`);
+
+	await button('Delete meal');
+	await at(back);
+	await see('Deleted Usual breakfast');
+	expect(mealsKept()).toEqual([]);
+	// Add food shows its saved meals once they're asked for.
+	if (from.startsWith('/add')) await press('::-p-text(Saved meals)');
+	await gone(listed);
+	// Gone if the page is loaded again.
+	await page.evaluate(() => ((window as { same?: boolean }).same = true));
+
+	await press('button.undo');
+	await see(listed);
+	await gone('Deleted Usual breakfast');
+	expect(mealsKept()).toMatchObject([{ id, name: 'Usual breakfast' }]);
+	expect(await page.evaluate(() => (window as { same?: boolean }).same)).toBe(true);
+});
+
+test('Undo says so when it is refused, and when the server cannot be reached', async () => {
+	await open(`/meals/${usual()}`);
+	await button('Delete meal');
+	await see('Deleted Usual breakfast');
+
+	await site.set('stopped');
+	await press('button.undo');
+	await see("Couldn't undo. Check your connection, then try again.");
+	expect(mealsKept()).toEqual([]);
+
+	await site.set('up');
+	// Someone else has signed in from another tab, so the token isn't theirs.
+	await takeSessionOf('Bob');
+	await page.waitForSelector('button.undo');
+	await press('button.undo');
+	await see("That can't be undone any more.");
+	expect(mealsKept()).toEqual([]);
+});
+
+test('a meal that cannot be deleted stays open, and says why', async () => {
+	const id = usual();
+	await open(`/meals/${id}`);
+	await site.set('stopped');
+
+	await button('Delete meal');
+
+	await see("Couldn't delete Usual breakfast. Check your connection, then try again.");
+	expect(address()).toBe(`/meals/${id}`);
+	expect(mealsKept()).toHaveLength(1);
+});
+
+test('without JavaScript, Delete meal still deletes and goes back', async () => {
+	const id = usual();
+	await page.setJavaScriptEnabled(false);
+	await page.goto(`${site.origin}/meals/${id}`);
+
+	await Promise.all([page.waitForNavigation(), button('Delete meal')]);
+
+	expect(address()).toBe('/foods?show=meals');
+	expect(mealsKept()).toEqual([]);
 });

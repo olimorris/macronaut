@@ -21,9 +21,9 @@ import { makeSender, type Fields, type Post } from './sender.ts';
 
 /** Calls a page's actions. */
 const postTo =
-	(page: '/' | '/add'): Post =>
+	(page: () => string): Post =>
 	async (action, body, signal = AbortSignal.timeout(10_000)) => {
-		const response = await fetch(`${resolve(page)}?/${action}`, {
+		const response = await fetch(`${page()}?/${action}`, {
 			method: 'POST',
 			headers: { accept: 'application/json', 'x-sveltekit-action': 'true' },
 			body,
@@ -33,8 +33,9 @@ const postTo =
 	};
 
 /** Calls an action on the Add food page. */
-export const post = postTo('/add');
-const postToToday = postTo('/');
+export const post = postTo(() => resolve('/add'));
+const postToToday = postTo(() => resolve('/'));
+const postToMeal = (id: number) => postTo(() => resolve('/meals/[id]', { id: `${id}` }));
 
 const send = makeSender(post);
 
@@ -115,14 +116,18 @@ export const notice = $state<{
 	added: {
 		/** Whose log it went to. Nobody else is told. */
 		account?: string;
-		day: string;
+		/** The day it happened on. A saved meal isn't on one. */
+		day?: string;
+		/** The entries it was about. */
 		ids: string[];
 		text: string;
+		/** Set if a saved meal was deleted, which shows where they're listed. */
+		savedMeal?: boolean;
 		/** It was saved on this device first, so it can be undone without a connection. */
 		kept?: boolean;
 		/** Set if it was a move, which is undone by moving it back. */
 		move?: Move;
-		/** Set if it was a delete. Puts the food back, and says so if it can't. */
+		/** Set if it was a delete. Puts back what was deleted, and says so if it can't. */
 		putBack?: () => Promise<void>;
 	} | null;
 	problem: string | null;
@@ -371,7 +376,10 @@ export async function deleteEntry(
 			const result = await answer;
 			// If it couldn't be deleted, there's nothing to put back.
 			if (result?.type !== 'success' || !result.data?.undo) return;
-			await restore(account, String(result.data.undo), showAgain);
+			const body = new FormData();
+			body.append('account', account);
+			body.append('undo', String(result.data.undo));
+			await restore(postToToday, body, showAgain);
 		}
 	};
 	// Read back, because the state holds its own copy.
@@ -392,6 +400,42 @@ export async function deleteEntry(
 	await notDone(result);
 }
 
+/**
+ * Deletes a saved meal without asking, and offers to put it back. `leave` is called once it's gone.
+ * If it can't be deleted, the notice says why and the page stays.
+ */
+export async function deleteSavedMeal(
+	{ id, name }: { id: number; name: string },
+	leave: () => Promise<unknown>
+) {
+	const send = postToMeal(id);
+	notice.problem = null;
+	const result = await send('remove', new FormData()).catch(() => null);
+
+	if (result?.type !== 'success') {
+		notice.added = null;
+		notice.problem = `Couldn't delete ${name}. ${reason(result)}`;
+		await notDone(result);
+		return;
+	}
+	const undo = result.data?.undo;
+	if (undo) {
+		const body = new FormData();
+		body.append('undo', String(undo));
+		notice.added = {
+			ids: [],
+			text: `Deleted ${name}`,
+			savedMeal: true,
+			putBack: () => restore(send, body)
+		};
+	} else {
+		// Another device got there first, so there's nothing to put back.
+		notice.added = null;
+		notice.problem = `${name} was already deleted`;
+	}
+	await leave();
+}
+
 /** Puts back an entry that was waiting on this device, whether or not there's a connection. */
 async function putBackHere(entry: Waiting, order?: string[]) {
 	const added = notice.added;
@@ -405,15 +449,14 @@ async function putBackHere(entry: Waiting, order?: string[]) {
 }
 
 /** Asks the server to put back what it deleted. */
-async function restore(account: string, undo: string, showAgain: () => void) {
+async function restore(send: Post, body: FormData, showAgain?: () => void) {
 	const added = notice.added;
-	const body = new FormData();
-	body.append('account', account);
-	body.append('undo', undo);
-	const result = await postToToday('restore', body).catch(() => null);
+	// From an earlier try.
+	notice.problem = null;
+	const result = await send('restore', body).catch(() => null);
 
 	if (result?.type === 'success') {
-		showAgain();
+		showAgain?.();
 		if (notice.added === added) notice.added = null;
 		await invalidateAll();
 		return;
