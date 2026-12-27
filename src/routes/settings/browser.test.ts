@@ -12,6 +12,7 @@ import {
 	open,
 	page,
 	press,
+	reloaded,
 	see,
 	signIn,
 	site,
@@ -140,8 +141,11 @@ test('the weight unit saves when tapped, and goes back if the server cannot be r
 			.all()
 			.find(({ id }) => id === ann)?.weightUnit;
 	await open('/settings');
+	const reload = reloaded('/settings');
 	await press('input[value="st"]');
 	await vi.waitFor(() => expect(saved()).toBe('st'));
+	// The server has it before the page hears so. Cut off in between, the page can't know.
+	await reload;
 
 	await site.set(502);
 	await press('input[value="lb"]');

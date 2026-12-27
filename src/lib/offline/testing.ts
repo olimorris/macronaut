@@ -307,9 +307,28 @@ export const seeNothingLogged = () =>
 		},
 		{ timeout: 20_000, interval: 50 }
 	);
+/** Clicks what matches, however often the page draws it again meanwhile. */
 export const press = async (selector: string) => {
-	const element = await page.waitForSelector(selector);
-	await element!.evaluate((element) => (element as HTMLElement).click());
+	for (;;) {
+		const element = await page.waitForSelector(selector);
+		// Clicking one that has left the page does nothing, and says nothing.
+		const clicked = await element!.evaluate((element) => {
+			if (element.isConnected) (element as HTMLElement).click();
+			return element.isConnected;
+		});
+		if (clicked) return;
+	}
+};
+/**
+ * Resolves once the next load of a page's data has all arrived, so that the server can be cut off
+ * after it. Call this before whatever causes the load. Other pages' data, preloaded from their
+ * links, doesn't count.
+ */
+export const reloaded = (path = '/') => {
+	const data = `${path === '/' ? '' : path}/__data.json`;
+	return page
+		.waitForResponse((reply) => new URL(reply.url()).pathname === data)
+		.then((reply) => reply.text());
 };
 
 export async function signIn(username: string) {
@@ -361,6 +380,13 @@ export const queued = () =>
 					};
 				};
 			})
+	);
+
+/** Waits until the page has had an answer for everything it was sending. */
+export const allSent = () =>
+	vi.waitFor(
+		async () => expect((await queued()).map(({ state }) => state)).not.toContain('waiting'),
+		{ timeout: 20_000, interval: 50 }
 	);
 
 /** Waits until the days are on the device, and what can be added. */

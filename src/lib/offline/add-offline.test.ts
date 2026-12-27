@@ -5,6 +5,7 @@ import { addLogEntry } from '#lib/server/log/entries.ts';
 import { saveMeal } from '#lib/server/meals/index.ts';
 import {
 	ago,
+	allSent,
 	ann,
 	db,
 	eat,
@@ -157,6 +158,9 @@ test('another amount can be added, at another meal', async () => {
 
 	await site.set('up');
 	await stored([{ meal: 'dinner', amount: 210, calories: 105 }]);
+	// The offline page, opened again, may send it a second time. Left on its way, that would store it
+	// again after the next test has emptied the log.
+	await allSent();
 });
 
 test('a saved meal waits as one entry for each of its foods', async () => {
@@ -196,6 +200,7 @@ test('a saved meal waits as one entry for each of its foods', async () => {
 		}
 	]);
 	await gone('Waiting to send');
+	await allSent();
 });
 
 test('a day that was never loaded can be opened and added to', async () => {
@@ -228,6 +233,7 @@ test('an entry keeps its day and meal when sent on a later day from another time
 		await later(3)(page);
 	});
 	await stored([{ name: 'Cortado', day: today, meal: 'snacks' }]);
+	await allSent();
 });
 
 test('if the connection drops before the server saves, it is sent when that returns', async () => {
@@ -245,6 +251,7 @@ test('if the connection drops before the server saves, it is sent when that retu
 	await reopen();
 	await stored([{ name: 'Mocha' }]);
 	await gone('Waiting to send');
+	await allSent();
 });
 
 /** Adds a food that the server stores, and loses the answer. */
