@@ -19,6 +19,30 @@ The installed app doesn't share Safari's sign-in, so it may ask you to sign in a
 2. Open the menu, then tap **Add to Home screen** or **Install app**
 3. Confirm, then open it from the home screen while you're online
 
+## Scan a barcode
+
+1. Tap **Scan** at the bottom of the screen. The meal is picked from the time of day. Tap it at the top to change it
+2. Point the camera at the barcode
+3. Check the amount and the meal, then tap **Add**. Nothing is logged until you do
+4. Point at the next packet, or tap **Done**
+
+The meal you pick stays picked for the next packet. Everything you've added is listed with its own **Undo**.
+
+- **The barcode won't scan**: tap **Type the barcode**, or **Type it** once you've added something, then **Look it up**
+- **It's too dark**: tap the torch at the top right, and again to turn it off. If there's no torch button, your phone or browser doesn't let web pages use it
+- **Nobody knows the product**: create it from the label, or type its calories
+
+### Allow the camera
+
+The first time you scan, your phone asks whether Macronaut can use the camera. If you said no, Scan says "The camera is blocked". You can still type barcodes. To allow it:
+
+- **iPhone**: open Settings, then Apps, Safari and Camera, and pick **Ask** or **Allow**
+- **Android**: open Macronaut in Chrome, tap the icon beside the address, then **Permissions**, and turn on **Camera**. If it's still blocked, check that Chrome itself can use the camera in your phone's settings
+
+Then go back to Macronaut. If the camera doesn't start, close Macronaut and open it again.
+
+The camera also needs your install to use HTTPS.
+
 ## Without a connection
 
 Open Macronaut once while you're online and signed in. After that you can look through the last 7 days, and add foods you often log and your saved meals. The [offline guide](offline.md) covers what works, and when added food sends.
