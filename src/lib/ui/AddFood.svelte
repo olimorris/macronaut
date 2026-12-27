@@ -118,8 +118,12 @@
 		open = next;
 	}
 
-	// Worked out again each time the server sends the lists.
-	let loadedAt = $derived.by(() => savedAt ?? (often && Date.now()) ?? 0);
+	let loadedAt = 0;
+	// Set each time the server sends the lists. Not a `$derived`, which waits until it's first read:
+	// that can be after an entry was sent, which would then look like it's in the lists.
+	$effect.pre(() => {
+		loadedAt = savedAt ?? (often && Date.now()) ?? 0;
+	});
 
 	/** What was last logged of a food, with anything this device has added since the server said. */
 	function lastOf(food: FoodResult, last: number | undefined) {
