@@ -13,6 +13,7 @@ import {
 	see,
 	site,
 	startApp,
+	text,
 	use
 } from '#lib/offline/testing.ts';
 import { createdFoods } from '#lib/server/db/schema.ts';
@@ -119,6 +120,32 @@ describe('a food waiting to send', () => {
 
 		await site.set('up');
 		await soon(() => expect(stored()).toEqual(['Toast', 'Rye', 'Kefir', 'Muesli']));
+	});
+
+	test('can be put back when it was all there was on a day that is not saved', async () => {
+		eatOften(ann, 'Rye');
+		await use();
+		await site.set('stopped');
+		const day = ago(10);
+		await open(`/add?meal=breakfast&day=${day}`);
+		await press('button[aria-label="Add Rye"]');
+		await see('Added Rye');
+		await open(`/?day=${day}`);
+		await seeListed('Rye');
+		await swipe('Rye', -240);
+		await see('Deleted Rye');
+		await seeListed();
+		expect(await queued()).toEqual([]);
+
+		await press('button.undo');
+		await seeListed('Rye');
+		expect(await queued()).toMatchObject([{ day, state: 'waiting' }]);
+
+		// Without Undo, the page says that it can't be loaded once the message goes.
+		await swipe('Rye', -240);
+		await see('Deleted Rye');
+		await see("This day isn't saved on this device. You need a connection to see it.");
+		expect(await text()).not.toContain('Deleted Rye');
 	});
 
 	test('keeps its place if the others were sent before Undo', async () => {
