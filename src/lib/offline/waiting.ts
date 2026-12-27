@@ -2,6 +2,7 @@
 import type { FoodResult } from '#lib/server/foods/search.ts';
 import type { FoodRef } from '#lib/server/log/foods.ts';
 import type { DayData } from '#lib/server/offline/days.ts';
+import { placeBack } from '#lib/ui/meal-order.ts';
 import { MEAL_LABELS, MEALS, type Meal } from '#lib/ui/meals.ts';
 import { NUTRIENTS, total, type Nutrition } from '#lib/ui/nutrition.ts';
 import { portionOf } from '#lib/ui/portion.ts';
@@ -39,7 +40,7 @@ export interface Waiting extends ToLog {
 	/** The meals it has been sent under. The server may have it in any of them. */
 	sentTo?: Meal[];
 	/**
-	 * Set if a move was undone: the IDs in its meal, in order, from when it was there before. If the
+	 * Set if a move or a delete was undone: the IDs in its meal, in order, from when it was there before. If the
 	 * server has it already, that's how it finds its place again.
 	 */
 	order?: string[];
@@ -123,14 +124,16 @@ export function withWaiting(data: DayData, mine: Waiting[], loadedAt: number): S
 	const elsewhere = new Set(moved.map(({ id }) => id));
 
 	const meals = data.meals.map((meal) => {
-		const entries: ShownEntry[] = [
-			...meal.entries.filter(({ id }) => !gone.has(id) && !elsewhere.has(id)),
-			// Last, because the server gets them after everything it has now.
-			...mine
-				.filter((entry) => entry.meal === meal.meal)
-				.filter((entry) => added.includes(entry) || moved.includes(entry))
-				.map(shown)
-		];
+		const entries: ShownEntry[] = meal.entries.filter(
+			({ id }) => !gone.has(id) && !elsewhere.has(id)
+		);
+		for (const entry of mine) {
+			if (entry.meal !== meal.meal || !(added.includes(entry) || moved.includes(entry))) continue;
+			// Where the server will put it: last, because it gets it after everything it has now, unless
+			// it was put back in its place.
+			const at = entry.order ? placeBack(entries, entry.id, entry.order) : entries.length;
+			entries.splice(at, 0, shown(entry));
+		}
 		return { ...meal, entries, calories: total(entries, 'calories') };
 	});
 
@@ -159,10 +162,7 @@ export function withWaiting(data: DayData, mine: Waiting[], loadedAt: number): S
 	}
 
 	const week = data.week.map((day) => {
-		if (day.day === data.day) {
-			const { value, incomplete } = totals.calories;
-			return { ...day, calories: value, incomplete, logged: everything.length > 0 };
-		}
+		if (day.day === data.day) return bar(day, totals.calories, everything);
 		// Only this day's totals are known, not its entries. So it leaves out any that could already
 		// be in them, in place of counting one twice.
 		const missing = mine.filter(
@@ -184,6 +184,37 @@ export function withWaiting(data: DayData, mine: Waiting[], loadedAt: number): S
 		};
 	});
 
+	return { ...data, meals, totals, week, average: average(week, data) };
+}
+
+/** A day's bar in the chart. */
+const bar = (
+	day: DayData['week'][number],
+	{ value, incomplete }: DayData['totals']['calories'],
+	entries: ShownEntry[]
+) => ({ ...day, calories: value, incomplete, logged: entries.length > 0 });
+
+/**
+ * A day without some of its entries, which the server is deleting. The totals it can't work out from
+ * the entries it has, such as fibre, only change once the day is loaded again.
+ */
+export function without(data: ShownDay, ids: string[]): ShownDay {
+	const isGone = ({ id }: ShownEntry) => ids.includes(id);
+	if (!data.meals.some(({ entries }) => entries.some(isGone))) return data;
+
+	const meals = data.meals.map((meal) => {
+		const entries = meal.entries.filter((entry) => !isGone(entry));
+		return { ...meal, entries, calories: total(entries, 'calories') };
+	});
+	const left = meals.flatMap((meal) => meal.entries);
+	const totals = { ...data.totals };
+	for (const nutrient of NUTRIENTS) {
+		if (nutrient in ROW) totals[nutrient] = total(left, nutrient as keyof typeof ROW);
+		else if (left.length === 0) totals[nutrient] = { value: 0, incomplete: false };
+	}
+	const week = data.week.map((day) =>
+		day.day === data.day ? bar(day, totals.calories, left) : day
+	);
 	return { ...data, meals, totals, week, average: average(week, data) };
 }
 

@@ -11,7 +11,7 @@ Open Macronaut once while you're online and signed in, so that it can save what 
 - Adding a saved meal. Each of its foods becomes its own entry
 - Adding to a day that isn't saved on the device, such as today when midnight has passed. Only what you add there shows until you're online
 - Moving something that's still waiting to send to another meal, by dragging it or opening it. You can undo that
-- Removing something that's still waiting to send
+- Deleting something that's still waiting to send, by swiping it to the left or opening it. **Undo** puts it back where it was, still waiting
 
 These need a connection, and the app says so:
 
@@ -21,7 +21,8 @@ These need a connection, and the app says so:
 - Copying yesterday's meal
 - Marking a day complete, or undoing that
 - Creating or changing foods, recipes and saved meals
-- Moving an entry that has been sent to another meal, or changing or removing it
+- Moving an entry that has been sent to another meal, or changing it
+- Deleting an entry that has been sent, or undoing that
 - Seeing your weight history, and adding, correcting or deleting weights
 - Everything in Settings, including signing out
 
@@ -35,7 +36,7 @@ The server works out the nutrition when the entry arrives. If someone has change
 
 ## If an entry couldn't be saved
 
-The server can refuse an entry, usually because its food was deleted. It stays in Today with the reason, and your other entries still send. Tap **Send again** to try once more, or **Discard** to drop it. If its food was deleted, sending it again saves it with the values shown. To change its amount or meal first, tap the food. If it's on another day, Today links to it.
+The server can refuse an entry, usually because its food was deleted. It stays in Today with the reason, and your other entries still send. Tap **Send again** to try once more, or **Discard** to drop it, which you can undo. If its food was deleted, sending it again saves it with the values shown. To change its amount or meal first, tap the food. If it's on another day, Today links to it.
 
 ## Before you delete the app
 

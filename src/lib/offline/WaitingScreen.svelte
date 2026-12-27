@@ -13,13 +13,13 @@
 	import EntryValues from '#lib/ui/EntryValues.svelte';
 	import { editable, parseNumber, removeFrom } from '#lib/ui/format.ts';
 	import { entrySource, MEAL_OPTIONS } from '#lib/ui/labels.ts';
-	import { moveQuietly, notice, undoAdded } from '#lib/ui/log.svelte.ts';
+	import { deleteEntry, moveQuietly } from '#lib/ui/log.svelte.ts';
 	import type { Meal } from '#lib/ui/meals.ts';
 	import Switch from '#lib/ui/Switch.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
 	import WarningBox from '#lib/ui/WarningBox.svelte';
 	import { connection } from './connection.svelte.ts';
-	import { entriesOf, readWaiting, removeEntries, resizeRefused } from './send.svelte.ts';
+	import { entriesOf, readWaiting, resizeRefused } from './send.svelte.ts';
 	import { isUnsent, valuesFor, type Waiting } from './waiting.ts';
 
 	interface Props {
@@ -60,6 +60,8 @@
 
 	let refused = $derived(entry?.state === 'refused');
 	let title = $derived(entry?.values.name ?? 'Typed-in calories');
+	/** In the middle of a sentence. */
+	let what = $derived(entry?.values.name ?? 'typed-in calories');
 	let resized = $derived(amount !== editable(entry?.values.amount ?? null));
 	let values = $derived.by(() => {
 		if (!entry) return;
@@ -100,7 +102,7 @@
 				const { day, meal: from } = entry;
 				const moved = await moveQuietly({
 					...{ account: account!, day, id, from, to: meal },
-					what: entry.values.name ?? 'typed-in calories'
+					what
 				});
 				if (!moved) return;
 			}
@@ -113,13 +115,7 @@
 	async function remove() {
 		working = true;
 		try {
-			notice.problem = null;
-			// It would go on saying it was added, and offering to undo that.
-			if (notice.added?.ids.includes(id)) notice.added = null;
-			// Any that aren't here have been sent, and forgotten since.
-			const sent = await removeEntries([id]);
-			if (sent.length > 0) notice.problem = await undoAdded(sent, account!);
-			if (notice.problem === null) await toDay();
+			await deleteEntry({ account: account!, day: entry!.day, id, what }, toDay);
 		} finally {
 			working = false;
 		}

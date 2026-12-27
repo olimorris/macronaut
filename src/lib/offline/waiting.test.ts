@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { withMoves, type Moved } from '#lib/ui/drag-moves.ts';
-import { emptyDay, withWaiting, type Waiting } from './waiting.ts';
+import { emptyDay, without, withWaiting, type Waiting } from './waiting.ts';
 
 const TODAY = '2026-12-26';
 const LOADED = 1000;
@@ -174,4 +174,32 @@ test('a food that moves goes after the saved ones and before those still waiting
 		])
 	).toEqual(['stew', 'soup']);
 	expect(ids([{ id: 'toast', to: 'lunch', settledAt: LOADED - 1 }])).toEqual(['stew', 'soup']);
+});
+
+test('one put back in its place shows there, even once those around it have been sent', () => {
+	const back = waiting('soup', { order: ['soup', 'stew', 'tea'] });
+
+	expect(names(withWaiting(loaded(), [back, waiting('tea', { place: 2 })], LOADED))).toEqual([
+		'soup',
+		'stew',
+		'tea'
+	]);
+	expect(names(withWaiting(loaded(), [{ ...back, order: ['stew', 'soup'] }], LOADED))).toEqual([
+		'stew',
+		'soup'
+	]);
+});
+
+test('one being deleted from the server is taken out of the meal, the day and the chart', () => {
+	const day = withWaiting(loaded(), [waiting('soup')], LOADED);
+
+	const left = without(day, ['stew']);
+	expect(names(left)).toEqual(['soup']);
+	expect(left.meals[1].calories.value).toBe(100);
+	expect(left.totals.calories.value).toBe(100);
+	expect(left.week[6]).toMatchObject({ calories: 100, logged: true });
+
+	const none = without(day, ['stew', 'soup']);
+	expect(none.totals.saturatedFat).toEqual({ value: 0, incomplete: false });
+	expect(none.week[6]).toMatchObject({ calories: 0, logged: false });
 });

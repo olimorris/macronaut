@@ -60,6 +60,24 @@ export async function removeEntries(ids: string[]) {
 	return missing;
 }
 
+/**
+ * Removes an entry that hasn't been sent, from the server too if it may be there. Returns it, to put
+ * back, or null if it isn't waiting here any more.
+ */
+export async function takeWaiting(id: string) {
+	const entry = await queue.take(id);
+	await changed();
+	if (!connection.offline) void sendWaiting();
+	return entry;
+}
+
+/** Undoes `takeWaiting`. See `putBack` in `queue.ts`. */
+export async function putBackWaiting(entry: Waiting, order?: string[]) {
+	await queue.putBack(entry, order);
+	await changed();
+	if (!connection.offline) void sendWaiting();
+}
+
 /** Whether an entry can still be changed here, without the server. */
 export const isHere = (account: string, id: string) =>
 	entriesOf(account).some((entry) => entry.id === id && isUnsent(entry));
