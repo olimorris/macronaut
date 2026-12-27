@@ -279,10 +279,20 @@ describe('by touch on a phone', () => {
 		expect(await page.$('.moving')).toBeNull();
 		expect(onServer(ann).every((entry) => entry.meal === 'breakfast')).toBe(true);
 
-		await wait(500);
+		// The swipe flings the page, so Food 7 is only measured once it has held still for a while.
+		let scrolled = NaN;
+		let since = 0;
+		await vi.waitFor(
+			async () => {
+				const at = await page.evaluate(() => scrollY);
+				if (at !== scrolled) [scrolled, since] = [at, Date.now()];
+				expect(Date.now() - since).toBeGreaterThanOrEqual(500);
+			},
+			{ timeout: 20_000, interval: 50 }
+		);
 		const food7 = await row('Food 7');
 		await page.touchscreen.tap(food7.x, food7.y);
-		await vi.waitFor(() => expect(path()).toMatch(/^\/today\/entry\//));
+		await vi.waitFor(() => expect(path()).toMatch(/^\/today\/entry\//), { timeout: 10_000 });
 	});
 
 	test('scrolls when held near the bottom, to reach a meal out of view', async () => {
