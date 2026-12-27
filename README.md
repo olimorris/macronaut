@@ -9,6 +9,39 @@
 
 Tracking what you eat usually means handing your food log to someone else's service. Macronaut is a nutrition and calorie tracker that you host yourself. It's for you and a few people you invite.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/today-desktop-dark.webp">
+    <img src="docs/screenshots/today-desktop-light.webp" alt="Today on desktop: the meals and their foods, calories left, protein, carbs and fat against their targets, the last 7 days, and weight" width="600">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/today-phone-dark.webp">
+    <img src="docs/screenshots/today-phone-light.webp" alt="Today on a phone: calories left, protein, carbs and fat against their targets, and breakfast and lunch" width="195">
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/add-food-dark.webp">
+    <img src="docs/screenshots/add-food-light.webp" alt="Add food on a phone: foods often eaten at breakfast, each with a button to add it, under a search box and a Scan button" width="240">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/scan-dark.webp">
+    <img src="docs/screenshots/scan-light.webp" alt="Scanning on a phone: a barcode in the camera, and below it the food it found, with its amount, macros, meal and an Add to snacks button" width="240">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/weight-dark.webp">
+    <img src="docs/screenshots/weight-light.webp" alt="Weight on a phone: the latest weight, a chart of 3 months going down, and earlier weights from a scale" width="240">
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/folding-dark.webp">
+    <img src="docs/screenshots/folding-light.webp" alt="Today on a folding phone open on its side: the day's totals and last 7 days on the left, its meals on the right" width="600">
+  </picture>
+</p>
+
 ## :sparkles: Features
 
 - :fork_and_knife: Shows your meals, calories, and macros beside your daily targets, and how your week is going
@@ -128,6 +161,14 @@ DATABASE_PATH=macronaut.db ORIGIN=http://localhost:6227 bun run start
 ```
 
 It serves on <http://localhost:6227>. Set `PORT` to use another port, and change `ORIGIN` to match. Without `ORIGIN` it expects HTTPS, and refuses every form sent over plain HTTP. Use Chrome or Firefox, because Safari doesn't keep the sign-in cookie without HTTPS. Unlike `bun run dev`, `bun run start` doesn't read `.env`, so set these on the command line as above. Run it from the root of the repo, because it reads the migrations from `drizzle/`.
+
+To retake the screenshots at the top of this page after a design change:
+
+```sh
+bun run screenshots
+```
+
+It builds the app, fills a temporary database with a made-up week and saves the images in `docs/screenshots/`. It needs Google Chrome, as some tests do (see [Checks](#white_check_mark-checks)).
 
 ## :card_file_box: Change the database
 
