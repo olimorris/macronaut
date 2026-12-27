@@ -68,6 +68,10 @@ Start with [Check it's running](https://github.com/olimorris/macronaut/blob/main
 - [Connect Claude Code](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude-code-and-codex.md#set-up-claude-code): read it to log food from Claude Code
 - [Connect Codex](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude-code-and-codex.md#set-up-codex): read it to log food from Codex, or another tool that sends a bearer token
 
+### Change the code
+
+- [Work on Macronaut](https://github.com/olimorris/macronaut/blob/main/docs/development.md): read it to run Macronaut from source, change the database or run the checks
+
 ### Know what's stored
 
 - [Privacy](https://github.com/olimorris/macronaut/blob/main/docs/privacy.md): read it to see what's stored, and what leaves your box
