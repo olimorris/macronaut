@@ -396,3 +396,28 @@ test('on a desktop, the form starts again on the weight just saved', async () =>
 	await press('dialog button.delete');
 	await vi.waitFor(async () => expect(await amount()).toBe('78.1'));
 });
+
+test('the day and time sit side by side, sized by the app and not by the browser', async () => {
+	weigh();
+	await use();
+	const session = await page.createCDPSession();
+	for (const size of [LAYOUTS.closed, { width: 375, height: 667, right: 0 }]) {
+		await page.setViewport({ ...size, isMobile: true, hasTouch: true });
+		await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { right: size.right } });
+		for (const opener of ['.add button', 'li a']) {
+			await open('/weight');
+			await press(opener);
+			await page.waitForSelector('dialog input[name="time"]', { visible: true });
+			const [day] = await boxes('dialog input[name="day"]');
+			const [time] = await boxes('dialog input[name="time"]');
+			const [save] = await boxes('dialog button[type="submit"]');
+			expect(day.right, opener).toBeLessThan(time.left);
+			expect(time.right, opener).toBeCloseTo(save.right, 0);
+			// iOS makes its own date and time boxes too wide, which Chrome can't show.
+			const looks = await page.$$eval('dialog :is([name="day"], [name="time"])', (inputs) =>
+				inputs.map((input) => getComputedStyle(input).appearance)
+			);
+			expect(looks, opener).toEqual(['none', 'none']);
+		}
+	}
+});

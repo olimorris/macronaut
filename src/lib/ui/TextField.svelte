@@ -165,6 +165,16 @@
 		border-radius: var(--radius-input);
 	}
 
+	/* iOS sizes its own date and time boxes, which makes them wider than the space they're given. */
+	/* `:global`, or Svelte sees only the `type="text"` below and drops the rule. */
+	input:global([type='date']),
+	input:global([type='time']) {
+		-webkit-appearance: none;
+		appearance: none;
+		box-sizing: border-box;
+		max-width: 100%;
+	}
+
 	.hint {
 		margin: 0;
 		color: var(--color-quiet);
