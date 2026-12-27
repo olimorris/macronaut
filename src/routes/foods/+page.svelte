@@ -218,7 +218,7 @@
 	}
 
 	.none {
-		padding: var(--space-10) var(--space-5);
+		padding: 2.5rem var(--space-5);
 		text-align: center;
 		overflow-wrap: anywhere;
 	}
