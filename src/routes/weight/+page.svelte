@@ -258,7 +258,7 @@
 	/* How far the Add weight button is from the foot of the screen: clear of the round button. */
 	.screen,
 	.above-add {
-		--foot: calc(var(--height-nav) + var(--safe-bottom) + var(--space-6));
+		--foot: calc(var(--height-nav) + var(--safe-bottom) + var(--space-5) + var(--space-1));
 	}
 
 	:global(:root:is([data-layout='column'], [data-layout='split'])) :is(.screen, .above-add) {
@@ -330,7 +330,7 @@
 		flex-direction: column;
 		align-items: center;
 		gap: var(--space-3);
-		padding: 9rem var(--space-2) var(--space-10);
+		padding: 9rem var(--space-2) var(--space-7);
 		text-align: center;
 	}
 
@@ -353,7 +353,7 @@
 
 	/* Rests just where it sticks, so that a message above it never covers it. */
 	:global(:root:has(.bottom-bar):not([data-layout='column'], [data-layout='split'])) .add {
-		margin-bottom: calc(var(--space-6) - var(--space-7));
+		margin-bottom: calc(-1 * var(--space-1));
 	}
 
 	.add > :global(.button) {
@@ -381,7 +381,7 @@
 			}
 
 			.screen {
-				gap: var(--space-6);
+				gap: calc(var(--space-5) + var(--space-1));
 			}
 
 			/* There's no button back here to line up with the edge. */
@@ -390,7 +390,7 @@
 			}
 
 			.empty {
-				padding: var(--space-10) var(--space-4);
+				padding: var(--space-7) var(--space-4);
 			}
 
 			.empty > :global(.button) {
@@ -402,7 +402,7 @@
 			}
 
 			.above-add :global(.place.place.place) {
-				bottom: calc(var(--space-6) + var(--safe-bottom));
+				bottom: calc(1.5rem + var(--safe-bottom));
 			}
 		}
 	}
