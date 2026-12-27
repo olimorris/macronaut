@@ -47,7 +47,7 @@ Tracking what you eat usually means handing your food log to someone else's serv
 - :fork_and_knife: Shows your meals, calories, and macros beside your daily targets, and how your week is going
 - :mag_right: Searches about 2,900 generic UK foods, scans barcodes, and takes typed calories or your own foods
 - :stew: Saves meals and recipes, so you log what you eat often in one tap
-- :scales: Tracks your weight, typed in or sent by a scale
+- :balance_scale: Tracks your weight, typed in or sent by a scale
 - :iphone: Installs to your phone's home screen, and logs your usual food without a connection
 - :robot: Lets Claude or Codex log what you ate and answer questions, if you want it
 - :busts_in_silhouette: Gives each person you invite their own log, with optional two-factor sign-in
