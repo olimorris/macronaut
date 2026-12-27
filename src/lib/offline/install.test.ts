@@ -193,10 +193,10 @@ test('only files, the empty page, the saved days and what can be added are store
 	expect(Object.keys(await kept()).sort()).toEqual(['days', 'lists', 'owner']);
 });
 
-// 4 and 1 are from before alcohol and caffeine.
+// 5 is from before the weight had its time, and 1 from before alcohol and caffeine.
 test.each([
 	['does not know', 99, 99],
-	['has replaced', 4, 1]
+	['has replaced', 5, 1]
 ])('days and lists saved in a format this version %s are never used', async (_, days, lists) => {
 	eatOften(ann, 'Flat white');
 	await use();
@@ -229,7 +229,7 @@ test.each([
 	await site.set('up');
 	await reopen();
 	await vi.waitFor(
-		async () => expect(await kept()).toMatchObject({ days: { format: 5 }, lists: { format: 2 } }),
+		async () => expect(await kept()).toMatchObject({ days: { format: 6 }, lists: { format: 2 } }),
 		20_000
 	);
 });
@@ -238,7 +238,7 @@ test.each([
 test('a new version is used straight away, and takes over once the old one is closed', async () => {
 	const second = buildCopy([
 		['src/lib/ui/Day.svelte', 'Nothing logged yet', 'Nothing eaten yet'],
-		['src/lib/offline/format.ts', 'export const FORMAT = 5', 'export const FORMAT = 6']
+		['src/lib/offline/format.ts', 'export const FORMAT = 6', 'export const FORMAT = 7']
 	]);
 	const cacheNames = () => page.evaluate(() => caches.keys());
 	eatOften(ann, 'Flat white');
@@ -270,7 +270,7 @@ test('a new version is used straight away, and takes over once the old one is cl
 		await vi.waitFor(async () => expect(await cacheNames()).toHaveLength(2), 20_000);
 		expect(await cacheNames()).toContain(oldCache);
 		// The old service worker leaves the new server's days alone.
-		expect((await kept()).days?.format).toBe(5);
+		expect((await kept()).days?.format).toBe(6);
 
 		await vi.waitFor(
 			async () => {
@@ -282,7 +282,7 @@ test('a new version is used straight away, and takes over once the old one is cl
 			{ timeout: 20_000, interval: 500 }
 		);
 		expect(await cacheNames()).not.toContain(oldCache);
-		await vi.waitFor(async () => expect((await kept()).days?.format).toBe(6), 20_000);
+		await vi.waitFor(async () => expect((await kept()).days?.format).toBe(7), 20_000);
 
 		await site.set('stopped');
 		await reopen();

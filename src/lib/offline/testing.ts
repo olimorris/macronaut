@@ -20,7 +20,7 @@ import { openDatabase, type Db } from '#lib/server/db/index.ts';
 import { createdFoods, goals, sessions } from '#lib/server/db/schema.ts';
 import { setMarkedComplete } from '#lib/server/log/complete.ts';
 import { addLogEntry, entriesBetween, removeEntry } from '#lib/server/log/entries.ts';
-import { dayTitle } from '#lib/ui/format.ts';
+import { dayLabel } from '#lib/ui/format.ts';
 import type { Meal } from '#lib/ui/meals.ts';
 import { dayAfter, localDay } from './moment.ts';
 import type { Waiting } from './waiting.ts';
@@ -194,7 +194,8 @@ export let bob: number;
 
 export const today = localDay(new Date());
 export const ago = (days: number) => dayAfter(today, -days)!;
-export const title = (day: string) => dayTitle(day, 'short');
+/** What Today calls a day. `now` is for a test that changes the page's clock. */
+export const title = (day: string, now = today) => dayLabel(day, now);
 
 /** Gives each test a new browser profile, and an install with Ann and Bob where nothing is logged. */
 export function startApp() {

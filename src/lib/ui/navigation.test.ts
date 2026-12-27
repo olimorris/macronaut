@@ -98,7 +98,12 @@ test('Settings has the bottom bar, and the screens with their own way back do no
 });
 
 test('the date has a Settings button beside it, for the layouts with the side strip', () => {
-	const props = { day: '2026-12-20', previous: '2026-12-19', next: '2026-12-21' };
+	const props = {
+		day: '2026-12-20',
+		today: '2026-12-20',
+		previous: '2026-12-19',
+		next: '2026-12-21'
+	};
 
 	expect(render(DayHeader, { props }).body).toMatch(/href="\/settings" aria-label="Settings"/);
 });

@@ -1,10 +1,14 @@
 import type { CDPSession } from 'puppeteer-core';
 import { expect, test, vi } from 'vitest';
+import { savedMeals } from '#lib/server/db/schema.ts';
+import { setGoal } from '#lib/server/goals/goals.ts';
+import { saveMeal } from '#lib/server/meals/index.ts';
 import { addReading, addWeight, allWeights, removeWeight } from '#lib/server/weight/weights.ts';
 import {
 	ago,
 	ann,
 	db,
+	eat,
 	eatOften,
 	open,
 	page,
@@ -25,7 +29,7 @@ const LAYOUTS = {
 	phone: { width: 390, height: 844, top: 47, bottom: 34 },
 	closed: { width: 466, height: 678, right: 84 },
 	open: { width: 951, height: 669, right: 84 },
-	upright: { width: 669, height: 869, top: 47, bottom: 34 },
+	upright: { width: 669, height: 869, top: 82, bottom: 34 },
 	desktop: { width: 1280, height: 800 }
 };
 type Layout = keyof typeof LAYOUTS;
@@ -43,6 +47,12 @@ async function fold(session: CDPSession, layout: Layout, wait = true) {
 	// Changing whether it's a phone would load the page again.
 	await page.setViewport({ width, height, isMobile: true, hasTouch: true });
 	await session.send('Emulation.setSafeAreaInsetsOverride', { insets });
+	// The page sets it just after the size changes.
+	await page.waitForFunction(
+		(name) => (document.documentElement.dataset.layout ?? '') === name,
+		{},
+		{ phone: '', closed: 'column', open: 'split', upright: 'upright', desktop: '' }[layout]
+	);
 	if (wait) await page.waitForSelector(NAVIGATION[layout], { visible: true });
 }
 
@@ -77,6 +87,107 @@ test('each layout has its own navigation, clear of the clock and easy to tap', a
 		// Settings is beside the date only where the navigation has no room for it.
 		expect(await boxes('header a[aria-label="Settings"]'), layout).toHaveLength(strip ? 1 : 0);
 	}
+});
+
+test('each layout arranges the day as its mockup does', async () => {
+	eatOften(ann, 'Flat white');
+	await use();
+	const session = await page.createCDPSession();
+	for (const layout of Object.keys(LAYOUTS) as Layout[]) {
+		await fold(session, layout);
+		const one = async (selector: string) => {
+			const shown = await boxes(selector);
+			expect(shown, `${layout} ${selector}`).toHaveLength(1);
+			return shown[0];
+		};
+		const [bowl, macros, more, chart, weight, mark] = [
+			await one('.bowl'),
+			await one('.macros'),
+			await one('details.others'),
+			await one('.week'),
+			await one('a.weight'),
+			await one('.mark button')
+		];
+		const meals = await boxes('[data-meal]');
+		const [first, last] = [meals[0], meals.at(-1)!];
+
+		// Tiles go under the bowl, and bars beside it.
+		if (layout === 'phone' || layout === 'desktop') {
+			expect(macros.top, layout).toBeGreaterThanOrEqual(bowl.bottom);
+		} else {
+			expect(macros.left, layout).toBeGreaterThanOrEqual(bowl.right);
+		}
+		if (layout === 'open') {
+			const fold = LAYOUTS.open.width / 2;
+			for (const { right } of [macros, more, weight, chart]) expect(right).toBeLessThan(fold);
+			for (const { left } of [first, mark]) expect(left).toBeGreaterThan(fold);
+			expect(Math.abs(weight.top - more.top)).toBeLessThan(2);
+			expect(chart.top).toBeGreaterThanOrEqual(more.bottom);
+			expect(mark.top).toBeGreaterThanOrEqual(last.bottom);
+		} else if (layout === 'desktop') {
+			const column = [bowl, more, chart, weight, mark];
+			for (const [index, { left, top }] of column.entries()) {
+				expect(left).toBeGreaterThanOrEqual(first.right);
+				if (index) expect(top).toBeGreaterThanOrEqual(column[index - 1].bottom);
+			}
+		} else {
+			expect(first.top, layout).toBeGreaterThanOrEqual(more.bottom);
+			expect(chart.top, layout).toBeGreaterThanOrEqual(last.bottom);
+			expect(weight.top, layout).toBe(chart.top);
+			expect(weight.left, layout).toBeGreaterThanOrEqual(chart.right);
+			expect(mark.top, layout).toBeGreaterThanOrEqual(chart.bottom);
+		}
+
+		const pressable = await boxes('.summary :is(a, button, summary), .mark button');
+		for (const { width, height } of pressable) {
+			expect(Math.min(width, height), layout).toBeGreaterThanOrEqual(44);
+		}
+	}
+});
+
+test('the + is explained once when Add food is open beside the day', async () => {
+	const unknown = { calories: null, protein: null, carbs: null, fat: null, saturatedFat: null };
+	const others = { sugar: null, fibre: null, salt: null, alcohol: null, caffeine: null };
+	const chutney = { name: 'Chutney', amount: null, amountUnit: null, isEstimate: false };
+	db.delete(savedMeals).run();
+	saveMeal(db, ann, {
+		name: 'Usual',
+		items: [{ kind: 'typed', ...chutney, ...unknown, ...others }]
+	});
+	await use();
+	const session = await page.createCDPSession();
+	const explained = async (layout: Layout) => {
+		await open('/add');
+		await fold(session, layout, false);
+		await press('::-p-aria([name="Saved meals"][role="radio"])');
+		await see('Chutney');
+		return (await text()).match(/\+ means[^.\n]*/g);
+	};
+	const addFoods = ["+ means a food's calories are unknown, so the total may be higher"];
+
+	// Nothing is logged, so the day has no + to explain.
+	expect(await explained('open')).toEqual(addFoods);
+
+	// Its salt and more aren't known.
+	eat(ann, today, 'Toast');
+	expect(await explained('open')).toEqual(['+ means at least']);
+	expect(await explained('phone')).toEqual(addFoods);
+	db.delete(savedMeals).run();
+});
+
+test('the bowl swaps its number from the keyboard, for now', async () => {
+	setGoal(db, ann, today, { calories: 2400, protein: null, carbs: null, fat: null });
+	eat(ann, today, 'Toast', 400);
+	await use();
+	await see('2,000');
+	await page.focus('.bowl');
+	await page.keyboard.press('Enter');
+	await see('kcal eaten of 2,400');
+	await page.keyboard.press('Space');
+	await see('kcal left of 2,400');
+	await page.keyboard.press('Enter');
+	await open();
+	await see('kcal left of 2,400');
 });
 
 test('a message sits above the bottom bar, and clear of the side strip', async () => {

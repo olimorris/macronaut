@@ -73,6 +73,7 @@ test('a food added offline shows in Today, survives closing the app, and is stor
 	await toToday();
 
 	await see('1 waiting to send');
+	await see('No connection. 1 food waiting to send');
 	await see('330');
 	await reopen();
 	await see('1 waiting to send');
@@ -80,7 +81,7 @@ test('a food added offline shows in Today, survives closing the app, and is stor
 	await see('Waiting to send');
 	await see('330 kcal');
 	// The food's fat isn't known.
-	await see('Incomplete');
+	await see('+ means at least');
 
 	await site.set('up');
 	await stored([
@@ -88,6 +89,7 @@ test('a food added offline shows in Today, survives closing the app, and is stor
 		{ name: 'Flat white', meal: 'breakfast', amount: 200, calories: 100, fat: null }
 	]);
 	await gone('Waiting to send');
+	await gone('No connection.');
 	await see('330 kcal');
 	await reopen();
 	await see('Toast, Flat white');
@@ -157,7 +159,7 @@ test('a day that was never loaded can be opened and added to', async () => {
 	await use();
 	await site.set('stopped');
 	await reopen('/', later(1));
-	await see(title(ago(-1)));
+	await see(title(ago(-1), ago(-1)));
 	await press('nav[aria-label="Main"] a[href^="/add"]');
 	await page.waitForSelector('select[aria-label="Meal"]');
 	await page.select('select[aria-label="Meal"]', 'breakfast');
@@ -165,7 +167,7 @@ test('a day that was never loaded can be opened and added to', async () => {
 	await toToday();
 
 	await see('1 waiting to send');
-	await see(title(ago(-1)));
+	await see(title(ago(-1), ago(-1)));
 	expect(await queued()).toMatchObject([{ day: ago(-1) }]);
 });
 

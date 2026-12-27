@@ -125,7 +125,7 @@
 	/>
 	<Notice {day} {account} />
 {:else if saved !== undefined}
-	<DayHeader {day} previous={dayAfter(day, -1)!} next={dayAfter(day, 1)!} />
+	<DayHeader {day} {today} previous={dayAfter(day, -1)!} next={dayAfter(day, 1)!} />
 	{#if account}
 		<RefusedElsewhere {account} {day} />
 	{/if}
