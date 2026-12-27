@@ -28,7 +28,7 @@ startApp();
 
 beforeEach(async () => {
 	for (const table of [authenticators, recoveryCodes, invites]) db.delete(table).run();
-	db.update(users).set({ role: 'admin', weightUnit: 'kg' }).run();
+	db.update(users).set({ role: 'admin', weightUnit: 'kg', mainNumber: 'left' }).run();
 	await signIn('Ann');
 });
 
@@ -144,7 +144,7 @@ test('the weight unit saves when tapped, and goes back if the server cannot be r
 	const reload = reloaded('/settings');
 	await press('input[value="st"]');
 	await vi.waitFor(() => expect(saved()).toBe('st'));
-	// The server has it before the page hears so. Cut off in between, the page can't know.
+	// So that the page is up to date before it's cut off. The next test covers when it isn't.
 	await reload;
 
 	await site.set(502);
@@ -153,6 +153,34 @@ test('the weight unit saves when tapped, and goes back if the server cannot be r
 	await page.waitForSelector('input[value="st"]:checked');
 	expect(saved()).toBe('st');
 });
+
+test.each([
+	{ setting: 'the weight unit', from: 'kg', to: 'st', next: 'lb' },
+	{ setting: 'the main number', from: 'left', to: 'eaten', next: 'left' }
+])(
+	'$setting goes back to what was saved last, even if the page has not loaded again since',
+	async ({ from, to, next }) => {
+		const option = (value: string) => `input[value="${value}"]`;
+		await open('/settings');
+		await page.waitForSelector(`${option(from)}:checked`);
+		const reload = site.hold('/settings/__data.json?x-sveltekit-invalidated=01');
+		await press(option(to));
+		await reload.answered;
+
+		// Only the save fails, so the reload is still on its way when the page goes back.
+		await page.evaluate(() => {
+			const real = window.fetch;
+			window.fetch = async (input, init) => {
+				if (init?.method === 'POST') throw new TypeError('Failed to fetch');
+				return real(input, init);
+			};
+		});
+		await press(option(next));
+		await see("That wasn't saved.");
+		await page.waitForSelector(`${option(to)}:checked`, { timeout: 5000 });
+		reload.release();
+	}
+);
 
 /** Every layout there is. */
 const LAYOUTS = [

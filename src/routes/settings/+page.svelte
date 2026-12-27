@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { enhance } from '$app/forms';
 	import SignOut from '#lib/offline/SignOut.svelte';
 	import { readAppearance, setAppearance, type Appearance } from '#lib/ui/appearance.ts';
 	import Card from '#lib/ui/Card.svelte';
-	import { sendForm } from '#lib/ui/forms.ts';
+	import { notSent, wasLost } from '#lib/ui/forms.ts';
 	import ListRow from '#lib/ui/ListRow.svelte';
+	import { notice } from '#lib/ui/log.svelte.ts';
 	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
@@ -15,9 +17,55 @@
 
 	let mainNumberForm: HTMLFormElement;
 	let mainNumber = $derived(data.mainNumber);
+	/** What the server has. The reply to a save says so before the page's data has loaded again. */
+	let savedMainNumber = $derived(data.mainNumber);
 
 	let weightUnitForm: HTMLFormElement;
 	let weightUnit = $derived(data.weightUnit);
+	let savedWeightUnit = $derived(data.weightUnit);
+
+	/** How long the server has to answer, in milliseconds. */
+	const WAIT = 10_000;
+
+	/**
+	 * Sends a switch when it's tapped. `sending` returns what to do once the server has saved the
+	 * choice, and what to do if it can't be reached.
+	 */
+	const sendChoice = (sending: () => { saved: () => void; lost: () => void }) =>
+		enhance(({ controller }) => {
+			const { saved, lost } = sending();
+			const goBack = () => {
+				lost();
+				return notSent();
+			};
+			notice.problem = null;
+			const timer = setTimeout(() => {
+				// SvelteKit says nothing about a request that's stopped.
+				controller.abort();
+				goBack();
+			}, WAIT);
+			return async ({ result, update }) => {
+				clearTimeout(timer);
+				if (wasLost(result)) return goBack();
+				if (result.type === 'success') saved();
+				await update({ reset: false });
+			};
+		});
+
+	const sendWeightUnit = sendChoice(() => {
+		const sent = weightUnit;
+		return {
+			saved: () => (savedWeightUnit = sent),
+			lost: () => (weightUnit = savedWeightUnit)
+		};
+	});
+	const sendMainNumber = sendChoice(() => {
+		const sent = mainNumber;
+		return {
+			saved: () => (savedMainNumber = sent),
+			lost: () => (mainNumber = savedMainNumber)
+		};
+	});
 
 	// The server can't know the choice, so nothing is selected until the page is in the browser.
 	let appearance = $state<Appearance>();
@@ -56,7 +104,7 @@
 					method="POST"
 					action="?/weightUnit"
 					bind:this={weightUnitForm}
-					{@attach sendForm({ reset: false, onlost: () => (weightUnit = data.weightUnit) })}
+					{@attach sendWeightUnit}
 				>
 					<Switch
 						label="Weight unit"
@@ -92,7 +140,7 @@
 					method="POST"
 					action="?/mainNumber"
 					bind:this={mainNumberForm}
-					{@attach sendForm({ reset: false, onlost: () => (mainNumber = data.mainNumber) })}
+					{@attach sendMainNumber}
 				>
 					<Switch
 						label="Main number on Today"
