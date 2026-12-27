@@ -9,6 +9,7 @@ import {
 	sqliteTable,
 	text,
 	unique,
+	uniqueIndex,
 	type AnySQLiteColumn
 } from 'drizzle-orm/sqlite-core';
 import type { Nutrient } from '../log/nutrition.ts';
@@ -46,6 +47,12 @@ const serving = (foodId: () => AnySQLiteColumn) => ({
 	name: text('name').notNull(),
 	multiplier: real('multiplier').notNull()
 });
+
+/**
+ * The ID an AI gave the call that created this, so that a repeat of it is recognised (ADR 0030).
+ * Null for what a person made in the app.
+ */
+const callId = () => text('call_id');
 
 /** Data that belongs to one person, and goes when they do. */
 const userId = () =>
@@ -361,9 +368,14 @@ export const recipes = sqliteTable(
 		createdBy: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
 		/** Set when its creator deletes it, which hides it. The row and its ingredients stay. */
 		deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
-		createdAt: createdAt()
+		createdAt: createdAt(),
+		callId: callId()
 	},
 	(t) => [
+		// A deleted recipe leaves its call free, as a deleted saved meal does.
+		uniqueIndex('recipes_call')
+			.on(t.createdBy, t.callId)
+			.where(sql`${t.deletedAt} is null`),
 		check('recipes_portions', sql`${t.portions} > 0`),
 		check('recipes_cooked_weight', sql`${t.cookedWeight} > 0`)
 	]
@@ -496,8 +508,17 @@ export const goals = sqliteTable(
 /** Meals a person has saved, to log again in one go. Theirs alone. */
 export const savedMeals = sqliteTable(
 	'saved_meals',
-	{ id: id(), userId: userId(), name: text('name').notNull(), createdAt: createdAt() },
-	(t) => [index('saved_meals_user').on(t.userId)]
+	{
+		id: id(),
+		userId: userId(),
+		name: text('name').notNull(),
+		createdAt: createdAt(),
+		callId: callId()
+	},
+	(t) => [
+		index('saved_meals_user').on(t.userId),
+		uniqueIndex('saved_meals_call').on(t.userId, t.callId)
+	]
 );
 
 /**

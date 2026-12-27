@@ -188,6 +188,10 @@
 		<p>
 			<strong>Copy it now, because it's only shown once.</strong> Anyone who has it can read your
 			log and weight{made.canAdd ? ', and change your log,' : ''} until you end it.
+			{#if made.canManage}
+				They can also set your goals, create saved meals and recipes, and edit foods. Everyone on
+				this Macronaut sees the recipes, and edits to foods you created.
+			{/if}
 		</p>
 		<CopyText label="Key" text={made.token} copy="Copy key" />
 

@@ -158,7 +158,7 @@ describe('making a key', () => {
 		expect(await show()).not.toContain('macronaut_');
 	});
 
-	test('offers both permissions with the least selected, and gives the one picked', async () => {
+	test('offers each permission with the least selected, and gives the one picked', async () => {
 		const checked = (body: string) =>
 			[...body.matchAll(/<input[^>]*type="radio"[^>]*>/g)].map(([input]) => [
 				/value="([^"]*)"/.exec(input)![1],
@@ -166,7 +166,8 @@ describe('making a key', () => {
 			]);
 		expect(checked(await show())).toEqual([
 			['log:read', true],
-			['log:read log:add', false]
+			['log:read log:add', false],
+			['log:read log:add log:manage', false]
 		]);
 
 		const made = await makeKey({ scope: 'log:read log:add' });
@@ -177,8 +178,17 @@ describe('making a key', () => {
 		const failed = await makeKey({ scope: 'log:read log:add', password: 'wrong' });
 		expect(checked(await show(failed!.data))).toEqual([
 			['log:read', false],
-			['log:read log:add', true]
+			['log:read log:add', true],
+			['log:read log:add log:manage', false]
 		]);
+	});
+
+	test('the warning says what a managing key can do, and only for one', async () => {
+		const warning = async (scope: string) =>
+			(await show(await makeKey({ scope }))).match(/Anyone who has it.*?<\/p>/s)![0];
+
+		expect(await warning('log:read log:add')).not.toContain('goals');
+		expect(await warning('log:read log:add log:manage')).toMatch(/set your goals.*edit foods/s);
 	});
 
 	test('without ORIGIN, the setup has the address the page was opened at', async () => {

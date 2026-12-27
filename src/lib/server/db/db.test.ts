@@ -245,7 +245,9 @@ describe('opening the database', () => {
 
 		const linked = (list: unknown[]) =>
 			list.map((row) => ({ ...(row as object), recipe_id: null, ...newer }));
-		expect(has).toEqual([linked(had[0]), had[1], linked(had[2])]);
+		// A later migration adds this one.
+		const meals = had[1].map((row) => ({ ...(row as object), call_id: null }));
+		expect(has).toEqual([linked(had[0]), meals, linked(had[2])]);
 	});
 
 	test('adding weights keeps existing accounts as they were, in kg', () => {
@@ -324,10 +326,12 @@ describe('opening the database', () => {
 		const has = rows(upgraded.$client);
 		const [cofid, off, fixes, made, logged, meals, items] = had;
 		const added = (list: object[]) => list.map((row) => ({ ...row, ...newer }));
+		// A later migration adds this one.
+		const named = meals.map((row) => ({ ...row, call_id: null }));
 		expect(has).toEqual([
 			added(cofid),
 			added(off).map((row) => ({ ...row, asked_alcohol_caffeine: 0 })),
-			...[added(fixes), added(made), added(logged), meals, added(items)]
+			...[added(fixes), added(made), added(logged), named, added(items)]
 		]);
 
 		loadCofidFoods(upgraded);
@@ -372,6 +376,42 @@ describe('opening the database', () => {
 
 		expect(has).toEqual(had);
 		expect(codes).toEqual([]);
+	});
+
+	test('adding calls keeps saved meals and recipes, however many a person has', () => {
+		// A migrations folder that stops before the one that adds them.
+		cpSync('drizzle', dir, { recursive: true });
+		const journal = join(dir, 'meta/_journal.json');
+		const { entries, ...rest } = JSON.parse(readFileSync(journal, 'utf8'));
+		const earlier = entries.slice(
+			0,
+			entries.findIndex((entry: { tag: string }) => entry.tag === '0015_add_created_by_calls')
+		);
+		writeFileSync(journal, JSON.stringify({ ...rest, entries: earlier }));
+		const path = join(dir, 'test.db');
+		const before = openDatabase(path, dir).$client;
+		before.exec(`
+			INSERT INTO users (id, username, username_key, role, password_hash, created_at)
+				VALUES (1, 'Ann', 'ann', 'member', '', 0);
+			INSERT INTO saved_meals (id, user_id, name, created_at) VALUES (1, 1, 'A', 0), (2, 1, 'B', 0);
+			INSERT INTO recipes (id, name, portions, created_by, created_at)
+				VALUES (1, 'C', 2, 1, 0), (2, 'D', 4, 1, 0), (3, 'E', 1, NULL, 0);
+		`);
+		const rows = (client: typeof before) =>
+			['saved_meals', 'recipes'].map((table) =>
+				(client.prepare(`SELECT * FROM ${table} ORDER BY id`).all() as object[]).map((row) => ({
+					...row,
+					call_id: null
+				}))
+			);
+		const had = rows(before);
+		before.close();
+
+		const after = openDatabase(path).$client;
+		const has = rows(after);
+		after.close();
+
+		expect(has).toEqual(had);
 	});
 
 	test('a migration that rebuilds a table keeps the rows pointing at it', () => {

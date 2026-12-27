@@ -150,8 +150,11 @@ describe('permission', () => {
 			edit_entry: { entryId, meal: 'dinner' },
 			remove_entry: { entryId }
 		};
+		const managing = ['set_goals', 'create_meal', 'create_recipe', 'edit_food'];
 		const adding = tools.filter(({ annotations }) => !annotations?.readOnlyHint);
-		expect(adding.map(({ name }) => name).sort()).toEqual(Object.keys(calls).sort());
+		expect(adding.map(({ name }) => name).sort()).toEqual(
+			[...Object.keys(calls), ...managing].sort()
+		);
 		const before = everything();
 
 		for (const [name, args] of Object.entries(calls)) {
@@ -206,7 +209,11 @@ describe('permission', () => {
 			mark_day_complete: 'repeats',
 			create_food: '',
 			edit_entry: 'destroys,repeats',
-			remove_entry: 'destroys,repeats'
+			remove_entry: 'destroys,repeats',
+			set_goals: 'destroys,repeats',
+			create_meal: 'repeats',
+			create_recipe: 'repeats',
+			edit_food: 'destroys,repeats'
 		});
 	});
 });

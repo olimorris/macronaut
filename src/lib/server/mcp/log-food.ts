@@ -8,7 +8,7 @@ import { addLogEntry, type LogEntry } from '../log/entries.ts';
 import { eaten } from '../log/foods.ts';
 import { findMeal, logMeal } from '../meals/index.ts';
 import { noneFitCode } from './none-fit.ts';
-import { creditFor, findMatches, matchesOutput } from './search-foods.ts';
+import { creditFor, findMatches, matchesOutput, readId } from './search-foods.ts';
 import {
 	amount,
 	describeLogged,
@@ -79,15 +79,15 @@ export function logFood(
 	const earlier = alreadyLogged(db, userId, callId);
 	if (earlier) return earlier;
 
-	const [, source, number] = /^(cofid|off|created|recipe|meal)-(\d{1,15})$/.exec(id) ?? [];
+	const what = readId(id);
 	const day = date ?? todayFor(db, userId).today;
 	const to = { day, meal, addedBy: 'ai' } as const;
 
-	if (source === 'meal') {
+	if (what?.source === 'meal') {
 		if (amount !== undefined) {
 			throw new Refused('A saved meal has its own amounts. Leave the amount out.');
 		}
-		const saved = findMeal(db, userId, Number(number));
+		const saved = findMeal(db, userId, what.id);
 		if (!saved) throw new Refused('There is no saved meal with this ID. Use search_foods.');
 		if (saved.items.some((item) => item.kind === 'food' && !item.food)) {
 			throw new Refused('A food in this saved meal no longer exists, so it cannot be logged.');
@@ -101,7 +101,7 @@ export function logFood(
 		return logged(db, userId, callId, entries.length);
 	}
 
-	const food = source && foodFinder(db, userId)(source, Number(number));
+	const food = what && foodFinder(db, userId)(what.source, what.id);
 	if (!food) throw new Refused('There is no food with this ID. Use search_foods to find one.');
 	if (amount === undefined) throw new Refused("Give an amount, in the food's unit.");
 	addLogEntry(db, {

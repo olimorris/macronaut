@@ -1,6 +1,6 @@
 # Connect Claude Code and Codex
 
-Tell Claude Code or Codex "I had two eggs and toast" and it's in your log. Ask "how am I doing this month?" and get the answer from your own log. They use a key that you make in Macronaut. You choose whether a key can add to your log or only read it.
+Tell Claude Code or Codex "I had two eggs and toast" and it's in your log. Ask "how am I doing this month?" and get the answer from your own log. They use a key that you make in Macronaut. You choose whether a key can only read your log, add to it, or manage your goals, meals and foods too.
 
 Any other tool works too, if it can use an MCP server over HTTP and send a fixed bearer token.
 
@@ -18,14 +18,15 @@ You pick one when you make a key:
 
 - **Read only**: the tool can read your log, goals, saved meals and weight, and search the foods in Macronaut. It can't add, change or remove anything
 - **Read and add**: the tool can also add to your log, change and remove entries, mark days complete or undo that, and create foods. That includes entries you added yourself. Everyone on your Macronaut can find the foods it creates
+- **Read, add and manage**: the tool can also set your daily goals, create saved meals and recipes, and correct foods. Everyone on your Macronaut sees the recipes it creates. They see its changes to foods you created too. If it corrects a food from Open Food Facts, only you see the change
 
-It can't add or change your weight, change your goals, delete foods or touch your account with either.
+It can't add or change your weight, delete foods, saved meals or recipes, or touch your account with any of them.
 
 ## Make a key
 
 1. In Macronaut, open Settings and press **Manage connections**
 2. Under **Make a key**, give it a name that tells you where it's used, such as "Codex on my laptop"
-3. Pick **Read only** or **Read and add**. Read only is selected to start with
+3. Pick **Read only**, **Read and add** or **Read, add and manage**. Read only is selected to start with
 4. Enter your password, and a 2FA code if you use one
 5. Press **Make key**
 
@@ -33,7 +34,7 @@ The page shows the key, and the setup for each tool with your address and key fi
 
 Make one key for each tool and computer. Then you can end one without breaking the others.
 
-Anyone who has a key can read your log and weight until you end it. With Read and add, they can change your log too. So treat it like a password. Pasting a command that contains it can leave it in your shell's history.
+Anyone who has a key can read your log and weight until you end it. With Read and add, they can change your log too. With Read, add and manage, they can also change your goals and foods, and create saved meals and recipes. So treat it like a password. Pasting a command that contains it can leave it in your shell's history.
 
 ## Set up Claude Code
 
@@ -75,16 +76,16 @@ The Connections page then says when the key was last used.
 
 If it's the wrong day, open Macronaut in a browser once. That's how it learns your time zone.
 
-## Let a tool add to your log
+## Change what a tool can do
 
-A key keeps the permission it was made with. One made with Read only, or before there was a choice, can only read. To allow adding, approve it again with a new key:
+A key keeps the permission it was made with. One from before there was a choice can only read, and one with Read and add can't set goals, save meals or correct foods. To change that, make a new key:
 
-1. [Make a key](#make-a-key), and pick **Read and add**
+1. [Make a key](#make-a-key), and pick **Read and add** or **Read, add and manage**
 2. Take the old setup out of the tool, with the command under [End a key](#end-a-key)
 3. Set the tool up with the new key, and restart it. For Codex, change `MACRONAUT_KEY` in your shell's startup file too
 4. On the Connections page, end the old key
 
-To go back to reading only, do the same with **Read only**.
+To let it do less, do the same and pick a smaller one.
 
 ## Ask it things
 
@@ -101,6 +102,13 @@ To say you've finished logging a day:
 - "That's me done for today"
 - "Mark yesterday complete"
 - "Undo that, I've got a snack to add"
+
+To set things up, with Read, add and manage:
+
+- "Save this as my usual turkey mince lunch: 150 g of turkey mince, 200 g of rice and 80 g of peas". From then on, "log my usual turkey mince lunch" is enough
+- "Create a chilli recipe from these ingredients. It makes 4 portions"
+- "Set my protein goal to 150 g"
+- "The label says this bread has 240 kcal per 100 g. Correct it"
 
 To look back:
 
@@ -119,13 +127,15 @@ Sometimes the name matches something that isn't what you ate. Macronaut shows th
 
 Everything it adds says "Added by AI" on Today, and an estimate says so too. Check what it logged, because it can pick the wrong food or amount. You can change or remove any of it in Macronaut.
 
+New goals start today, and past days keep the ones they had. Correcting a food doesn't change what you've already logged. The tool is told to give you the old and new values before it changes a goal or a food, so check them. It can only change foods you created and foods from Open Food Facts.
+
 For a week or a month, Macronaut gives the tool each logged day's calories, protein, carbs and fat, your goals for it, and whether you marked it complete. It lists up to 31 days, the most recent ones. A longer period still counts in full in the averages.
 
 Macronaut works out the averages, and how often you were over or under your goals, twice: for all the days you logged, and for only the ones you marked complete. Days with nothing logged don't lower them.
 
 Today counts once you mark it complete. Until then it's left out of the averages, and the tool gets it separately.
 
-Marking a day complete needs **Read and add**. The tool should only do it when you say you've finished, not because it thinks you have. It's the same mark as the button on Today, so you can undo it there too. You can still add food to a day that's marked.
+Marking a day complete needs **Read and add** or **Read, add and manage**. The tool should only do it when you say you've finished, not because it thinks you have. It's the same mark as the button on Today, so you can undo it there too. You can still add food to a day that's marked.
 
 For your weight, it works out the change from the first to the last one in the period. Today's counts. It uses the unit you picked in Settings. With fewer than two weights, there's no change to show.
 
@@ -134,7 +144,7 @@ For your weight, it works out the change from the first to the last one in the p
 - **It can't reach the server**: open `https://macronaut.example.com/health` in a browser on the same computer. If that doesn't load, the tool can't get through either
 - **It's refused, or asks you to sign in**: the key is wrong or has ended. Check that it's still on the Connections page. If it is, make a new one and set the tool up again
 - **It works in one terminal but not in another**: with Codex, `MACRONAUT_KEY` isn't set in the second one
-- **It can read but not add**: its key is Read only. [Let it add](#let-a-tool-add-to-your-log) with a new one
+- **It can read but not add, or can't change goals, meals or foods**: its key doesn't allow it. [Change what it can do](#change-what-a-tool-can-do) with a new one
 - **Claude Code says `macronaut` already exists**: run `claude mcp remove --scope user macronaut`, then the setup again
 
 ## End a key

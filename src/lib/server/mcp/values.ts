@@ -65,16 +65,20 @@ export const withUnknowns = (given: Partial<Nutrition>): Nutrition =>
 
 export const name = z.string().trim().min(1).max(200);
 
+/** What tells a repeat of a call from a new one. */
+const callId = z.string().min(8).max(100);
+
+export const creating = callId.describe(
+	'A new random UUID that you make for each thing you create. If you have to send the same call ' +
+		'again, send the same callId, so that it is not created twice.'
+);
+
 /** Where and when to log something, and what tells a repeat from a second helping. */
 export const logging = {
-	callId: z
-		.string()
-		.min(8)
-		.max(100)
-		.describe(
-			'A new random UUID that you make for each thing you log. If you have to send the same call ' +
-				'again, send the same callId, so that it is not logged twice.'
-		),
+	callId: callId.describe(
+		'A new random UUID that you make for each thing you log. If you have to send the same call ' +
+			'again, send the same callId, so that it is not logged twice.'
+	),
 	meal: z.enum(MEALS),
 	date: date
 		.optional()

@@ -8,7 +8,7 @@ import {
 } from '#lib/server/keys/weight-codes.ts';
 import { appAddresses } from '#lib/server/oauth/address.ts';
 import { endOwnConnection, listConnections } from '#lib/server/oauth/connections.ts';
-import { ADD_LOG, permissionLabel, PERMISSIONS } from '#lib/server/oauth/scopes.ts';
+import { ADD_LOG, MANAGE_LOG, permissionLabel, PERMISSIONS } from '#lib/server/oauth/scopes.ts';
 import { withOwnProof } from '#lib/server/two-factor/manage.ts';
 import { hasTwoFactor } from '#lib/server/two-factor/store.ts';
 import type { Actions, PageServerLoad } from './$types';
@@ -62,7 +62,15 @@ export const actions: Actions = {
 
 		// Set here, not in `load`, which doesn't run when the page's script sends the form.
 		event.setHeaders({ 'cache-control': 'no-store' });
-		return { made: { ...result.done, name, canAdd: scope.split(' ').includes(ADD_LOG) } };
+		const scopes = scope.split(' ');
+		return {
+			made: {
+				...result.done,
+				name,
+				canAdd: scopes.includes(ADD_LOG),
+				canManage: scopes.includes(MANAGE_LOG)
+			}
+		};
 	},
 
 	async makeWeightCode(event) {

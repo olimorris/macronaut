@@ -17,7 +17,7 @@ It's all in one SQLite database file on your box. With Docker it's on a volume c
 
 - **Your account:** username, email if you gave one, a hash of your password, when you joined, your time zone and which number you like to see first
 - **Your log:** what you ate, how much, the nutrition, which day and meal, and whether an AI added it. Also your targets, saved meals and fixes to scanned foods
-- **Foods and recipes:** the generic foods that ship with the app, products looked up in Open Food Facts, and foods and recipes people create, with who created them
+- **Foods and recipes:** the generic foods that ship with the app, products looked up in Open Food Facts, and foods and recipes people create, with who created them. A saved meal or recipe that an AI created also has the random ID it sent, so that sending it twice doesn't make two
 - **Signing in:** which devices are signed in or have signed in before, and counts of wrong guesses. Devices, and the usernames and addresses that guesses are counted against, are stored as hashes
 - **Two-factor sign-in:** the key your authenticator app uses, **unencrypted**, and hashes of your unused recovery codes
 - **Invites, connected apps and keys:** hashes of the links, codes, tokens and keys, so a copy of the database can't be used to get in. Also each app's or key's name, what it may do, and when it was added and last used
@@ -81,9 +81,10 @@ Depending on what you ask, that's:
 - summaries of a period, including the foods you log most
 - searches: matching foods and recipes, including ones other people on your install created, and your own saved meals
 - what it adds or changes in your log, and foods it creates
+- goals it sets, saved meals and recipes it creates, and foods it corrects, with the old and new values
 - what you type to the AI itself
 
-It only ever gets the log of the person who connected it. It isn't given your username, email or password. A **Read and add** connection can change your log. You can end any connection or key in Settings, under Connections. That stops new reading, but what was already read stays with the company.
+It only ever gets the log of the person who connected it. It isn't given your username, email or password. A **Read and add** connection can change your log. A **Read, add and manage** one can also set your targets, create saved meals and recipes, and correct foods. Everyone on your install sees the recipes, and corrections to foods you created. To move to it, [approve Claude again](guide/connect-claude.md#change-what-claude-can-do) or [make a new key](guide/connect-claude-code-and-codex.md#change-what-a-tool-can-do). You can end any connection or key in Settings, under Connections. That stops new reading, but what was already read stays with the company.
 
 To connect the Claude app, your server also fetches a description of that app from `claude.ai`. The request says nothing about you.
 

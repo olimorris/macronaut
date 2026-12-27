@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Db } from '../db/index.ts';
 import { searchFoods, type FoodResult } from '../foods/search.ts';
+import type { FoodRef } from '../log/foods.ts';
 import { searchMeals, type Item, type SavedMeal } from '../meals/index.ts';
 import { forAmount } from '../../ui/portion.ts';
 import { eachNutrient, known, orUnknown, round, UNITS } from './values.ts';
@@ -34,7 +35,7 @@ export const foodOutput = z.object({
 		.describe('Common portions, and how much each is in the unit')
 });
 
-const mealOutput = z.object({
+export const mealOutput = z.object({
 	id: z.string().describe('What log_food takes. It needs no amount.'),
 	name: z.string(),
 	items: z.array(z.object({ name: z.string(), brand, amount: z.string() })),
@@ -92,6 +93,12 @@ export function search(
 /** Apart from the name, so that an AI can tell the two. */
 const brandOf = (food?: FoodResult | null) => (food?.brand ? { brand: food.brand } : {});
 
+/** What an ID from a search is for, or undefined if it's no ID of ours. */
+export function readId(given: string) {
+	const [, source, number] = /^(cofid|off|created|recipe|meal)-(\d{1,15})$/.exec(given) ?? [];
+	return source ? { source: source as FoodRef['source'] | 'meal', id: Number(number) } : undefined;
+}
+
 export const describeFood = (food: FoodResult): z.infer<typeof foodOutput> => ({
 	id: `${food.source}-${food.id}`,
 	kind: food.source === 'recipe' ? 'recipe' : 'food',
@@ -102,7 +109,7 @@ export const describeFood = (food: FoodResult): z.infer<typeof foodOutput> => ({
 	portions: food.portions.map(({ name, multiplier }) => ({ name, amount: round(multiplier * 100) }))
 });
 
-function describeMeal({ id, name, items }: SavedMeal): z.infer<typeof mealOutput> {
+export function describeMeal({ id, name, items }: SavedMeal): z.infer<typeof mealOutput> {
 	return {
 		id: `meal-${id}`,
 		name,
