@@ -399,10 +399,7 @@ describe('opening the database', () => {
 		`);
 		const rows = (client: typeof before) =>
 			['saved_meals', 'recipes'].map((table) =>
-				(client.prepare(`SELECT * FROM ${table} ORDER BY id`).all() as object[]).map((row) => ({
-					...row,
-					call_id: null
-				}))
+				client.prepare(`SELECT * FROM ${table} ORDER BY id`).all()
 			);
 		const had = rows(before);
 		before.close();
@@ -411,7 +408,9 @@ describe('opening the database', () => {
 		const has = rows(after);
 		after.close();
 
-		expect(has).toEqual(had);
+		expect(has).toEqual(
+			had.map((list) => list.map((row) => ({ ...(row as object), call_id: null })))
+		);
 	});
 
 	test('a migration that rebuilds a table keeps the rows pointing at it', () => {
