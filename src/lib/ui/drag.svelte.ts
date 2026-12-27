@@ -13,6 +13,16 @@ export interface Food {
 	from: Meal;
 }
 
+/** A finger that moved before it had held a food for long enough to drag it. */
+export interface Stray {
+	id: string;
+	row: HTMLElement;
+	target: HTMLElement;
+	start: { x: number; y: number };
+	/** The move that took it too far. */
+	event: TouchEvent;
+}
+
 interface Carried extends Food {
 	/** Where its top left corner is on the screen, and how wide it was in its meal. */
 	x: number;
@@ -52,7 +62,8 @@ export function createDrag({ ondrop, canMove, onrefuse }: Options) {
 		row: HTMLElement,
 		start: { x: number; y: number },
 		/** What a finger is on, if it's one. It hears of the rest, even after it leaves the page. */
-		target?: HTMLElement
+		target?: HTMLElement,
+		onstray?: (stray: Stray) => void
 	) {
 		const touch = target !== undefined;
 		stop?.();
@@ -116,8 +127,11 @@ export function createDrag({ ondrop, canMove, onrefuse }: Options) {
 				strayed ||= gone > HOLD_SLOP;
 				look();
 			} else if (touch) {
-				// It's a swipe, which the browser scrolls with.
-				if (gone > HOLD_SLOP) end();
+				// It's a swipe, which can't become a drag any more.
+				if (gone > HOLD_SLOP) {
+					end();
+					onstray?.({ id: food.id, row, target, start, event: event as TouchEvent });
+				}
 			} else if (gone > MOUSE_SLOP) {
 				strayed = true;
 				pickUp();
@@ -181,8 +195,8 @@ export function createDrag({ ondrop, canMove, onrefuse }: Options) {
 			return carried;
 		},
 
-		/** For the food's row. */
-		food(food: Food): Attachment<HTMLElement> {
+		/** For the food's row. `onstray` gets a touch that turns out to be a swipe. */
+		food(food: Food, onstray?: (stray: Stray) => void): Attachment<HTMLElement> {
 			return (row) => {
 				const own = new AbortController();
 				const options = { signal: own.signal, passive: false };
@@ -207,7 +221,7 @@ export function createDrag({ ondrop, canMove, onrefuse }: Options) {
 						if (event.touches.length > 1) return stop?.();
 						const [finger] = event.touches;
 						const at = { x: finger.clientX, y: finger.clientY };
-						follow(food, row, at, event.target as HTMLElement);
+						follow(food, row, at, event.target as HTMLElement, onstray);
 					},
 					{ signal: own.signal, passive: true }
 				);
@@ -249,13 +263,14 @@ export function createDrag({ ondrop, canMove, onrefuse }: Options) {
 	};
 }
 
-/** Lets a finger go without tapping what it's on. */
-function ignoreRelease(target: HTMLElement) {
+/** Lets a finger go without tapping what it's on. `then` is called once it has. */
+export function ignoreRelease(target: HTMLElement, then?: () => void) {
 	const until = new AbortController();
 	const { signal } = until;
 	const release = (event: Event) => {
 		if (event.cancelable) event.preventDefault();
 		until.abort();
+		then?.();
 	};
 	for (const type of ['touchend', 'touchcancel']) {
 		target.addEventListener(type, release, { signal, passive: false });

@@ -13,6 +13,7 @@
 	import Icon from './Icon.svelte';
 	import PlusIcon from './PlusIcon.svelte';
 	import { quantity } from './portion.ts';
+	import type { createSwipe } from './swipe.svelte.ts';
 	import WaitingEntry from './WaitingEntry.svelte';
 
 	interface Props {
@@ -23,14 +24,17 @@
 		moving?: string;
 		/** A food would move here if it was dropped now. */
 		landing: boolean;
-		/** Lets a food be dragged to another meal. */
-		draggable: (entry: ShownEntry) => Attachment<HTMLElement>;
+		/** Lets a food be dragged to another meal, and swiped if it's in the list. */
+		draggable: (entry: ShownEntry, swipes?: boolean) => Attachment<HTMLElement>;
+		swipe: ReturnType<typeof createSwipe>;
+		ondelete: (id: string) => void;
 		/** A copy is on its way to the server. */
 		copying: boolean;
 		oncopy: () => void;
 	}
 
-	let { meal, day, offline, moving, landing, draggable, copying, oncopy }: Props = $props();
+	let { meal, day, offline, moving, landing, draggable, swipe, ondelete, copying, oncopy }: Props =
+		$props();
 
 	const uid = $props.id();
 
@@ -106,28 +110,48 @@
 	{:else if entries.length > 0}
 		<ul class="phone-only">
 			{#each entries as entry (entry.id)}
+				{const swiped = $derived(swipe.at(entry.id))}
 				<li>
-					<!-- Built with `resolve` above. -->
-					<!-- eslint-disable svelte/no-navigation-without-resolve -->
-					<a
-						class={['food', { moving: moving === entry.id }]}
-						href={href(entry)}
-						{@attach draggable(entry)}
-					>
-						<!-- eslint-enable svelte/no-navigation-without-resolve -->
-						<span class="what">
-							<span class="name">{name(entry)}</span>
-							<FoodTags {entry} amount={amount(entry)} />
-						</span>
-						{#if entry.calories === null}
-							<span class="unknown">Unknown<span class="visually-hidden"> calories</span></span>
-						{:else}
-							<span class="kcal">
-								{whole(entry.calories)}<span class="visually-hidden"> kcal</span>
+					<div class={['slide', { swiped, held: swiped?.held }]} data-swipe={entry.id}>
+						<!-- Built with `resolve` above. -->
+						<!-- eslint-disable svelte/no-navigation-without-resolve -->
+						<a
+							class={['food', { moving: moving === entry.id }]}
+							href={href(entry)}
+							style:translate={swiped && `${swiped.x}px`}
+							{@attach draggable(entry, true)}
+						>
+							<!-- eslint-enable svelte/no-navigation-without-resolve -->
+							<span class="what">
+								<span class="name">{name(entry)}</span>
+								<FoodTags {entry} amount={amount(entry)} />
 							</span>
+							{#if entry.calories === null}
+								<span class="unknown">Unknown<span class="visually-hidden"> calories</span></span>
+							{:else}
+								<span class="kcal">
+									{whole(entry.calories)}<span class="visually-hidden"> kcal</span>
+								</span>
+							{/if}
+						</a>
+						{#if swiped}
+							<button
+								type="button"
+								class={['delete', { past: swiped.past }]}
+								style:width="{Math.max(-swiped.x, 88)}px"
+								aria-label="Delete {name(entry)}"
+								data-delete
+								onclick={() => swipe.remove(entry.id)}
+								{@attach swipe.button}
+							>
+								<Icon name="bin" size={20} />
+								Delete
+							</button>
 						{/if}
-					</a>
-					{#if entry.waiting}<WaitingEntry entry={entry.waiting} />{/if}
+					</div>
+					{#if entry.waiting}
+						<WaitingEntry entry={entry.waiting} onremove={() => ondelete(entry.id)} />
+					{/if}
 				</li>
 			{/each}
 		</ul>
@@ -165,7 +189,7 @@
 					{#if entry.waiting}
 						<tr>
 							<td colspan={COLUMNS.length} class="under">
-								<WaitingEntry entry={entry.waiting} />
+								<WaitingEntry entry={entry.waiting} onremove={() => ondelete(entry.id)} />
 							</td>
 						</tr>
 					{/if}
@@ -313,6 +337,58 @@
 		border-radius: var(--radius-input-small);
 		color: var(--color-text);
 		text-decoration: none;
+	}
+
+	/* The browser scrolls up and down from here. Sideways is for swiping. */
+	.slide {
+		position: relative;
+		touch-action: pan-y pinch-zoom;
+	}
+
+	.slide.swiped {
+		overflow: clip;
+	}
+
+	/* Slides over the Delete button, so it has to hide it. */
+	.swiped > .food {
+		position: relative;
+		z-index: 1;
+		border-radius: 0;
+		background: var(--color-card);
+		transition: translate 0.2s;
+	}
+
+	.held > .food {
+		transition: none;
+	}
+
+	.delete {
+		position: absolute;
+		inset: 0 0 0 auto;
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--space-1);
+		padding: 0 var(--space-2);
+		border: 0;
+		border-radius: var(--radius-input-small);
+		background: var(--color-danger);
+		color: var(--color-card);
+		font-size: var(--text-label);
+		font-weight: 700;
+		-webkit-user-select: none;
+		user-select: none;
+	}
+
+	/* Letting go deletes it, so the words come along with the finger. */
+	.delete.past {
+		justify-content: flex-start;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.swiped > .food {
+			transition: none;
+		}
 	}
 
 	.what {

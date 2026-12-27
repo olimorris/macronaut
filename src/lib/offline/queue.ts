@@ -69,11 +69,12 @@ export const refused = (id: string, problem: Waiting['problem']) =>
 		}
 	});
 
-/** The server's copy is gone. */
+/** The server's copy is gone. If it was put back meanwhile, it goes on waiting, to be sent again. */
 export const removed = (id: string) =>
 	transact('readwrite', async (store) => {
 		const entry = await find(store, id);
-		if (entry) store.put({ ...entry, state: 'removed', settledAt: Date.now() } satisfies Waiting);
+		if (entry?.state === 'removing')
+			store.put({ ...entry, state: 'removed', settledAt: Date.now() } satisfies Waiting);
 	});
 
 /**
@@ -90,6 +91,32 @@ export const removeEntries = (ids: string[]) =>
 			else store.delete(id);
 		}
 		return missing;
+	});
+
+/**
+ * Removes one entry that hasn't been sent, in the same way, and returns it as it was, for `putBack`.
+ * Null if it isn't waiting here any more, and then only the server can remove it.
+ */
+export const take = (id: string) =>
+	transact('readwrite', async (store) => {
+		const entry = await find(store, id);
+		if (!entry || !isUnsent(entry)) return null;
+		if (entry.triedAt) store.put({ ...entry, state: 'removing' } satisfies Waiting);
+		else store.delete(id);
+		return entry;
+	});
+
+/**
+ * Puts back an entry that `take` returned, still waiting or still refused. `order` is the IDs in its
+ * meal, in order, from when it was there. One that's back already is left as it is.
+ */
+export const putBack = (entry: Waiting, order = entry.order) =>
+	transact('readwrite', async (store) => {
+		const now = await find(store, entry.id);
+		if (now && now.state !== 'removing' && now.state !== 'removed') return;
+		// Unless it's still being removed, the server doesn't have it, under any meal.
+		const tried = now?.state === 'removing' ? {} : { triedAt: undefined, sentTo: undefined };
+		store.put({ ...entry, ...tried, order } satisfies Waiting);
 	});
 
 /** Where to put an entry back, to undo a move. */

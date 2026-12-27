@@ -1,4 +1,4 @@
-/** Changing the log from a page, and undoing adds and moves. Only the browser calls these. */
+/** Changing the log from a page, and undoing adds, moves and deletes. Only the browser calls these. */
 import { deserialize } from '$app/forms';
 import { goto, invalidateAll } from '$app/navigation';
 import { resolve } from '$app/paths';
@@ -8,10 +8,13 @@ import {
 	isHere,
 	keepEntries,
 	moveWaiting,
+	putBackWaiting,
 	removeEntries,
-	sendWaiting
+	sendWaiting,
+	takeWaiting
 } from '#lib/offline/send.svelte.ts';
-import type { ToLog } from '#lib/offline/waiting.ts';
+import type { ToLog, Waiting } from '#lib/offline/waiting.ts';
+import { orderAround } from './day-order.ts';
 import { MEAL_LABELS, type Meal } from './meals.ts';
 import { makeSender, type Fields, type Post } from './sender.ts';
 
@@ -70,6 +73,8 @@ export const notice = $state<{
 		kept?: boolean;
 		/** Set if it was a move, which is undone by moving it back. */
 		move?: Move;
+		/** Set if it was a delete. Puts the food back, and says so if it can't. */
+		putBack?: () => Promise<void>;
 	} | null;
 	problem: string | null;
 }>({ added: null, problem: null });
@@ -225,6 +230,150 @@ export async function moveEntry(wanted: Move) {
 	}
 }
 
+/** Said when something can only be deleted on the server, which can't be reached. */
+const DELETE_OFFLINE = 'Deleting this needs a connection';
+const TRY_AGAIN = 'Check your connection, then try again.';
+
+/** An entry to delete. */
+export interface Deletion {
+	/** Who's deleting it, from the page's own data. */
+	account: string;
+	day: string;
+	id: string;
+	/** What it is, such as "Toast". */
+	what: string;
+}
+
+/**
+ * What this page has deleted from the server, which days leave out ahead of it. One applies to a day
+ * until that day is loaded again after `settledAt`, when the server answered.
+ */
+export const deletions = $state<{ id: string; settledAt?: number }[]>([]);
+
+/** Why the server didn't do as it was asked, as a sentence. */
+const reason = (result: Awaited<ReturnType<Post>> | null) =>
+	result?.type === 'failure' && result.data?.message ? String(result.data.message) : TRY_AGAIN;
+
+/** After something the server didn't do: says so if it can't be reached, or goes to sign in. */
+async function notDone(result: Awaited<ReturnType<Post>> | null) {
+	if (!result) await lostConnection();
+	// Signed out. The location comes from the server, so it's already resolved.
+	// eslint-disable-next-line svelte/no-navigation-without-resolve
+	else if (result.type === 'redirect') await goto(result.location);
+}
+
+/**
+ * Deletes an entry without asking, and offers to put it back. Today leaves it out at once. If it
+ * can't be deleted it shows again, and the notice says why. A food's own screen gives `leave`, which
+ * is called once the food is gone, in place of loading that screen again.
+ */
+export async function deleteEntry(
+	{ account, day, id, what }: Deletion,
+	leave?: () => Promise<unknown>
+) {
+	const order = orderAround(id);
+	const done = { account, day, ids: [id], text: `Deleted ${what}` };
+	const cant = (problem: string) => {
+		notice.added = null;
+		notice.problem = problem;
+	};
+	notice.problem = null;
+
+	if (isHere(account, id)) {
+		let taken: Waiting | null;
+		try {
+			taken = await takeWaiting(id);
+		} catch {
+			return cant(`Couldn't delete ${what}. This device couldn't save the change.`);
+		}
+		// Otherwise it was sent meanwhile, and only the server can delete it.
+		if (taken) {
+			const entry = taken;
+			notice.added = { ...done, kept: true, putBack: () => putBackHere(entry, order) };
+			await leave?.();
+			return;
+		}
+	}
+	if (connection.offline) return cant(DELETE_OFFLINE);
+
+	deletions.push({ id });
+	// The one in the array, so that changing it is noticed.
+	const shown = deletions[deletions.length - 1];
+	const showAgain = () => {
+		const at = deletions.indexOf(shown);
+		if (at >= 0) deletions.splice(at, 1);
+	};
+
+	const body = new FormData();
+	body.append('account', account);
+	body.append('id', id);
+	// After any move of it that's still on its way.
+	const answer = sending.then(() => postToToday('remove', body).catch(() => null));
+	sending = answer;
+
+	notice.added = {
+		...done,
+		async putBack() {
+			const result = await answer;
+			// If it couldn't be deleted, there's nothing to put back.
+			if (result?.type !== 'success' || !result.data?.undo) return;
+			await restore(account, String(result.data.undo), showAgain);
+		}
+	};
+	// Read back, because the state holds its own copy.
+	const mine = notice.added;
+
+	const result = await answer;
+	if (result?.type === 'success') {
+		shown.settledAt = Date.now();
+		// Another device got there first, so there's nothing to put back.
+		if (!result.data?.undo && notice.added === mine) cant(`${what} was already deleted`);
+		await (leave ?? invalidateAll)();
+		return;
+	}
+	showAgain();
+	const problem = `Couldn't delete ${what}. ${reason(result)}`;
+	if (notice.added === mine) cant(problem);
+	else notice.problem = problem;
+	await notDone(result);
+}
+
+/** Puts back an entry that was waiting on this device, whether or not there's a connection. */
+async function putBackHere(entry: Waiting, order?: string[]) {
+	const added = notice.added;
+	try {
+		await putBackWaiting(entry, order);
+	} catch {
+		notice.problem = "Couldn't undo. This device couldn't save the change.";
+		return;
+	}
+	if (notice.added === added) notice.added = null;
+}
+
+/** Asks the server to put back what it deleted. */
+async function restore(account: string, undo: string, showAgain: () => void) {
+	const added = notice.added;
+	const body = new FormData();
+	body.append('account', account);
+	body.append('undo', undo);
+	const result = await postToToday('restore', body).catch(() => null);
+
+	if (result?.type === 'success') {
+		showAgain();
+		if (notice.added === added) notice.added = null;
+		await invalidateAll();
+		return;
+	}
+	if (result?.type === 'failure') {
+		// Trying again wouldn't help.
+		if (notice.added === added) notice.added = null;
+		notice.problem = reason(result);
+		return;
+	}
+	notice.problem = UNDO_FAILED;
+	await notDone(result);
+}
+
 const addedText = (what: string, meal: Meal) =>
 	`Added ${what} to ${MEAL_LABELS[meal].toLowerCase()}`;
 
@@ -286,6 +435,7 @@ export async function undoLastAdd() {
 	if (!added) return;
 	notice.problem = null;
 
+	if (added.putBack) return added.putBack();
 	if (added.move) {
 		const { from, to, what, order } = added.move;
 		notice.added = null;

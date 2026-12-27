@@ -1,12 +1,11 @@
 <!-- Under a food that hasn't been sent: says so, or why it was refused, with what can be done. -->
 <script lang="ts">
-	import { removeEntries, retryEntry } from '#lib/offline/send.svelte.ts';
+	import { retryEntry } from '#lib/offline/send.svelte.ts';
 	import type { Waiting } from '#lib/offline/waiting.ts';
 	import Button from './Button.svelte';
 	import Icon from './Icon.svelte';
-	import { notice } from './log.svelte.ts';
 
-	let { entry }: { entry: Waiting } = $props();
+	let { entry, onremove }: { entry: Waiting; onremove: () => void } = $props();
 
 	let name = $derived(entry.values.name ?? 'Typed-in calories');
 	let working = $state(false);
@@ -14,14 +13,6 @@
 	async function sendAgain() {
 		working = true;
 		await retryEntry(entry.id).catch(() => {});
-		working = false;
-	}
-
-	async function remove() {
-		working = true;
-		// It would go on saying it was added, and offering to undo that.
-		if (notice.added?.ids.includes(entry.id)) notice.added = null;
-		await removeEntries([entry.id]).catch(() => {});
 		working = false;
 	}
 </script>
@@ -38,14 +29,14 @@
 		<Button variant="soft" aria-label="Send again, {name}" disabled={working} onclick={sendAgain}>
 			Send again
 		</Button>
-		<Button variant="outlined" aria-label="Discard {name}" disabled={working} onclick={remove}>
+		<Button variant="outlined" aria-label="Discard {name}" disabled={working} onclick={onremove}>
 			Discard
 		</Button>
 	</div>
 {:else}
 	<div class="waiting">
 		<span class="state"><Icon name="clock" size={16} /> Waiting to send</span>
-		<button type="button" aria-label="Remove {name}" disabled={working} onclick={remove}>
+		<button type="button" aria-label="Remove {name}" disabled={working} onclick={onremove}>
 			Remove
 		</button>
 	</div>

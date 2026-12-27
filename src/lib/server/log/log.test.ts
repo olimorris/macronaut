@@ -3,8 +3,9 @@ import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { removePerson } from '../auth/people.ts';
 import { openDatabase, type Db } from '../db/index.ts';
-import { completeDays, createdFoods } from '../db/schema.ts';
+import { completeDays, createdFoods, recipes } from '../db/schema.ts';
 import { addUser } from '../db/testing.ts';
+import { undoToken } from '../weight/undo.ts';
 import { isMarkedComplete, setMarkedComplete } from './complete.ts';
 import {
 	addLogEntry,
@@ -17,6 +18,7 @@ import {
 	updateEntry
 } from './entries.ts';
 import { totals } from './nutrition.ts';
+import { deleteEntry, undoDelete } from './undo.ts';
 
 let db: Db;
 let ann: number;
@@ -223,6 +225,88 @@ describe('moving an entry to another meal', () => {
 		const id = crypto.randomUUID();
 		copyEntries(db, ann, { day: '2026-12-27', meal: 'dinner', copies: [{ id, from: first }] });
 		expect(entry(id).place).toBeNull();
+	});
+});
+
+describe('undoing a delete', () => {
+	const ids = () => entriesForDay(db, ann, DAY).map(({ id }) => id);
+
+	test('restores everything about it, among others added at the same moment', () => {
+		const createdAt = new Date('2026-12-26T08:00:00.123Z');
+		const food = db
+			.insert(createdFoods)
+			.values({ name: 'Oat bar', per: 'g', createdBy: ann })
+			.returning()
+			.get();
+		const values = { createdAt, createdFoodId: food.id, addedBy: 'ai', isEstimate: true } as const;
+		const all = [add(ann, { createdAt }), add(ann, { ...values, caffeine: 3 }), add(ann, values)];
+
+		for (const id of all) {
+			const before = entry(id);
+			const token = deleteEntry(db, ann, id)!;
+			expect(ids()).not.toContain(id);
+
+			expect(undoDelete(db, ann, token)).toBe(true);
+			// Pressed twice.
+			expect(undoDelete(db, ann, token)).toBe(true);
+
+			expect({ ...entry(id), place: null }).toEqual({ ...before, place: null });
+			expect(ids()).toEqual(all);
+		}
+		const next = add(ann);
+		expect(ids()).toEqual([...all, next]);
+	});
+
+	test('leaves one that is there again as it is now', () => {
+		const id = add(ann);
+		const token = deleteEntry(db, ann, id)!;
+		undoDelete(db, ann, token);
+		updateEntry(db, ann, id, { meal: 'dinner', amount: 50 });
+		const changed = entry(id);
+
+		expect(undoDelete(db, ann, token)).toBe(true);
+
+		expect(entry(id)).toEqual(changed);
+	});
+
+	test('drops the link to a food that has gone since, and still restores it', () => {
+		const recipe = db
+			.insert(recipes)
+			.values({ name: 'Stew', portions: 2, createdBy: ann })
+			.returning()
+			.get();
+		const id = add(ann, { recipeId: recipe.id });
+		const token = deleteEntry(db, ann, id)!;
+		db.delete(recipes).run();
+
+		expect(undoDelete(db, ann, token)).toBe(true);
+
+		expect(entry(id)).toMatchObject({ recipeId: null, calories: 400 });
+	});
+
+	test('refuses anyone else, and anything changed, made up or for another kind of thing', () => {
+		const token = deleteEntry(db, ann, add(ann))!;
+		const [body, signature] = token.split('.');
+		const read = JSON.parse(Buffer.from(body, 'base64url').toString());
+		const changed = Buffer.from(JSON.stringify({ ...read, calories: 1 })).toString('base64url');
+		const weight = undoToken({ ...read, kg: 80 });
+		const ben = addUser(db);
+
+		expect(undoDelete(db, ben, token)).toBe(false);
+		for (const bad of [`${changed}.${signature}`, body, `${body}.`, '', 'null', weight]) {
+			expect(undoDelete(db, ann, bad), bad).toBe(false);
+		}
+
+		expect(ids()).toEqual([]);
+		expect(entriesForDay(db, ben, DAY)).toEqual([]);
+	});
+
+	test("nobody can delete someone else's", () => {
+		const id = add(ann);
+
+		expect(deleteEntry(db, addUser(db), id)).toBeUndefined();
+
+		expect(ids()).toEqual([id]);
 	});
 });
 

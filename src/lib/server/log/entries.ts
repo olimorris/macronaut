@@ -6,7 +6,7 @@
 import { and, asc, between, desc, eq, sql } from 'drizzle-orm';
 import { placeBack } from '../../ui/meal-order.ts';
 import type { Db } from '../db/index.ts';
-import { logEntries } from '../db/schema.ts';
+import { cofidFoods, createdFoods, logEntries, offFoods, recipes } from '../db/schema.ts';
 import { NUTRIENTS, type Nutrition } from './nutrition.ts';
 
 export type LogEntry = typeof logEntries.$inferSelect;
@@ -201,6 +201,42 @@ export function putInPlace(db: Db, entry: LogEntry, order?: string[]) {
 /** Returns false if the person has no such entry. */
 export function removeEntry(db: Db, userId: number, id: string): boolean {
 	return db.delete(logEntries).where(owned(userId, id)).run().changes > 0;
+}
+
+/** Where each link to a food goes. */
+const FOODS = {
+	cofidFoodId: cofidFoods,
+	offFoodId: offFoods,
+	createdFoodId: createdFoods,
+	recipeId: recipes
+};
+
+/**
+ * Puts back a deleted entry as it was, in its place among `order`, which is its meal's entry IDs from
+ * when it was there. One that's there already is left as it is. Returns false if someone else has
+ * taken its ID.
+ */
+export function restoreEntry(db: Db, entry: LogEntry, order: string[]): boolean {
+	return db.transaction(
+		() => {
+			if (findEntry(db, entry.userId, entry.id)) return true;
+
+			const back = { ...entry };
+			for (const column of Object.keys(FOODS) as FoodColumn[]) {
+				const [foods, foodId] = [FOODS[column], entry[column]];
+				if (foodId === null) continue;
+				// Deleting a food clears the links to it, and this one would have been cleared too.
+				const food = db.select({ id: foods.id }).from(foods).where(eq(foods.id, foodId)).get();
+				if (!food) back[column] = null;
+			}
+			addLogEntry(db, back);
+			if (!findEntry(db, entry.userId, entry.id)) return false;
+			// Its row is a new one, which would put it after any that were added at the same moment.
+			putInPlace(db, back, order);
+			return true;
+		},
+		{ behavior: 'immediate' }
+	);
 }
 
 const owned = (userId: number, id: string) =>

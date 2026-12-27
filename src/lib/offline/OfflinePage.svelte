@@ -8,6 +8,7 @@
 	import DayHeader from '#lib/ui/DayHeader.svelte';
 	import EmptyPage from '#lib/ui/EmptyPage.svelte';
 	import { dayTitle } from '#lib/ui/format.ts';
+	import { notice } from '#lib/ui/log.svelte.ts';
 	import { isMeal } from '#lib/ui/meals.ts';
 	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
@@ -68,6 +69,11 @@
 		)
 	);
 
+	/** Its last food was just deleted. The day stays until the message with Undo goes. */
+	let canPutBack = $derived(
+		!!notice.added?.putBack && notice.added.day === day && notice.added.account === account
+	);
+
 	/**
 	 * Loads the page again. Opened again, not reloaded: a reload could send a form a second time. A
 	 * query that starts with a slash is the form's.
@@ -126,7 +132,7 @@
 {:else if data && account}
 	<Day {data} {account} saved savedAt={saved!.updatedAt} endsToday={newest?.day === today} />
 	<Notice {day} {account} />
-{:else if account && hasWaiting}
+{:else if account && (hasWaiting || canPutBack)}
 	<Day
 		data={emptyDay(day, today, newest)}
 		{account}

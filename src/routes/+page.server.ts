@@ -4,10 +4,14 @@ import { isDay } from '#lib/server/goals/days.ts';
 import { todayFor } from '#lib/server/goals/today.ts';
 import { setMarkedComplete } from '#lib/server/log/complete.ts';
 import { updateEntry } from '#lib/server/log/entries.ts';
+import { deleteEntry, undoDelete } from '#lib/server/log/undo.ts';
 import { loadDay } from '#lib/server/offline/days.ts';
 import { isMeal } from '#lib/ui/meals.ts';
 import { TIME_ZONE_COOKIE } from '#lib/ui/time-zone.ts';
 import type { Actions, PageServerLoad } from './$types';
+
+/** A page left open can outlast its account, if someone else signs in from another tab. */
+const SOMEONE_ELSE = 'Someone else is signed in now. Reload the page.';
 
 export const load: PageServerLoad = ({ locals, cookies, url }) => {
 	const db = getDb();
@@ -28,9 +32,8 @@ export const actions: Actions = {
 		const db = getDb();
 		const userId = locals.user!.id;
 		const form = await request.formData();
-		// A page left open can outlast its account, if someone else signs in from another tab.
 		if (form.get('account') !== String(userId)) {
-			return fail(400, { message: 'Someone else is signed in now. Reload the page.' });
+			return fail(400, { message: SOMEONE_ELSE });
 		}
 
 		const day = String(form.get('day'));
@@ -51,9 +54,8 @@ export const actions: Actions = {
 		const userId = locals.user!.id;
 		const form = await request.formData();
 		const refuse = (message: string) => fail(400, { message });
-		// A page left open can outlast its account, if someone else signs in from another tab.
 		if (form.has('account') && form.get('account') !== String(userId)) {
-			return refuse('Someone else is signed in now. Reload the page.');
+			return refuse(SOMEONE_ELSE);
 		}
 
 		const meal = form.get('meal');
@@ -61,6 +63,27 @@ export const actions: Actions = {
 		const order = form.has('order') ? form.getAll('order').map(String) : undefined;
 		if (!updateEntry(getDb(), userId, String(form.get('id')), { meal, order })) {
 			return refuse("That food isn't in your log any more.");
+		}
+	},
+
+	/**
+	 * Deletes an entry, and gives the page what it needs to undo that. One that's already gone is
+	 * fine, but there's nothing to undo.
+	 */
+	async remove({ locals, request }) {
+		const userId = locals.user!.id;
+		const form = await request.formData();
+		if (form.get('account') !== String(userId)) return fail(400, { message: SOMEONE_ELSE });
+		return { undo: deleteEntry(getDb(), userId, String(form.get('id'))) ?? null };
+	},
+
+	/** Puts back what `remove` deleted. */
+	async restore({ locals, request }) {
+		const userId = locals.user!.id;
+		const form = await request.formData();
+		if (form.get('account') !== String(userId)) return fail(400, { message: SOMEONE_ELSE });
+		if (!undoDelete(getDb(), userId, String(form.get('undo')))) {
+			return fail(400, { message: "That can't be undone any more." });
 		}
 	}
 };

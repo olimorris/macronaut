@@ -406,6 +406,51 @@ describe('moving a food to another meal', () => {
 	});
 });
 
+describe('deleting an entry', () => {
+	const act = async (action: 'remove' | 'restore', form: Record<string, string>, userId = ann) => {
+		const event = new Device().event('/', { account: String(userId), ...form });
+		event.locals.user = { id: userId, username: 'Ann', role: 'member' };
+		return actions[action](event as unknown as Parameters<typeof actions.remove>[0]);
+	};
+	const entries = () => entriesForDay(db, ann, '2026-12-26');
+
+	test('gives the page what puts it back, for that person only', async () => {
+		add('2026-12-26');
+		const [before] = entries();
+
+		const { undo } = (await act('remove', { id: before.id })) as { undo: string };
+		expect(entries()).toEqual([]);
+
+		expect(await act('restore', { undo }, addUser(db))).toMatchObject({
+			status: 400,
+			data: { message: "That can't be undone any more." }
+		});
+		expect(entries()).toEqual([]);
+		expect(await act('restore', { undo })).toBeUndefined();
+		expect(entries()).toMatchObject([{ id: before.id, createdAt: before.createdAt }]);
+	});
+
+	test("one that's already gone, or someone else's, is left alone with nothing to undo", async () => {
+		add('2026-12-26');
+		const [{ id }] = entries();
+
+		expect(await act('remove', { id }, addUser(db))).toEqual({ undo: null });
+
+		expect(entries()).toHaveLength(1);
+	});
+
+	test('is refused from a page of someone else', async () => {
+		add('2026-12-26');
+		const [{ id }] = entries();
+
+		for (const action of ['remove', 'restore'] as const) {
+			expect(await act(action, { id, account: '999' })).toMatchObject({ status: 400 });
+		}
+
+		expect(entries()).toHaveLength(1);
+	});
+});
+
 describe('more nutrients', () => {
 	const nutrients = async () =>
 		/More nutrients (.*?) Last 7 days/.exec(text(show(await open()).body))![1];

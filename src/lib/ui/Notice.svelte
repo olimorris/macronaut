@@ -1,4 +1,4 @@
-<!-- Says what was just added or moved, with a way to undo it, or why it couldn't be. -->
+<!-- Says what was just added, moved or deleted, with a way to undo it, or why it couldn't be. -->
 <script lang="ts">
 	import { connection } from '#lib/offline/connection.svelte.ts';
 	import { notice, undoLastAdd } from './log.svelte.ts';

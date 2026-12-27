@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import Button from '#lib/ui/Button.svelte';
 	import Card from '#lib/ui/Card.svelte';
 	import EntryScreen from '#lib/ui/EntryScreen.svelte';
@@ -6,6 +8,7 @@
 	import { editable, removeFrom } from '#lib/ui/format.ts';
 	import { sendForm } from '#lib/ui/forms.ts';
 	import { entrySource, MEAL_OPTIONS } from '#lib/ui/labels.ts';
+	import { deleteEntry } from '#lib/ui/log.svelte.ts';
 	import Notice from '#lib/ui/Notice.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
@@ -20,6 +23,25 @@
 	let about = $derived(
 		entrySource({ addedByAi: entry.addedBy === 'ai', isEstimate: entry.isEstimate })
 	);
+	let removing = $state(false);
+
+	/** Goes back to the day, where the message has Undo. Without a script, the form does the rest. */
+	async function remove(event: SubmitEvent) {
+		event.preventDefault();
+		const { id, day, name } = entry;
+		const query = day === data.today ? '' : `?day=${day}`;
+		removing = true;
+		try {
+			await deleteEntry(
+				{ account: String(entry.userId), day, id, what: name ?? 'typed-in calories' },
+				// The address is made with `resolve`, then given its query.
+				// eslint-disable-next-line svelte/no-navigation-without-resolve
+				() => goto(resolve('/') + query)
+			);
+		} finally {
+			removing = false;
+		}
+	}
 </script>
 
 <svelte:head>
@@ -70,8 +92,8 @@
 			</EntryValues>
 		</form>
 
-		<form method="POST" action="?/remove" {@attach sendForm()}>
-			<Button type="submit" variant="delete" size="large">
+		<form method="POST" action="?/remove" onsubmit={remove}>
+			<Button type="submit" variant="delete" size="large" disabled={removing}>
 				{removeFrom(entry.day, data.today)}
 			</Button>
 		</form>

@@ -3,7 +3,7 @@
 	import { onMount } from 'svelte';
 	import { connection } from '#lib/offline/connection.svelte.ts';
 	import { entriesOf } from '#lib/offline/send.svelte.ts';
-	import { withWaiting, type ShownDay, type ShownEntry } from '#lib/offline/waiting.ts';
+	import { withWaiting, without, type ShownDay, type ShownEntry } from '#lib/offline/waiting.ts';
 	import type { FoodResult } from '#lib/server/foods/search.ts';
 	import type { FoundFood } from '#lib/server/log/often.ts';
 	import type { DayData } from '#lib/server/offline/days.ts';
@@ -14,6 +14,7 @@
 	import CloseIcon from './CloseIcon.svelte';
 	import DayAlerts from './DayAlerts.svelte';
 	import DaySummary from './DaySummary.svelte';
+	import { rememberOrder } from './day-order.ts';
 	import { CARRIED_WIDTH, createDrag } from './drag.svelte.ts';
 	import { withMoves } from './drag-moves.ts';
 	import { readFolded } from './folded-meals.svelte.ts';
@@ -22,12 +23,22 @@
 	import FoodTags from './FoodTags.svelte';
 	import { whole } from './format.ts';
 	import Icon from './Icon.svelte';
-	import { addToLog, canMove, moveEntry, moves, notice, sayCantMove } from './log.svelte.ts';
+	import {
+		addToLog,
+		canMove,
+		deleteEntry,
+		deletions,
+		moveEntry,
+		moves,
+		notice,
+		sayCantMove
+	} from './log.svelte.ts';
 	import MarkComplete from './MarkComplete.svelte';
 	import MealCard from './MealCard.svelte';
 	import { mealAt, type Meal } from './meals.ts';
 	import { quantity } from './portion.ts';
 	import RefusedElsewhere from './RefusedElsewhere.svelte';
+	import { createSwipe } from './swipe.svelte.ts';
 
 	interface Props {
 		data: DayData;
@@ -55,13 +66,24 @@
 	// Worked out again each time the server sends the day.
 	let loadedAt = $derived.by(() => savedAt ?? (loaded && Date.now()));
 	let data = $derived(
-		withMoves(withWaiting(loaded, entriesOf(account), loadedAt), moves, loadedAt)
+		without(
+			withMoves(withWaiting(loaded, entriesOf(account), loadedAt), moves, loadedAt),
+			deletions
+				.filter(({ settledAt }) => settledAt === undefined || settledAt > loadedAt)
+				.map(({ id }) => id)
+		)
 	);
+
+	$effect(() => rememberOrder(data.meals));
 
 	let offline = $derived(saved || connection.offline);
 
 	const drag = createDrag({
-		canMove: ({ id }) => canMove(account, id),
+		canMove: ({ id }) => {
+			// It's being held now, so it isn't being swiped any more.
+			swipe.close();
+			return canMove(account, id);
+		},
 		onrefuse: sayCantMove,
 		ondrop: (food, to) => {
 			const from = data.meals.find((meal) => meal.meal === food.from);
@@ -70,12 +92,21 @@
 		}
 	});
 
-	const draggable = (meal: Meal) => (entry: ShownEntry) =>
-		drag.food({ id: entry.id, what: entry.name ?? 'typed-in calories', from: meal });
+	const what = ({ name }: ShownEntry) => name ?? 'typed-in calories';
 
-	// Opening this page again, once the connection is back, would take away the undo of a move.
+	function remove(id: string) {
+		const entry = data.meals.flatMap((meal) => meal.entries).find((entry) => entry.id === id);
+		if (entry) void deleteEntry({ account, day: data.day, id, what: what(entry) });
+	}
+
+	const swipe = createSwipe({ ondelete: remove });
+
+	const draggable = (meal: Meal) => (entry: ShownEntry, swipes?: boolean) =>
+		drag.food({ id: entry.id, what: what(entry), from: meal }, swipes ? swipe.follow : undefined);
+
+	// Opening this page again, once the connection is back, would take away the undo of these.
 	$effect(() => {
-		if (!saved || notice.added?.move === undefined) return;
+		if (!saved || !(notice.added?.move || notice.added?.putBack)) return;
 		connection.busy = true;
 		return () => (connection.busy = false);
 	});
@@ -155,7 +186,7 @@
 	`meals` is one side of a folding phone opened on its side, and scrolls by itself there. Elsewhere
 	its parts are placed among those of the summary.
 -->
-<div class="split today" {@attach drag.surface}>
+<div class="split today" {@attach drag.surface} {@attach swipe.surface}>
 	<DaySummary {data} {partial} {endsToday} />
 
 	<div class="meals">
@@ -192,6 +223,8 @@
 					moving={drag.current?.id}
 					landing={drag.current?.over === meal.meal}
 					draggable={draggable(meal.meal)}
+					{swipe}
+					ondelete={remove}
 					copying={copying !== null}
 					oncopy={() => copy(meal)}
 				/>
