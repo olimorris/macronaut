@@ -54,6 +54,8 @@
 				let height = 0;
 
 				function choose() {
+					// src/lib/ui/viewport-gap.ts is nudging the viewport, and asks again after.
+					if ('layoutHeld' in root.dataset) return;
 					// An on-screen keyboard can make the page shorter. That isn't a fold.
 					const typing = document.activeElement?.matches('input, textarea');
 					if (typing && root.clientWidth === width && root.clientHeight < height) return;
