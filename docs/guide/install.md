@@ -346,11 +346,15 @@ Your data and backups are on volumes, so they survive the rebuild. `docker compo
 
 `docker compose ps` shows the app as `healthy` once it's answering. `docker compose logs app` shows what it's doing.
 
-`/health` returns `ok`. It shows the server is answering, but doesn't query the database. Open `https://macronaut.example.com/health`, or without Macronaut's Caddy, on the box:
+`/health` returns `ok`. It shows the server is answering, but doesn't query the database. Open `https://macronaut.example.com/health`, with your domain.
+
+With [Cloudflare Tunnel](#cloudflare-tunnel), [Your own proxy](#your-own-proxy) or [on your own computer](#try-it-on-your-own-computer), you can also ask the app directly, on the machine it runs on. If you set `PUBLISHED_PORT`, use that port instead of 6227:
 
 ```sh
 curl http://127.0.0.1:6227/health
 ```
+
+The other setups, including [Your own proxy in Docker](#your-own-proxy-in-docker), publish no port for the app, so that command fails even when the app is fine. Use `docker compose ps` or your domain's `/health` there.
 
 If something isn't right:
 

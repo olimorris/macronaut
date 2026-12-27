@@ -16,7 +16,7 @@ Step on your Withings scale and your weight shows up in Macronaut, with nothing 
 
 You get a weight code by adding your scale in Macronaut. It can only add weights to your account. It can't read anything or change anything.
 
-If an AI agent is helping you run Macronaut, it doesn't need the code. Do these steps yourself, and put the code straight into IFTTT.
+If an AI agent is helping you run Macronaut, it doesn't need the code, so do these steps yourself. The one exception is the [setup prompt](#the-quick-way-paste-the-prompt), which contains the code. You can choose to paste that into IFTTT or Claude yourself.
 
 1. Open Macronaut once in a browser, so that it knows your time zone
 2. In Settings, press **Connections**
