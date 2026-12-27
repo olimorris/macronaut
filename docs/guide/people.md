@@ -55,7 +55,18 @@ For another service, use the server, port, username and password it gives you. P
 | `EAUTH`                   | The username and password                                                                                                                     |
 | `EENVELOPE` or `EMESSAGE` | The mail service refused the address or the message. Check that `SMTP_FROM` is on a verified domain, and what your account is allowed to send |
 | `ETLS`                    | Whether the server offers STARTTLS on that port                                                                                               |
-| Anything else             | The host and port. If it mentions `CERT`, the server's certificate isn't valid                                                                |
+| A certificate error       | The mail server's certificate isn't valid. The host and port aren't the problem                                                               |
+| Anything else             | The host and port                                                                                                                             |
+
+It's a certificate error if the line has `CERT` in it, or one of these codes:
+
+- `UNABLE_TO_VERIFY_LEAF_SIGNATURE`
+- `UNABLE_TO_DECODE_ISSUER_PUBLIC_KEY`
+- `INVALID_CA`
+- `INVALID_PURPOSE`
+- `PATH_LENGTH_EXCEEDED`
+- `HOSTNAME_MISMATCH`
+- `UNSPECIFIED`
 
 If it says the mail server took longer than 7 seconds, check the host and port. Some hosting providers block outgoing mail ports.
 

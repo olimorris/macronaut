@@ -15,7 +15,7 @@ await runOnAccount('reset-password.ts', async (db, user) => {
 	await resetPassword(db, user, password);
 	console.log(
 		`${user.username} has a new password, and is signed out on every device. ` +
-			'Every app connection and key for the account has ended.'
+			'Every app connection, key and weight code for the account has ended.'
 	);
 });
 

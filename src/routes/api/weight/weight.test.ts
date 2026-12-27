@@ -189,6 +189,21 @@ describe('wrong attempts', () => {
 		expect((await send({}, { device: home() })).status).toBe(200);
 	});
 
+	test('are forgotten 24 hours after the last one, even with right codes in between', async () => {
+		const HOUR = 60 * 60_000;
+		const right = async () => (await send({}, { device: home() })).status;
+		await guess(19);
+		for (let i = 0; i < 2; i++) {
+			vi.setSystemTime(Date.now() + 8 * HOUR);
+			expect(await right()).toBe(200);
+		}
+		vi.setSystemTime(Date.now() + 8 * HOUR);
+
+		await guess(19);
+
+		expect(await right()).toBe(200);
+	});
+
 	test("a right code doesn't count, even when its weight or body is refused", async () => {
 		for (let i = 0; i < 25; i++) {
 			expect((await send({ weight: 1 }, { device: home() })).status).toBe(400);

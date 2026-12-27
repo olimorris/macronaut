@@ -21,6 +21,7 @@ It's all in one SQLite database file on your box. With Docker it's on a volume c
 - **Signing in:** which devices are signed in or have signed in before, and counts of wrong guesses. Devices, and the usernames and addresses that guesses are counted against, are stored as hashes
 - **Two-factor sign-in:** the key your authenticator app uses, **unencrypted**, and hashes of your unused recovery codes
 - **Invites, connected apps and keys:** hashes of the links, codes, tokens and keys, so a copy of the database can't be used to get in. Also each app's or key's name, what it may do, and when it was added and last used
+- **Weight codes:** a hash of each code that lets a scale send weights, never the code itself. Also its name, and when it was made and last used
 
 Macronaut keeps no log of requests. Its own log, which `docker compose logs app` shows, has the setup code before the first account exists, backup messages and errors. Errors can include details of what went wrong. The bundled Caddy keeps no access log, though its error messages can include a visitor's address.
 
@@ -35,7 +36,7 @@ Copies you make yourself, such as [copies off the box](guide/backups.md#copy-bac
 
 ## Removing someone
 
-Removing a person deletes their account, log, targets, saved meals, fixes, sign-ins, connections and keys from the database. Foods and recipes they created stay, without their name. Backups taken before still hold their data: nightly ones until 14 newer ones replace them, and pre-upgrade ones until you delete them.
+Removing a person deletes their account, log, targets, saved meals, fixes, sign-ins, connections, keys and weight codes from the database. Foods and recipes they created stay, without their name. Backups taken before still hold their data: nightly ones until 14 newer ones replace them, and pre-upgrade ones until you delete them.
 
 ## What's stored on your phone or computer
 
