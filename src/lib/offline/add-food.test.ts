@@ -172,11 +172,22 @@ test('+ on a recipe adds one portion, and then its panel opens on the last amoun
 	await tab('Recipes');
 	await see('1 portion, 350 g, 175 kcal');
 
+	// Held back, so that the panel is first opened before the page has the entry from the server.
+	const reloadPath = '/add/__data.json?meal=lunch&x-sveltekit-invalidated=01';
+	const reload = site.hold(reloadPath);
 	await press('button[aria-label="Add Porridge"]');
 	await see('Added Porridge to lunch');
 	await stored([{ name: 'Porridge', amount: 350, amountUnit: 'g', calories: 175 }]);
 	expect(pathname()).toBe('/add');
+	await reload.answered;
+	await openRow('Porridge');
+	await see('Last time you had 350 g');
+	expect(await amount()).toBe('1');
+	await closePanel();
 
+	const reloaded = page.waitForResponse(site.origin + reloadPath);
+	reload.release();
+	await reloaded;
 	await openRow('Porridge');
 	await see('Last time you had 350 g');
 	expect(await amount()).toBe('1');
@@ -184,6 +195,57 @@ test('+ on a recipe adds one portion, and then its panel opens on the last amoun
 	await press(inPanel('button[type="submit"]'));
 	await vi.waitFor(() => expect(pathname()).toBe('/'), SOON);
 	await stored([{ amount: 350 }, { amount: 525 }]);
+});
+
+test("a recipe's panel follows + and Undo before the page has loaded again", async () => {
+	const milk = eatOften(ann, 'Oat milk');
+	const ingredients = [{ source: 'created' as const, foodId: milk, amount: 700 }];
+	saveRecipe(db, ann, { name: 'Porridge', portions: 2, cookedWeight: null, ingredients });
+	await use();
+	await open('/add?meal=lunch');
+	await tab('Recipes');
+	const reloadPath = '/add/__data.json?meal=lunch&x-sveltekit-invalidated=01';
+	/** Does something that reloads the page's data, and looks before and after it arrives. */
+	async function aroundReload(act: () => Promise<void>, look: () => Promise<void>) {
+		const reload = site.hold(reloadPath);
+		await act();
+		await reload.answered;
+		await look();
+		const reloaded = page.waitForResponse(site.origin + reloadPath);
+		reload.release();
+		await reloaded;
+		await look();
+	}
+	const add = async () => {
+		await press('button[aria-label="Add Porridge"]');
+		await see('Added Porridge to lunch');
+	};
+	const undo = () => press('.message .undo');
+	const opensOn = (stepper: string, last?: string) => async () => {
+		await openRow('Porridge');
+		await see('1 portion is 350 g');
+		expect(await amount()).toBe(stepper);
+		if (last) await see(`Last time you had ${last}`);
+		else expect(await text()).not.toContain('Last time you had');
+		await closePanel();
+	};
+
+	// Never logged before, so Undo goes back to one portion.
+	await aroundReload(add, opensOn('1', '350 g'));
+	await aroundReload(undo, opensOn('1'));
+	await stored([]);
+
+	// Logged before in a different amount.
+	await openRow('Porridge');
+	await press(inPanel('button[aria-label="More"]'));
+	await press(inPanel('button[type="submit"]'));
+	await vi.waitFor(() => expect(pathname()).toBe('/'), SOON);
+	await stored([{ amount: 525 }]);
+	await open('/add?meal=lunch');
+	await tab('Recipes');
+	await aroundReload(add, opensOn('1', '350 g'));
+	await aroundReload(undo, opensOn('1.5', '525 g'));
+	await stored([{ amount: 525 }]);
 });
 
 test('the panel opens on the last amount, not the usual one, on and offline', async () => {

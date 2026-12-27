@@ -14,6 +14,7 @@ import {
 	takeWaiting
 } from '#lib/offline/send.svelte.ts';
 import type { ToLog, Waiting } from '#lib/offline/waiting.ts';
+import type { FoodResult } from '#lib/server/foods/search.ts';
 import { orderAround } from './day-order.ts';
 import { MEAL_LABELS, type Meal } from './meals.ts';
 import { makeSender, type Fields, type Post } from './sender.ts';
@@ -61,6 +62,54 @@ export interface Move {
  */
 export const moves = $state<(Move & { settledAt?: number })[]>([]);
 
+/** An amount of a food that goes straight to the server, such as a recipe. */
+export interface Eaten {
+	food: Pick<FoodResult, 'source' | 'id' | 'per'>;
+	amount: number;
+	/** What was last logged of it until then, if anything was. */
+	before?: number;
+}
+
+/**
+ * The amounts this page has sent straight to the server, which count ahead of it. One applies to
+ * lists that were loaded before `settledAt`, when the server last answered about it. Not `$state`,
+ * as it's only read when something is pressed.
+ */
+const sentAmounts: (Eaten & {
+	account?: string;
+	ids: string[];
+	settledAt: number;
+	undone?: boolean;
+})[] = [];
+
+/** What was last logged of a food, given what lists loaded at `loadedAt` say it was. */
+export function lastSent(
+	account: string,
+	food: Eaten['food'],
+	loadedAt: number,
+	loaded: number | undefined
+) {
+	const sent = sentAmounts.findLast(
+		(one) =>
+			one.account === account &&
+			one.food.source === food.source &&
+			one.food.id === food.id &&
+			one.food.per === food.per &&
+			one.settledAt > loadedAt
+	);
+	if (!sent) return loaded;
+	return sent.undone ? sent.before : sent.amount;
+}
+
+/** Stops counting what the server has removed. */
+function unsend(ids: string[]) {
+	for (const one of sentAmounts) {
+		if (!one.ids.some((id) => ids.includes(id))) continue;
+		one.undone = true;
+		one.settledAt = Date.now();
+	}
+}
+
 /** What just happened, for `Notice.svelte`. */
 export const notice = $state<{
 	added: {
@@ -92,6 +141,8 @@ interface Add {
 	count?: number;
 	/** Given for what can wait on this device: often-logged foods and saved meals. */
 	items?: ToLog[];
+	/** Given for a food, so that it's known as the last amount before the page has loaded again. */
+	eaten?: Eaten;
 }
 
 /** How long to stay on the page for the server to answer, for what's already on this device. */
@@ -118,6 +169,9 @@ export async function addToLog(add: Add) {
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
 		if (sent.redirect) await goto(sent.redirect);
 		return null;
+	}
+	if (add.eaten) {
+		sentAmounts.push({ ...add.eaten, account, ids: sent.ids, settledAt: Date.now() });
 	}
 	notice.added = {
 		account,
@@ -425,6 +479,7 @@ export async function undoAdded(ids: string[], account: string) {
 		if (!result) await lostConnection();
 		return result?.type === 'failure' ? String(result.data?.message) : UNDO_FAILED;
 	}
+	unsend(ids);
 	if (notice.added?.ids.some((id) => ids.includes(id))) notice.added = null;
 	await invalidateAll();
 	return null;
@@ -464,6 +519,7 @@ export async function undoLastAdd() {
 		if (!result) await lostConnection();
 		return;
 	}
+	unsend(ids);
 	if (notice.added === added) notice.added = null;
 	await invalidateAll();
 }
