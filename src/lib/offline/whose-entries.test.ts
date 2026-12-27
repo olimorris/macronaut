@@ -15,6 +15,7 @@ import {
 	queued,
 	reopen,
 	see,
+	seeNothingLogged,
 	signIn,
 	site,
 	startApp,
@@ -32,6 +33,12 @@ startApp();
 const SOON = { timeout: 20_000, interval: 50 };
 const gone = (words: string) =>
 	vi.waitFor(async () => expect(await text()).not.toContain(words), SOON);
+/** Waits for this many foods to say that they're waiting. */
+const seeWaiting = (count: number) =>
+	vi.waitFor(
+		async () => expect((await text()).split('Waiting to send')).toHaveLength(count + 1),
+		SOON
+	);
 const stored = (entries: object[], day = today, userId = ann) =>
 	vi.waitFor(() => expect(onServer(userId, day)).toMatchObject(entries), SOON);
 
@@ -49,7 +56,7 @@ async function waitWith(names: string[], day = today) {
 		await open(`/add?meal=breakfast&day=${day}`);
 		await press(`button[aria-label="Add ${name}"]`);
 		await toToday();
-		await see('waiting to send');
+		await see('Waiting to send');
 	}
 }
 
@@ -72,7 +79,7 @@ test('a refused entry stays with the reason, others send, and it can be saved as
 			.click()
 	);
 	await see("This food doesn't exist any more.");
-	await press('details form button[type="submit"]');
+	await press('button[aria-label="Send again, Flat white"]');
 
 	await stored(
 		[
@@ -81,7 +88,7 @@ test('a refused entry stays with the reason, others send, and it can be saved as
 		],
 		ago(1)
 	);
-	await gone("Couldn't be saved.");
+	await gone("Couldn't be saved");
 });
 
 /** Rewrites what's waiting as a version of the app from before alcohol and caffeine saved it. */
@@ -124,11 +131,11 @@ test('entries an older version left waiting show, can be changed if refused, and
 	await waitWith(['Flat white']);
 	await open('/meals?meal=breakfast');
 	await press('button[aria-label="Add Usual"]');
-	await see('2 waiting to send');
+	await seeWaiting(2);
 	await asOlderVersion();
 	expect((await queued()).every(({ values }) => !('alcohol' in values))).toBe(true);
 	await reopen();
-	await see('2 waiting to send');
+	await seeWaiting(2);
 	await page.$eval('details.others', (details) => ((details as HTMLDetailsElement).open = true));
 	expect((await text()).replace(/\s+/g, ' ')).toMatch(/Alcohol 0 ?\+ or more g/);
 	expect(await text()).not.toContain('NaN');
@@ -138,17 +145,20 @@ test('entries an older version left waiting show, can be changed if refused, and
 	await reopen();
 	await see("This food doesn't exist any more.");
 	await stored([{ name: 'Muffin', calories: 300, alcohol: null, caffeine: null }]);
-	await page.$eval('details form input[inputmode="decimal"]', (input) => {
+	await press('a.food ::-p-text(Flat white)');
+	await page.waitForSelector('form input[inputmode="decimal"]');
+	await page.$eval('form input[inputmode="decimal"]', (input) => {
 		(input as HTMLInputElement).value = '100';
 		input.dispatchEvent(new Event('input', { bubbles: true }));
 	});
-	await press('details form button[type="submit"]');
+	await press('button[type="submit"]');
+	await press('button[aria-label="Send again, Flat white"]');
 
 	await stored([
 		{ name: 'Muffin' },
 		{ name: 'Flat white', amount: 100, calories: 50, alcohol: null, caffeine: null }
 	]);
-	await gone("Couldn't be saved.");
+	await gone("Couldn't be saved");
 });
 
 test('a refused entry can be discarded', async () => {
@@ -156,11 +166,11 @@ test('a refused entry can be discarded', async () => {
 	await waitWith(['Flat white']);
 	hide(food);
 	await site.set('up');
-	await see("Couldn't be saved.");
+	await see("Couldn't be saved");
 	await see("Flat white couldn't be saved");
 	await press('button[aria-label="Discard Flat white"]');
 	await gone("couldn't be saved");
-	await see('Nothing logged yet');
+	await seeNothingLogged();
 	expect(await queued()).toEqual([]);
 	expect(onServer(ann)).toEqual([]);
 });
@@ -198,10 +208,10 @@ test("someone else never sees or stores them, and they're sent once their owner 
 	await page.goto('about:blank');
 	await takeSessionOf('Bob');
 	await open();
-	await see('Nothing logged yet');
+	await seeNothingLogged();
 	await page.waitForNetworkIdle({ idleTime: 500 }).catch(() => {});
 	expect(await text()).not.toContain('Flat white');
-	expect(await text()).not.toContain('waiting to send');
+	expect(await text()).not.toMatch(/waiting to send/i);
 	expect(onServer(bob)).toEqual([]);
 	await site.set('stopped');
 	await reopen();
@@ -224,7 +234,7 @@ test('a page left open while the account changes keeps the entry for whoever add
 	await press('button[aria-label="Add Flat white"]');
 	await toToday();
 
-	await see('Nothing logged yet');
+	await seeNothingLogged();
 	expect(await text()).not.toContain('Flat white');
 	expect(await queued()).toMatchObject([{ account: String(ann), state: 'waiting' }]);
 	expect([onServer(ann), onServer(bob)]).toEqual([[], []]);
@@ -238,7 +248,7 @@ test.each(['signOut', 'signOutEverywhere'])(
 		// Refused, so that it can't be sent first.
 		hide(food);
 		await site.set('up');
-		await see("Couldn't be saved.");
+		await see("Couldn't be saved");
 		await open('/settings');
 		await press(`form[action="?/${action}"] button`);
 		await see("1 entry on this device hasn't been sent.");

@@ -1,11 +1,11 @@
 import { eq } from 'drizzle-orm';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { Device } from '#lib/server/auth/testing.ts';
 import { openDatabase, type Db } from '#lib/server/db/index.ts';
 import { createdFoods, offFoods } from '#lib/server/db/schema.ts';
 import { addUser } from '#lib/server/db/testing.ts';
 import { deleteFood } from '#lib/server/foods/manage.ts';
-import { entriesForDay } from '#lib/server/log/entries.ts';
+import { entriesForDay, updateEntry } from '#lib/server/log/entries.ts';
 import { logMeal, mealsToLog, saveMeal } from '#lib/server/meals/index.ts';
 import { actions } from '../../add/+page.server.ts';
 import { DELETE, POST } from './+server.ts';
@@ -78,6 +78,54 @@ test('sending one again stores it once and succeeds, even once its food is gone'
 	expect(entries()).toMatchObject([
 		{ id: sent.id, meal: 'lunch', name: 'Oat milk', amount: 200, calories: 92, protein: null }
 	]);
+});
+
+describe('one that was moved on the device while the server may have had it', () => {
+	const move = (sent: object, changes: object) => ask(POST, ann, { ...sent, ...changes });
+	const meals = () => entries().map(({ id, meal }) => [id, meal]);
+
+	test('ends up once, at the end of its new meal, however often it is sent', async () => {
+		const [sent, other] = [entry(), entry({ meal: 'dinner' })];
+		await ask(POST, ann, sent);
+		await ask(POST, ann, other);
+
+		for (let time = 0; time < 2; time++) {
+			const reply = await move(sent, { meal: 'dinner', movedFrom: ['lunch'] });
+			expect(reply).toEqual({ status: 200, done: true });
+			expect(meals()).toEqual([
+				[other.id, 'dinner'],
+				[sent.id, 'dinner']
+			]);
+		}
+	});
+
+	test('is stored in its new meal if the server never had it', async () => {
+		const sent = entry({ meal: 'dinner', movedFrom: ['lunch'] });
+		await ask(POST, ann, sent);
+		expect(meals()).toEqual([[sent.id, 'dinner']]);
+	});
+
+	test('goes back to its place if the move was undone', async () => {
+		const all = [entry(), entry(), entry()];
+		for (const one of all) await ask(POST, ann, one);
+		await move(all[1], { meal: 'dinner', movedFrom: ['lunch'] });
+
+		const order = all.map(({ id }) => id);
+		await move(all[1], { movedFrom: ['dinner'], order });
+
+		expect(entries().map(({ id }) => id)).toEqual(order);
+	});
+
+	test("a late repeat doesn't undo a move made somewhere else", async () => {
+		const sent = entry();
+		await ask(POST, ann, sent);
+		updateEntry(db, ann, sent.id, { meal: 'snacks' });
+
+		await ask(POST, ann, sent);
+		await move(sent, { meal: 'dinner', movedFrom: ['lunch'] });
+
+		expect(meals()).toEqual([[sent.id, 'snacks']]);
+	});
 });
 
 test('Add food repeats safely in the same way', async () => {

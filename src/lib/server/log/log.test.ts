@@ -8,6 +8,7 @@ import { addUser } from '../db/testing.ts';
 import { isMarkedComplete, setMarkedComplete } from './complete.ts';
 import {
 	addLogEntry,
+	copyEntries,
 	entriesBetween,
 	entriesForDay,
 	findEntry,
@@ -143,6 +144,85 @@ describe('changing an entry', () => {
 		expect(removeEntry(db, ann, gone)).toBe(true);
 
 		expect(entriesForDay(db, ann, DAY).map((e) => e.id)).toEqual([kept]);
+	});
+});
+
+describe('moving an entry to another meal', () => {
+	const names = (meal: string) =>
+		entriesForDay(db, ann, DAY)
+			.filter((entry) => entry.meal === meal)
+			.map(({ name }) => name);
+	const ids = (meal: string) =>
+		entriesForDay(db, ann, DAY)
+			.filter((entry) => entry.meal === meal)
+			.map(({ id }) => id);
+	const at = (minute: number) => new Date(Date.UTC(2026, 11, 26, 8, minute));
+
+	test('puts it at the end, before what is added later, whenever it was added', () => {
+		const early = add(ann, { name: 'Early', createdAt: at(0) });
+		add(ann, { name: 'Soup', meal: 'dinner', createdAt: at(1) });
+		// Added while the server's clock was fast.
+		add(ann, { name: 'Ahead', meal: 'dinner', createdAt: new Date(Date.now() + 60_000) });
+
+		updateEntry(db, ann, early, { meal: 'dinner' });
+
+		expect(names('dinner')).toEqual(['Soup', 'Ahead', 'Early']);
+		add(ann, { name: 'Later', meal: 'dinner', createdAt: new Date(Date.now() + 120_000) });
+		expect(names('dinner')).toEqual(['Soup', 'Ahead', 'Early', 'Later']);
+	});
+
+	test.each([0, 1, 2, 3])('undone, number %i of four goes back to its place', (index) => {
+		// The middle two were added in one go, such as from a saved meal, so they share a moment.
+		for (const [name, minute] of [
+			['A', 0],
+			['B', 1],
+			['C', 1],
+			['D', 2]
+		] as const) {
+			add(ann, { name, createdAt: at(minute) });
+		}
+		const order = ids('lunch');
+
+		updateEntry(db, ann, order[index], { meal: 'dinner' });
+		updateEntry(db, ann, order[index], { meal: 'lunch', order });
+
+		expect(names('lunch')).toEqual(['A', 'B', 'C', 'D']);
+		// And again, now that some have places.
+		updateEntry(db, ann, order[1], { meal: 'dinner' });
+		updateEntry(db, ann, order[1], { meal: 'lunch', order });
+		expect(names('lunch')).toEqual(['A', 'B', 'C', 'D']);
+	});
+
+	test('undone, it finds its place among whatever has changed since', () => {
+		for (const [name, minute] of [
+			['A', 0],
+			['B', 1],
+			['C', 2]
+		] as const) {
+			add(ann, { name, createdAt: at(minute) });
+		}
+		const order = ids('lunch');
+		updateEntry(db, ann, order[1], { meal: 'dinner' });
+		removeEntry(db, ann, order[0]);
+		add(ann, { name: 'D', createdAt: at(3) });
+
+		updateEntry(db, ann, order[1], { meal: 'lunch', order });
+
+		expect(names('lunch')).toEqual(['B', 'C', 'D']);
+	});
+
+	test('changes neither the amount last logged nor the place of a copy', () => {
+		const soup = db.insert(createdFoods).values({ name: 'Soup', per: 'g' }).returning().get().id;
+		const first = add(ann, { name: 'First', createdFoodId: soup, amount: 100, createdAt: at(0) });
+		add(ann, { name: 'Second', createdFoodId: soup, amount: 200, createdAt: at(1) });
+
+		updateEntry(db, ann, first, { meal: 'dinner' });
+
+		const asked = { column: 'createdFoodId', foodId: soup, unit: 'g' } as const;
+		expect(latestAmount(db, ann, asked)).toBe(200);
+		const id = crypto.randomUUID();
+		copyEntries(db, ann, { day: '2026-12-27', meal: 'dinner', copies: [{ id, from: first }] });
+		expect(entry(id).place).toBeNull();
 	});
 });
 

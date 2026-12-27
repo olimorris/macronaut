@@ -5,10 +5,9 @@
  *
  * `send.svelte.ts` calls these, and tells the open pages about each change.
  */
-import { NUTRIENTS } from '#lib/ui/nutrition.ts';
 import type { Meal } from '#lib/ui/meals.ts';
 import { database, result } from './database.ts';
-import { isUnsent, type ToLog, type Waiting } from './waiting.ts';
+import { isUnsent, mealsSentTo, valuesFor, type ToLog, type Waiting } from './waiting.ts';
 
 const transact = database('macronaut-waiting', 'entries', { keyPath: 'id' });
 
@@ -38,16 +37,23 @@ export const startSending = (id: string) =>
 		const entry = await find(store, id);
 		if (entry?.state === 'removing') return entry;
 		if (entry?.state !== 'waiting') return;
-		const tried: Waiting = { ...entry, triedAt: entry.triedAt ?? Date.now() };
+		const tried: Waiting = {
+			...entry,
+			triedAt: entry.triedAt ?? Date.now(),
+			sentTo: [...new Set([...mealsSentTo(entry), entry.meal])]
+		};
 		store.put(tried);
 		return tried;
 	});
 
-/** The server has stored it. If it was removed meanwhile, the server's copy still has to go. */
-export const stored = (id: string) =>
+/**
+ * The server has stored it in `meal`. If it was removed meanwhile, the server's copy still has to go.
+ * If it was moved, it goes on waiting, to be sent again under its new meal.
+ */
+export const stored = (id: string, meal: Meal) =>
 	transact('readwrite', async (store) => {
 		const entry = await find(store, id);
-		if (entry?.state === 'waiting') {
+		if (entry?.state === 'waiting' && entry.meal === meal) {
 			store.put({ ...entry, state: 'sent', settledAt: Date.now() } satisfies Waiting);
 		}
 	});
@@ -57,7 +63,9 @@ export const refused = (id: string, problem: Waiting['problem']) =>
 		const entry = await find(store, id);
 		if (entry?.state === 'removing') store.delete(id);
 		else if (entry?.state === 'waiting') {
-			store.put({ ...entry, state: 'refused', problem, triedAt: undefined } satisfies Waiting);
+			// So the server doesn't have it, under any meal.
+			const untried = { triedAt: undefined, sentTo: undefined };
+			store.put({ ...entry, ...untried, state: 'refused', problem } satisfies Waiting);
 		}
 	});
 
@@ -84,33 +92,52 @@ export const removeEntries = (ids: string[]) =>
 		return missing;
 	});
 
-export interface Fix {
-	meal: Meal;
-	/** Only for an entry that has an amount. */
-	amount?: number;
-	/** Saves the values shown, in place of a food that no longer exists. */
-	asTyped: boolean;
+/** Where to put an entry back, to undo a move. */
+export interface Back {
+	/** Its place among what's waiting, as `move` returned it. */
+	place: number;
+	/** The IDs in the meal it goes back to, in order, from when it was there. */
+	order: string[];
 }
 
-/** Changes a refused entry, and lets it be sent again. */
-export const fix = (id: string, { meal, amount, asTyped }: Fix) =>
+/**
+ * Moves an entry that hasn't been sent to the end of another meal, or `back` to where it was. Returns
+ * its place from before, or null if it isn't waiting here any more, and then only the server can move
+ * it. One that was refused stays refused.
+ */
+export const move = (id: string, meal: Meal, back?: Back) =>
 	transact('readwrite', async (store) => {
 		const entry = await find(store, id);
-		if (entry?.state !== 'refused') return;
-		const values = { ...entry.values };
-		if (amount !== undefined && values.amount) {
-			for (const nutrient of NUTRIENTS) {
-				// Older versions of the app saved entries without the newer nutrients.
-				const value = values[nutrient] ?? null;
-				if (value !== null) values[nutrient] = (value * amount) / values.amount;
-			}
-			values.amount = amount;
-		}
+		if (!entry || !isUnsent(entry)) return null;
 		store.put({
 			...entry,
 			meal,
-			values,
-			food: asTyped ? null : entry.food,
+			place: back?.place ?? Date.now(),
+			order: back?.order,
+			sentTo: mealsSentTo(entry)
+		} satisfies Waiting);
+		return entry.place;
+	});
+
+/** Changes the amount of a refused entry that has one. Its values scale to match. */
+export const resize = (id: string, amount: number) =>
+	transact('readwrite', async (store) => {
+		const entry = await find(store, id);
+		if (entry?.state !== 'refused') return;
+		store.put({ ...entry, values: valuesFor(entry.values, amount) } satisfies Waiting);
+	});
+
+/**
+ * Lets a refused entry be sent again. If its food is gone, it's sent as the values shown, in place of
+ * the food.
+ */
+export const retry = (id: string) =>
+	transact('readwrite', async (store) => {
+		const entry = await find(store, id);
+		if (entry?.state !== 'refused') return;
+		store.put({
+			...entry,
+			food: entry.problem?.gone ? null : entry.food,
 			state: 'waiting',
 			problem: undefined
 		} satisfies Waiting);

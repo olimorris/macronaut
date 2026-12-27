@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { withMoves, type Moved } from '#lib/ui/drag-moves.ts';
 import { emptyDay, withWaiting, type Waiting } from './waiting.ts';
 
 const TODAY = '2026-12-26';
@@ -25,7 +26,7 @@ const waiting = (id: string, changes: Partial<Waiting> = {}, calories: number | 
 function loaded() {
 	const day = emptyDay(TODAY, TODAY, undefined);
 	const values = { calories: 200, protein: 10, carbs: 20, fat: 5 };
-	const added = { label: null, addedByAi: false };
+	const added = { addedByAi: false, isEstimate: false };
 	const stew = { id: 'stew', name: 'Stew', amount: null, amountUnit: null, ...values, ...added };
 	day.meals[1].entries = [stew];
 	day.meals[1].calories = { value: 200, incomplete: false };
@@ -142,4 +143,35 @@ test('a day with nothing left on it is missing nothing', () => {
 	const day = withWaiting(today, [older('stew', { state: 'removing' })], LOADED);
 
 	expect(day.totals.alcohol).toEqual({ value: 0, incomplete: false });
+});
+
+test('one the server had before it was moved here shows once, in its new meal', () => {
+	const moved = waiting('stew', { meal: 'dinner', triedAt: 1, sentTo: ['lunch'] }, 200);
+	const meals = (entry: Waiting) =>
+		withWaiting(loaded(), [entry], LOADED).meals.map(({ entries }) => entries.map(({ id }) => id));
+
+	expect(meals(moved)).toEqual([[], [], ['stew'], []]);
+	expect(withWaiting(loaded(), [moved], LOADED).totals.calories.value).toBe(200);
+	// Moved on the server since it was sent, and loaded after that.
+	const sent: Waiting = { ...moved, state: 'sent', sentTo: ['lunch', 'dinner'] };
+	expect(meals({ ...sent, settledAt: LOADED + 1 })).toEqual([[], [], ['stew'], []]);
+	expect(meals({ ...sent, settledAt: LOADED - 1 })).toEqual([[], ['stew'], [], []]);
+});
+
+test('a food that moves goes after the saved ones and before those still waiting', () => {
+	const day = loaded();
+	day.meals[0].entries = [{ ...day.meals[1].entries[0], id: 'toast' }];
+	const shown = withWaiting(day, [waiting('soup')], LOADED);
+	const ids = (moves: Moved[]) =>
+		withMoves(shown, moves, LOADED).meals[1].entries.map(({ id }) => id);
+
+	expect(ids([{ id: 'toast', to: 'lunch' }])).toEqual(['stew', 'toast', 'soup']);
+	const undone = { id: 'stew', to: 'lunch', back: ['stew', 'soup'] } as const;
+	expect(
+		ids([
+			{ id: 'stew', to: 'dinner' },
+			{ ...undone, back: [...undone.back] }
+		])
+	).toEqual(['stew', 'soup']);
+	expect(ids([{ id: 'toast', to: 'lunch', settledAt: LOADED - 1 }])).toEqual(['stew', 'soup']);
 });

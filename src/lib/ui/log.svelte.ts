@@ -3,7 +3,14 @@ import { deserialize } from '$app/forms';
 import { goto, invalidateAll } from '$app/navigation';
 import { resolve } from '$app/paths';
 import { connection, lostConnection } from '#lib/offline/connection.svelte.ts';
-import { entriesOf, keepEntries, removeEntries, sendWaiting } from '#lib/offline/send.svelte.ts';
+import {
+	entriesOf,
+	isHere,
+	keepEntries,
+	moveWaiting,
+	removeEntries,
+	sendWaiting
+} from '#lib/offline/send.svelte.ts';
 import type { ToLog } from '#lib/offline/waiting.ts';
 import { MEAL_LABELS, type Meal } from './meals.ts';
 import { makeSender, type Fields, type Post } from './sender.ts';
@@ -37,6 +44,12 @@ export interface Move {
 	what: string;
 	from: Meal;
 	to: Meal;
+	/** The IDs in the meal it's leaving, in order, so that Undo can put it back in its place. */
+	order?: string[];
+	/** Set for an undo: the `order` from when it was in `to`. */
+	back?: string[];
+	/** Its place among what's waiting on this device, if it was moved there. */
+	place?: number;
 }
 
 /**
@@ -112,6 +125,28 @@ export async function addToLog(add: Add) {
 	return sent.ids;
 }
 
+/** Said when something can only be moved on the server, which can't be reached. */
+const MOVE_OFFLINE = 'Moving this needs a connection';
+
+/** What's still waiting on this device can move at any time. Anything else needs the server. */
+export const canMove = (account: string, id: string) => !connection.offline || isHere(account, id);
+
+export function sayCantMove() {
+	notice.added = null;
+	notice.problem = MOVE_OFFLINE;
+}
+
+/**
+ * Moves an entry that's waiting on this device. Returns its place from before, or null if it isn't
+ * here, or was sent meanwhile.
+ */
+async function moveHere({ account, id, to, back, place }: Move) {
+	if (!isHere(account, id)) return null;
+	// A plain copy, because the device can't store what Svelte wraps.
+	const undo = back && place !== undefined ? { order: [...back], place } : undefined;
+	return moveWaiting(id, to, undo).catch(() => null);
+}
+
 /** Moves are sent one at a time, so that the server ends up with the last one. */
 let sending: Promise<unknown> = Promise.resolve();
 
@@ -128,6 +163,7 @@ async function move(wanted: Move, failed: string) {
 	body.append('account', wanted.account);
 	body.append('id', wanted.id);
 	body.append('meal', wanted.to);
+	for (const id of wanted.back ?? []) body.append('order', id);
 	const sent = sending.then(() => postToToday('move', body).catch(() => null));
 	sending = sent;
 	const result = await sent;
@@ -153,7 +189,18 @@ async function move(wanted: Move, failed: string) {
 	return false;
 }
 
-/** Moves an entry to another meal, and offers to move it back. */
+/**
+ * Moves an entry to the end of another meal without saying so, for a page that's about to close.
+ * Returns false if it couldn't, and then the notice says why.
+ */
+export async function moveQuietly(wanted: Move) {
+	notice.problem = null;
+	if ((await moveHere(wanted)) !== null) return true;
+	notice.added = null;
+	return move(wanted, `Couldn't move ${wanted.what}.`);
+}
+
+/** Moves an entry to the end of another meal, and offers to move it back. */
 export async function moveEntry(wanted: Move) {
 	const { account, day, id, what, to } = wanted;
 	const done = {
@@ -164,6 +211,12 @@ export async function moveEntry(wanted: Move) {
 		move: wanted
 	};
 	notice.problem = null;
+	const place = await moveHere(wanted);
+	if (place !== null) {
+		notice.added = { ...done, kept: true, move: { ...wanted, place } };
+		return;
+	}
+	if (connection.offline) return sayCantMove();
 	notice.added = done;
 	// Read back, because the state holds its own copy.
 	const mine = notice.added;
@@ -234,9 +287,11 @@ export async function undoLastAdd() {
 	notice.problem = null;
 
 	if (added.move) {
-		const { from, to, what } = added.move;
+		const { from, to, what, order } = added.move;
 		notice.added = null;
-		const back = { ...added.move, from: to, to: from };
+		const back = { ...added.move, from: to, to: from, back: order };
+		// It may have been sent since it was moved here, and then the server moves it back.
+		if ((await moveHere(back)) !== null) return;
 		// Undo can be tried again, unless something else has happened since.
 		if (!(await move(back, `Couldn't undo moving ${what}.`)) && notice.added === null) {
 			notice.added = added;

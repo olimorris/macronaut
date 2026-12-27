@@ -10,7 +10,7 @@ import { ACCOUNT_HEADER, NOBODY } from './format.ts';
 import { oneAtATime } from './once.ts';
 import * as queue from './queue.ts';
 import { daysUpdatedAt } from './store.ts';
-import type { ToLog, Waiting } from './waiting.ts';
+import { isUnsent, type ToLog, type Waiting } from './waiting.ts';
 
 class Held {
 	/** Everyone's. Show them with `entriesOf`. */
@@ -60,8 +60,26 @@ export async function removeEntries(ids: string[]) {
 	return missing;
 }
 
-export async function fixEntry(id: string, fix: queue.Fix) {
-	await queue.fix(id, fix);
+/** Whether an entry can still be changed here, without the server. */
+export const isHere = (account: string, id: string) =>
+	entriesOf(account).some((entry) => entry.id === id && isUnsent(entry));
+
+/** Moves an entry that hasn't been sent. See `move` in `queue.ts` for what it returns. */
+export async function moveWaiting(id: string, meal: Meal, back?: queue.Back) {
+	const place = await queue.move(id, meal, back);
+	await changed();
+	if (!connection.offline) void sendWaiting();
+	return place;
+}
+
+export async function resizeRefused(id: string, amount: number) {
+	await queue.resize(id, amount);
+	await changed();
+}
+
+/** Sends a refused entry again. */
+export async function retryEntry(id: string) {
+	await queue.retry(id);
 	await changed();
 	if (!connection.offline) void sendWaiting();
 }
@@ -113,6 +131,9 @@ export const sendWaiting = oneAtATime(async () => {
 	if (sent) await reloadDay();
 });
 
+/** One that's moved or removed while it's being sent needs sending once more. */
+const attempt = ({ id, state, meal }: Waiting) => `${state} ${meal} ${id}`;
+
 async function sendAll(account: string) {
 	// Nothing shows it, so it doesn't have to be reactive.
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -122,20 +143,17 @@ async function sendAll(account: string) {
 	for (;;) {
 		// Read each time, because entries are added and removed meanwhile.
 		const next = (await queue.readAll()).find(
-			(entry) =>
-				entry.account === account &&
-				queue.needsSending(entry) &&
-				!done.has(`${entry.state} ${entry.id}`)
+			(entry) => entry.account === account && queue.needsSending(entry) && !done.has(attempt(entry))
 		);
 		const entry = next && (await queue.startSending(next.id));
 		if (!next) break;
-		done.add(`${next.state} ${next.id}`);
+		done.add(attempt(next));
 		if (!entry) continue;
 
 		const removing = entry.state === 'removing';
 		const answer = await send(entry);
 		if (answer === 'done') {
-			await (removing ? queue.removed(entry.id) : queue.stored(entry.id));
+			await (removing ? queue.removed(entry.id) : queue.stored(entry.id, entry.meal));
 			sent = true;
 		} else if (typeof answer === 'object') {
 			await queue.refused(entry.id, answer);
@@ -159,14 +177,18 @@ async function sendAll(account: string) {
 async function send(
 	entry: Waiting
 ): Promise<'done' | 'lost' | 'not now' | 'not theirs' | NonNullable<Waiting['problem']>> {
-	const { id, account, day, meal, food, values } = entry;
+	const { id, account, day, meal, food, values, order, sentTo = [] } = entry;
 	const removing = entry.state === 'removing';
 	const item = food
 		? { kind: 'food', source: food.source, foodId: food.foodId, amount: values.amount }
 		: { kind: 'typed', ...values };
 	const body = removing
 		? { account, id }
-		: { account, id, day, meal, item, kept: food?.kept ?? false };
+		: {
+				...{ account, id, day, meal, item, order },
+				kept: food?.kept ?? false,
+				movedFrom: sentTo.filter((other) => other !== meal)
+			};
 
 	let reply: Response;
 	let said: { done?: unknown; refused?: unknown; gone?: unknown } | null;

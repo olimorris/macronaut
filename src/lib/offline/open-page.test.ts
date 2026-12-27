@@ -69,10 +69,10 @@ test('the main number goes back to the saved one', async () => {
 test('a changed entry stays as typed', async () => {
 	eat(ann, today, 'Toast');
 	await use();
-	await open(await page.$eval('details a', (link) => link.getAttribute('href')!));
+	await open(await page.$eval('a.food', (link) => link.getAttribute('href')!));
 	await site.set('stopped');
 	await page.type('input[name="sugar"]', '3');
-	await press('form[action="?/save"] button');
+	await press('.screen > .foot button');
 
 	await see("That wasn't saved.");
 	expect(await valueOf('input[name="sugar"]')).toBe('3');
@@ -135,11 +135,11 @@ test('a saved meal added as the connection drops waits on the device', async () 
 	await see('Added Usual breakfast to breakfast');
 	await press('header a[aria-label="Close"]');
 
-	await see('1 waiting to send');
+	await see('Waiting to send');
 	await see("You're offline");
 	expect(onServer(ann)).toEqual([]);
 
 	await site.set('up');
 	await vi.waitFor(() => expect(onServer(ann)).toMatchObject([{ calories: 300 }]), 20_000);
-	await vi.waitFor(async () => expect(await text()).not.toContain('waiting to send'), 20_000);
+	await vi.waitFor(async () => expect(await text()).not.toContain('Waiting to send'), 20_000);
 });

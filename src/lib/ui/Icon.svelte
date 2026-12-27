@@ -23,11 +23,19 @@
 		warning: 'M12 4 2.8 19.5h18.4L12 4ZM12 10v4.5M12 17v.01',
 		offline:
 			'M4 4l16 16M8.5 15.5a5 5 0 0 1 5-1.2M5 12a10 10 0 0 1 4-2.3M19 12a10 10 0 0 0-5.5-2.7M12 19v.01',
+		copy: 'M11.5 9h6a2.5 2.5 0 0 1 2.5 2.5v6a2.5 2.5 0 0 1-2.5 2.5h-6A2.5 2.5 0 0 1 9 17.5v-6A2.5 2.5 0 0 1 11.5 9ZM15 5.5A1.5 1.5 0 0 0 13.5 4h-8A1.5 1.5 0 0 0 4 5.5v8A1.5 1.5 0 0 0 5.5 15',
+		clock: 'M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0ZM12 7.5V12l3 2',
+		grip: 'M9 6v.01M15 6v.01M9 12v.01M15 12v.01M9 18v.01M15 18v.01',
 		sparkle: 'M12 4l1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8L12 4Z'
 	};
 
 	/** The ones the mockups draw heavier. */
-	const WEIGHTS: Partial<Record<IconName, number>> = { plus: 2.4, minus: 2.4, check: 2.6 };
+	const WEIGHTS: Partial<Record<IconName, number>> = {
+		plus: 2.4,
+		minus: 2.4,
+		check: 2.6,
+		grip: 3
+	};
 
 	export type IconName = keyof typeof PATHS;
 </script>

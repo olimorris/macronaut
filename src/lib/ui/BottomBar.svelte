@@ -1,13 +1,19 @@
 <!-- The navigation on a phone, and on a folding phone held upright. -->
 <script lang="ts">
+	import { page } from '$app/state';
 	import NavLinks from './NavLinks.svelte';
 
 	let { current }: { current: string | null } = $props();
+
+	// Without a connection that screen has no route, so the layout can't tell that it has its own foot.
+	let hidden = $derived(page.error?.offline && page.url.pathname.startsWith('/today/waiting/'));
 </script>
 
-<nav class="bottom-bar phone-only" aria-label="Main">
-	<NavLinks place="bottom-bar" {current} />
-</nav>
+{#if !hidden}
+	<nav class="bottom-bar phone-only" aria-label="Main">
+		<NavLinks place="bottom-bar" {current} />
+	</nav>
+{/if}
 
 <style>
 	.bottom-bar {

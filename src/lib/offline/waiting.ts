@@ -2,7 +2,6 @@
 import type { FoodResult } from '#lib/server/foods/search.ts';
 import type { FoodRef } from '#lib/server/log/foods.ts';
 import type { DayData } from '#lib/server/offline/days.ts';
-import { entryLabel } from '#lib/ui/labels.ts';
 import { MEAL_LABELS, MEALS, type Meal } from '#lib/ui/meals.ts';
 import { NUTRIENTS, total, type Nutrition } from '#lib/ui/nutrition.ts';
 import { portionOf } from '#lib/ui/portion.ts';
@@ -35,8 +34,15 @@ export interface Waiting extends ToLog {
 	account: string;
 	day: string;
 	meal: Meal;
-	/** Puts them in the order they were added. */
+	/** Puts them in order. It's when they were added, or moved to another meal. */
 	place: number;
+	/** The meals it has been sent under. The server may have it in any of them. */
+	sentTo?: Meal[];
+	/**
+	 * Set if a move was undone: the IDs in its meal, in order, from when it was there before. If the
+	 * server has it already, that's how it finds its place again.
+	 */
+	order?: string[];
 	/**
 	 * `sent` and `removed` are done with. They're kept until the days on the device are newer than
 	 * that, because those days wouldn't have the change.
@@ -55,12 +61,28 @@ export const toLog = (food: FoodResult, amount: number): ToLog => ({
 	values: { ...portionOf(food, amount), isEstimate: false }
 });
 
+/** The values for another amount. Unknown ones stay unknown. */
+export function valuesFor(values: ToLog['values'], amount: number): ToLog['values'] {
+	if (!values.amount) return values;
+	const scaled = { ...values, amount };
+	for (const nutrient of NUTRIENTS) {
+		// Older versions of the app saved entries without the newer nutrients.
+		const value = values[nutrient] ?? null;
+		if (value !== null) scaled[nutrient] = (value * amount) / values.amount;
+	}
+	return scaled;
+}
+
 /** Not on the server yet, as far as anyone knows. */
 export const isUnsent = ({ state }: Waiting) => state === 'waiting' || state === 'refused';
 
 /** Whether it's missing from what was loaded then, going by its state alone. */
 export const showsSince = (entry: Waiting, loadedAt: number) =>
 	isUnsent(entry) || (entry.state === 'sent' && entry.settledAt! > loadedAt);
+
+/** Every meal it was sent under. One tried by an older version has only had one meal. */
+export const mealsSentTo = ({ sentTo, triedAt, meal }: Waiting): Meal[] =>
+	sentTo ?? (triedAt ? [meal] : []);
 
 type Meals = DayData['meals'][number];
 export type ShownEntry = Meals['entries'][number] & {
@@ -87,11 +109,27 @@ export function withWaiting(data: DayData, mine: Waiting[], loadedAt: number): S
 	const added = mine.filter(
 		(entry) => entry.day === data.day && !stored.has(entry.id) && showsSince(entry, loadedAt)
 	);
+	// The server had these before they were moved here, and hasn't been told, or not by then.
+	const moved = mine.filter(
+		(entry) =>
+			showsSince(entry, loadedAt) &&
+			data.meals.some(
+				({ meal, entries }) =>
+					meal !== entry.meal &&
+					mealsSentTo(entry).includes(meal) &&
+					entries.some(({ id }) => id === entry.id)
+			)
+	);
+	const elsewhere = new Set(moved.map(({ id }) => id));
 
 	const meals = data.meals.map((meal) => {
 		const entries: ShownEntry[] = [
-			...meal.entries.filter(({ id }) => !gone.has(id)),
-			...added.filter((entry) => entry.meal === meal.meal).map(shown)
+			...meal.entries.filter(({ id }) => !gone.has(id) && !elsewhere.has(id)),
+			// Last, because the server gets them after everything it has now.
+			...mine
+				.filter((entry) => entry.meal === meal.meal)
+				.filter((entry) => added.includes(entry) || moved.includes(entry))
+				.map(shown)
 		];
 		return { ...meal, entries, calories: total(entries, 'calories') };
 	});
@@ -156,8 +194,8 @@ function shown(entry: Waiting): ShownEntry {
 	const { name, amount, amountUnit, calories, protein, carbs, fat, isEstimate } = entry.values;
 	return {
 		...{ id: entry.id, name, amount, amountUnit, calories, protein, carbs, fat },
-		label: entryLabel({ addedBy: 'person', isEstimate }),
 		addedByAi: false,
+		isEstimate,
 		waiting: isUnsent(entry) ? entry : undefined
 	};
 }

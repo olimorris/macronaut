@@ -298,6 +298,15 @@ export const text = () => page.evaluate(() => document.body.innerText);
 /** Waits for something to show. */
 export const see = (words: string) =>
 	vi.waitFor(async () => expect(await text()).toContain(words), { timeout: 20_000, interval: 50 });
+/** Waits for Today to show its meals, with nothing in any of them. */
+export const seeNothingLogged = () =>
+	vi.waitFor(
+		async () => {
+			const count = (selector: string) => page.$$eval(selector, (all) => all.length);
+			expect([await count('[data-meal]'), await count('a.food')]).toEqual([4, 0]);
+		},
+		{ timeout: 20_000, interval: 50 }
+	);
 export const press = async (selector: string) => {
 	const element = await page.waitForSelector(selector);
 	await element!.evaluate((element) => (element as HTMLElement).click());

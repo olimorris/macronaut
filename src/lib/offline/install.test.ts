@@ -229,7 +229,7 @@ test.each([
 	await site.set('up');
 	await reopen();
 	await vi.waitFor(
-		async () => expect(await kept()).toMatchObject({ days: { format: 6 }, lists: { format: 2 } }),
+		async () => expect(await kept()).toMatchObject({ days: { format: 7 }, lists: { format: 2 } }),
 		20_000
 	);
 });
@@ -237,8 +237,8 @@ test.each([
 // Last, because it leaves the new version running.
 test('a new version is used straight away, and takes over once the old one is closed', async () => {
 	const second = buildCopy([
-		['src/lib/ui/Day.svelte', 'Nothing logged yet', 'Nothing eaten yet'],
-		['src/lib/offline/format.ts', 'export const FORMAT = 6', 'export const FORMAT = 7']
+		['src/lib/ui/DaySummary.svelte', 'More nutrients', 'Other nutrients'],
+		['src/lib/offline/format.ts', 'export const FORMAT = 7', 'export const FORMAT = 8']
 	]);
 	const cacheNames = () => page.evaluate(() => caches.keys());
 	eatOften(ann, 'Flat white');
@@ -257,11 +257,11 @@ test('a new version is used straight away, and takes over once the old one is cl
 		await press('button[aria-label="Add Flat white"]');
 		await see('Added Flat white');
 		await press('header a[aria-label="Close"]');
-		await see('1 waiting to send');
+		await see('Waiting to send');
 		await site.set('up');
 
 		await open();
-		await see('Nothing eaten yet');
+		await see('Other nutrients');
 		// What waited in the old version is still there for the new one.
 		await vi.waitFor(
 			() => expect(onServer(ann, ago(1))).toMatchObject([{ name: 'Flat white' }]),
@@ -270,7 +270,7 @@ test('a new version is used straight away, and takes over once the old one is cl
 		await vi.waitFor(async () => expect(await cacheNames()).toHaveLength(2), 20_000);
 		expect(await cacheNames()).toContain(oldCache);
 		// The old service worker leaves the new server's days alone.
-		expect((await kept()).days?.format).toBe(6);
+		expect((await kept()).days?.format).toBe(7);
 
 		await vi.waitFor(
 			async () => {
@@ -282,11 +282,11 @@ test('a new version is used straight away, and takes over once the old one is cl
 			{ timeout: 20_000, interval: 500 }
 		);
 		expect(await cacheNames()).not.toContain(oldCache);
-		await vi.waitFor(async () => expect((await kept()).days?.format).toBe(7), 20_000);
+		await vi.waitFor(async () => expect((await kept()).days?.format).toBe(8), 20_000);
 
 		await site.set('stopped');
 		await reopen();
-		await see('Nothing eaten yet');
+		await see('Other nutrients');
 		await see("You're offline. Days last updated");
 	} finally {
 		remove(second);

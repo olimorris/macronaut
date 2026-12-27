@@ -16,6 +16,7 @@
 	import CloseIcon from './CloseIcon.svelte';
 	import { editable, parseNumber } from './format.ts';
 	import { wasLost } from './forms.ts';
+	import { LABEL_VALUES } from './label-values.ts';
 	import ListRow from './ListRow.svelte';
 	import type { Nutrient } from './nutrition.ts';
 	import PageHeader from './PageHeader.svelte';
@@ -63,20 +64,6 @@
 	}: Props = $props();
 
 	const uid = $props.id();
-
-	/** In the order of a label. A `part` is some of the value above it. */
-	const VALUES: { nutrient: Nutrient; label: string; unit: string; part?: boolean }[] = [
-		{ nutrient: 'calories', label: 'Calories', unit: 'kcal' },
-		{ nutrient: 'protein', label: 'Protein', unit: 'g' },
-		{ nutrient: 'carbs', label: 'Carbs', unit: 'g' },
-		{ nutrient: 'sugar', label: 'Sugar', unit: 'g', part: true },
-		{ nutrient: 'fat', label: 'Fat', unit: 'g' },
-		{ nutrient: 'saturatedFat', label: 'Saturated fat', unit: 'g', part: true },
-		{ nutrient: 'fibre', label: 'Fibre', unit: 'g' },
-		{ nutrient: 'salt', label: 'Salt', unit: 'g' },
-		{ nutrient: 'alcohol', label: 'Alcohol', unit: 'g' },
-		{ nutrient: 'caffeine', label: 'Caffeine', unit: 'mg' }
-	];
 
 	// The form is made again for each food, so these only need the first values.
 	const first = untrack(() => food);
@@ -135,7 +122,7 @@
 			basis,
 			basis === 'serving' && [serving, servingUnit],
 			barcode,
-			VALUES.map(({ nutrient }) => {
+			LABEL_VALUES.map(({ nutrient }) => {
 				const value = typed[nutrient];
 				return value === undefined || value === given(nutrient) ? null : value;
 			}),
@@ -367,7 +354,7 @@
 				Copy the label. Leave a value empty if it isn't there: it's saved as unknown, not 0.
 			</p>
 			<Card as="ul" rows>
-				{#each VALUES as { nutrient, label, unit, part } (nutrient)}
+				{#each LABEL_VALUES as { nutrient, label, unit, part } (nutrient)}
 					<li class={{ part }}>
 						<TextField
 							variant="row"

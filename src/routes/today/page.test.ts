@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Device, redirectOf } from '#lib/server/auth/testing.ts';
 import { openDatabase, type Db } from '#lib/server/db/index.ts';
 import { addUser } from '#lib/server/db/testing.ts';
-import { addLogEntry, findEntry } from '#lib/server/log/entries.ts';
+import { addLogEntry, entriesForDay, findEntry } from '#lib/server/log/entries.ts';
 import type { PageData } from './entry/[id]/$types';
 import { actions, load } from './entry/[id]/+page.server.ts';
 import Page from './entry/[id]/+page.svelte';
@@ -61,8 +61,8 @@ async function formWith(typed: Record<string, string>) {
 }
 
 test.each([
-	[{ addedBy: 'ai', isEstimate: true }, 'Added by AI, estimate'],
-	[{ addedBy: 'ai', isEstimate: false }, 'Added by AI.']
+	[{ addedBy: 'ai', isEstimate: true }, '1 December. An estimate, added by AI.'],
+	[{ addedBy: 'ai', isEstimate: false }, '1 December. Added by AI.']
 ] as const)('an entry with %o says "%s"', async (values, label) => {
 	const other = 'entry-2';
 	addLogEntry(db, { id: other, userId: ann, day: '2026-12-01', meal: 'lunch', ...values });
@@ -71,7 +71,7 @@ test.each([
 
 	expect(render(Page, { props: { data, form: null } }).body).toContain(label);
 	const own = (await load(event(ann))) as PageData;
-	expect(render(Page, { props: { data: own, form: null } }).body).not.toContain('Added by AI');
+	expect(render(Page, { props: { data: own, form: null } }).body).not.toMatch(/added by/i);
 });
 
 test('saving a new amount alone scales the known values, then goes back to that day', async () => {
@@ -84,6 +84,45 @@ test('saving a new amount alone scales the known values, then goes back to that 
 	expect(saved).toMatchObject({ amount: 30, carbs: null, meal: 'lunch' });
 	expect(saved.calories).toBeCloseTo(100 / 3);
 	expect(saved.protein).toBeCloseTo(10 / 3);
+});
+
+test('another meal puts it at the end of that one, and saving in the same meal leaves its place', async () => {
+	const names = (meal: string) =>
+		entriesForDay(db, ann, '2026-12-01')
+			.filter((entry) => entry.meal === meal)
+			.map(({ name }) => name);
+	const add = (name: string, meal: 'lunch' | 'dinner') =>
+		addLogEntry(db, {
+			userId: ann,
+			day: '2026-12-01',
+			meal,
+			name,
+			addedBy: 'person',
+			isEstimate: false
+		});
+	add('Pie', 'lunch');
+	add('Stew', 'dinner');
+
+	await redirectOf(async () => actions.save(event(ann, await formWith({ amount: '30' }))));
+	expect(names('lunch')).toEqual(['Rice', 'Pie']);
+
+	await redirectOf(async () => actions.save(event(ann, await formWith({ meal: 'dinner' }))));
+	expect(names('dinner')).toEqual(['Stew', 'Rice']);
+	await redirectOf(async () => actions.save(event(ann, await formWith({ meal: 'lunch' }))));
+	expect(names('lunch')).toEqual(['Pie', 'Rice']);
+});
+
+test.each([
+	['2026-12-01T12:00:00Z', 'Remove from today'],
+	['2026-12-02T12:00:00Z', 'Remove from Tue 1 December']
+])('on %s the button says "%s"', async (now, says) => {
+	vi.useFakeTimers({ now: new Date(now) });
+	try {
+		const data = (await load(event(ann))) as PageData;
+		expect(render(Page, { props: { data, form: null } }).body).toContain(says);
+	} finally {
+		vi.useRealTimers();
+	}
 });
 
 test('saving without typing anything leaves the exact values', async () => {

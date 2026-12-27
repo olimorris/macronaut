@@ -1,29 +1,27 @@
 /** A day with the moves made on this page, ahead of the server. */
 import type { ShownDay } from '#lib/offline/waiting.ts';
+import { placeBack } from './meal-order.ts';
 import type { Meal } from './meals.ts';
 import { total } from './nutrition.ts';
 
 export interface Moved {
 	id: string;
 	to: Meal;
+	/** Set for an undo: the meal's entry IDs, in order, from when it was there. */
+	back?: string[];
 	/** When the server answered. Days loaded after this have the move already. */
 	settledAt?: number;
 }
 
 /**
- * `order` is the day's entry IDs as they were added, which is how each meal lists them. Only the
- * meals change: a day's totals stay the same.
+ * Puts each food where the server will: at the end of its new meal, or back in its place if a move was
+ * undone. What's still waiting on the device stays last, because the server gets it later. A day's
+ * totals don't change.
  */
-export function withMoves(
-	data: ShownDay,
-	moves: Moved[],
-	loadedAt: number,
-	order: string[]
-): ShownDay {
+export function withMoves(data: ShownDay, moves: Moved[], loadedAt: number): ShownDay {
 	let { meals } = data;
-	const place = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
 
-	for (const { id, to, settledAt } of moves) {
+	for (const { id, to, back, settledAt } of moves) {
 		if (settledAt !== undefined && settledAt <= loadedAt) continue;
 		const from = meals.find((meal) => meal.entries.some((entry) => entry.id === id));
 		if (!from || from.meal === to) continue;
@@ -31,10 +29,12 @@ export function withMoves(
 
 		meals = meals.map((meal) => {
 			if (meal.meal !== from.meal && meal.meal !== to) return meal;
-			const entries =
-				meal.meal === to
-					? [...meal.entries, moved].sort((a, b) => place(a.id) - place(b.id))
-					: meal.entries.filter((entry) => entry !== moved);
+			let entries = meal.entries.filter((entry) => entry !== moved);
+			if (meal.meal === to) {
+				const waiting = entries.findIndex((entry) => entry.waiting);
+				const end = waiting < 0 ? entries.length : waiting;
+				entries = entries.toSpliced(back ? placeBack(entries, id, back) : end, 0, moved);
+			}
 			return { ...meal, entries, calories: total(entries, 'calories') };
 		});
 	}

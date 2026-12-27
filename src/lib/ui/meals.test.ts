@@ -1,0 +1,335 @@
+/** Folding meals, moving what's waiting on the device, and the edit screen, in real Chrome. */
+import { eq } from 'drizzle-orm';
+import { expect, test, vi } from 'vitest';
+import {
+	ago,
+	ann,
+	db,
+	eat,
+	eatOften,
+	onServer,
+	open,
+	page,
+	press,
+	queued,
+	reopen,
+	see,
+	seeNothingLogged,
+	site,
+	startApp,
+	text,
+	today,
+	use
+} from '#lib/offline/testing.ts';
+import { createdFoods } from '#lib/server/db/schema.ts';
+import { addLogEntry } from '#lib/server/log/entries.ts';
+import type { Meal } from './meals.ts';
+
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
+startApp();
+
+const SOON = { timeout: 20_000, interval: 50 };
+const soon = (check: () => unknown) => vi.waitFor(check, SOON);
+const path = () => new URL(page.url()).pathname;
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/** The foods listed in a meal, in order. */
+const listed = (meal: Meal) =>
+	page.$$eval(`[data-meal="${meal}"] a.food .name`, (all) => all.map((one) => one.textContent));
+const stored = (meal: Meal) =>
+	onServer(ann)
+		.filter((entry) => entry.meal === meal)
+		.map(({ name }) => name);
+const fold = (meal: Meal) => press(`[data-meal="${meal}"] .fold`);
+const expanded = (meal: Meal) =>
+	page.$eval(`[data-meal="${meal}"] .fold`, (one) => one.getAttribute('aria-expanded'));
+
+/** Adds an often-logged food at breakfast, then goes to Today. */
+async function add(name: string) {
+	await open('/add?meal=breakfast');
+	await press(`button[aria-label="Add ${name}"]`);
+	await see(`Added ${name}`);
+	await press('header a[aria-label="Close"]');
+	await page.waitForSelector('[data-meal]');
+}
+
+const middle = (selector: string) =>
+	page.$eval(selector, (element) => {
+		element.scrollIntoView({ block: 'center' });
+		const { x, y, width, height } = element.getBoundingClientRect();
+		return { x: x + width / 2, y: y + height / 2 };
+	});
+
+/** Holds a food with a finger and drops it on a meal's name. */
+async function drag(name: string, to: Meal) {
+	const from = await middle(`a.food[href$="${await idOf(name)}"]`);
+	const finger = await page.touchscreen.touchStart(from.x, from.y);
+	await wait(450);
+	for (let look = 0; look < 2; look++) {
+		const { x, y } = await page.$eval(`[data-meal="${to}"] h2`, (element) => {
+			const box = element.getBoundingClientRect();
+			return { x: box.x + 20, y: box.y + box.height / 2 };
+		});
+		await finger.move(x, y);
+		await wait(50);
+	}
+	await finger.end();
+}
+
+const idOf = (name: string) =>
+	page.$$eval(
+		'a.food',
+		(all, name) =>
+			all
+				.find((one) => one.textContent!.includes(name))!
+				.getAttribute('href')!
+				.split('/')
+				.at(-1)!,
+		name
+	);
+
+test('a folded meal stays folded after a reload, on other days and offline', async () => {
+	eat(ann, today, 'Toast', 230);
+	eat(ann, today, 'Eggs', 181);
+	eat(ann, ago(1), 'Porridge');
+	await use();
+	expect(await expanded('breakfast')).toBe('true');
+	expect(await page.$('[data-meal="lunch"] .fold')).toBeNull();
+
+	await page.focus('[data-meal="breakfast"] .fold');
+	await page.keyboard.press('Enter');
+
+	expect(await expanded('breakfast')).toBe('false');
+	const card = () => page.$eval('[data-meal="breakfast"]', (one) => (one as HTMLElement).innerText);
+	expect((await card()).replace(/\s+/g, ' ')).toBe('Breakfast 411 kcal Toast, Eggs');
+	expect(await page.$('[data-meal="breakfast"] a[href^="/add"]')).not.toBeNull();
+
+	await open();
+	await soon(async () => expect(await expanded('breakfast')).toBe('false'));
+	await open(`/?day=${ago(1)}`);
+	await soon(async () => expect(await expanded('breakfast')).toBe('false'));
+	await site.set('stopped');
+	await reopen();
+	await see("You're offline");
+	expect(await expanded('breakfast')).toBe('false');
+
+	await fold('breakfast');
+	await reopen();
+	await see("You're offline");
+	expect(await expanded('breakfast')).toBe('true');
+});
+
+test('a meal with a refused food is open, even if it was folded', async () => {
+	eat(ann, today, 'Toast');
+	const food = eatOften(ann, 'Flat white');
+	await use();
+	await fold('breakfast');
+	await site.set('stopped');
+	await add('Flat white');
+	expect(await listed('breakfast')).toEqual([]);
+
+	db.update(createdFoods).set({ deletedAt: new Date() }).where(eq(createdFoods.id, food)).run();
+	await site.set('up');
+
+	await see("Couldn't be saved");
+	expect(await listed('breakfast')).toEqual(['Toast', 'Flat white']);
+	expect(await page.$('[data-meal="breakfast"] .fold')).toBeNull();
+
+	// It can be moved, and stays refused.
+	await drag('Flat white', 'dinner');
+	await see('Moved Flat white to dinner');
+	expect(await queued()).toMatchObject([{ state: 'refused', meal: 'dinner' }]);
+	expect(await expanded('breakfast')).toBe('false');
+	await press('button[aria-label="Send again, Flat white"]');
+	await soon(() => expect(stored('dinner')).toEqual(['Flat white']));
+});
+
+test('+ adds to its meal and the day on screen, with or without a connection', async () => {
+	await use();
+	for (const mode of ['up', 'stopped'] as const) {
+		await site.set(mode);
+		await open(`/?day=${ago(1)}`);
+		await press('[data-meal="snacks"] a[aria-label="Add to snacks"]');
+		await see('Add to snacks');
+		expect(new URL(page.url()).search).toBe(`?day=${ago(1)}&meal=snacks`);
+	}
+});
+
+test("undoing a copy removes only what was copied, and the copies keep yesterday's order", async () => {
+	for (const name of ['Toast', 'Eggs', 'Jam']) eat(ann, ago(1), name);
+	const byHand = { userId: ann, day: today, addedBy: 'person', isEstimate: false } as const;
+	addLogEntry(db, { ...byHand, id: crypto.randomUUID(), meal: 'lunch', name: 'Soup' });
+	await use();
+	await press('button[aria-label="Copy yesterday\'s breakfast"]');
+	await see("Added yesterday's breakfast");
+	expect(await listed('breakfast')).toEqual(['Toast', 'Eggs', 'Jam']);
+
+	await press('button.undo');
+	await soon(() => expect(onServer(ann).map(({ name }) => name)).toEqual(['Soup']));
+	expect(onServer(ann, ago(1))).toHaveLength(3);
+});
+
+test('a waiting food moves offline, survives closing the app, and is sent to its new meal', async () => {
+	eatOften(ann, 'Oat milk');
+	eatOften(ann, 'Granola');
+	eat(ann, today, 'Toast');
+	await use();
+	await site.set('stopped');
+	await add('Oat milk');
+	await add('Granola');
+	await see("You're offline");
+
+	await drag('Oat milk', 'lunch');
+	await see('Moved Oat milk to lunch');
+	expect(path()).toBe('/');
+	await press('button.undo');
+	await soon(async () =>
+		expect(await listed('breakfast')).toEqual(['Toast', 'Oat milk', 'Granola'])
+	);
+	await drag('Oat milk', 'lunch');
+	await soon(async () => expect(await listed('lunch')).toEqual(['Oat milk']));
+
+	// One that's saved can't.
+	await drag('Toast', 'lunch');
+	await see('Moving this needs a connection');
+	expect(await listed('breakfast')).toEqual(['Toast', 'Granola']);
+	expect(path()).toBe('/');
+
+	await reopen();
+	await soon(async () => expect(await listed('lunch')).toEqual(['Oat milk']));
+	await site.set('up');
+	await soon(() => expect(stored('lunch')).toEqual(['Oat milk']));
+	await soon(() => expect(stored('breakfast')).toEqual(['Toast', 'Granola']));
+});
+
+test('undo works once the food has been sent since the move', async () => {
+	for (const name of ['Rye bread', 'Kefir', 'Muesli']) eatOften(ann, name);
+	await use();
+	await site.set('stopped');
+	for (const name of ['Rye bread', 'Kefir', 'Muesli']) await add(name);
+	await drag('Kefir', 'lunch');
+	await see('Moved Kefir to lunch');
+	// Has the focus, so that it stays.
+	await page.focus('button.undo');
+
+	await site.set('up');
+	await soon(() => expect(stored('lunch')).toEqual(['Kefir']));
+	await soon(() => expect(stored('breakfast')).toEqual(['Rye bread', 'Muesli']));
+	await press('button.undo');
+	await soon(() => expect(stored('breakfast')).toEqual(['Rye bread', 'Kefir', 'Muesli']));
+	expect(onServer(ann)).toHaveLength(3);
+});
+
+test('moved after the answer to a send was lost, it ends up once, in the last meal', async () => {
+	eatOften(ann, 'Smoothie');
+	await use();
+	await open('/add?meal=breakfast');
+	const answer = site.hold('/api/entries');
+	await press('button[aria-label="Add Smoothie"]');
+	await answer.answered;
+	await site.set('stopped');
+	answer.release();
+	await see('Added Smoothie');
+	await press('header a[aria-label="Close"]');
+	await see('Waiting to send');
+	expect(stored('breakfast')).toEqual(['Smoothie']);
+
+	await drag('Smoothie', 'lunch');
+	await see('Moved Smoothie to lunch');
+	await site.set('up');
+
+	await soon(() => expect(stored('lunch')).toEqual(['Smoothie']));
+	await soon(async () => expect(await text()).not.toContain('Waiting to send'));
+	expect(onServer(ann)).toHaveLength(1);
+	expect([await listed('breakfast'), await listed('lunch')]).toEqual([[], ['Smoothie']]);
+});
+
+test('moved while it is being sent, it ends up once, in the last meal, and can be undone', async () => {
+	eatOften(ann, 'Cocoa');
+	await use();
+	await open('/add?meal=breakfast');
+	const answer = site.hold('/api/entries');
+	await press('button[aria-label="Add Cocoa"]');
+	await answer.answered;
+	await see('Added Cocoa');
+	await press('header a[aria-label="Close"]');
+	await page.waitForSelector('a.food');
+	expect(await queued()).toMatchObject([{ state: 'waiting', meal: 'breakfast' }]);
+
+	await drag('Cocoa', 'dinner');
+	await see('Moved Cocoa to dinner');
+	expect(await listed('dinner')).toEqual(['Cocoa']);
+	answer.release();
+
+	await soon(() => expect(stored('dinner')).toEqual(['Cocoa']));
+	await soon(async () => expect((await queued()).some((e) => e.state === 'waiting')).toBe(false));
+	await press('button.undo');
+	await soon(() => expect(stored('breakfast')).toEqual(['Cocoa']));
+	await soon(async () => expect(await listed('breakfast')).toEqual(['Cocoa']));
+	expect(onServer(ann)).toHaveLength(1);
+});
+
+test("a waiting food's edit screen opens offline and online, and moves it with only a keyboard", async () => {
+	eatOften(ann, 'Barley tea');
+	await use();
+	await site.set('stopped');
+	await add('Barley tea');
+	await press('a.food');
+	await see('Waiting to send.');
+	await see('Caffeine');
+	expect((await text()).replace(/\s+/g, ' ')).toContain('Amount 200 ml');
+	expect(await page.$$('main input:not([type="radio"])')).toEqual([]);
+	// Save is at the foot, so nothing can cover it.
+	expect(await page.$('.bottom-bar')).toBeNull();
+
+	await page.focus('input[value="breakfast"]');
+	await page.keyboard.press('ArrowRight');
+	await page.waitForSelector('::-p-aria([name="Lunch"][role="radio"]):checked');
+	await page.focus('button[type="submit"]');
+	await page.keyboard.press('Enter');
+	await soon(async () => expect(await listed('lunch')).toEqual(['Barley tea']));
+
+	// The app is reached, and the server fails on what's sent.
+	await page.setRequestInterception(true);
+	page.on('request', (request) =>
+		request.url().endsWith('/api/entries') ? request.abort() : request.continue()
+	);
+	await site.set('up');
+	await soon(async () => expect(await text()).not.toContain("You're offline"));
+	await soon(async () => expect(await listed('lunch')).toEqual(['Barley tea']));
+	await press('a.food');
+	await see('Waiting to send.');
+	expect(path()).toMatch(/^\/today\/waiting\//);
+	await press('.screen button.delete');
+	await seeNothingLogged();
+	expect(onServer(ann)).toEqual([]);
+});
+
+test('a refused food can have its amount and meal changed, and then be sent', async () => {
+	const food = eatOften(ann, 'Horchata');
+	await use();
+	await site.set('stopped');
+	await add('Horchata');
+	db.update(createdFoods).set({ deletedAt: new Date() }).where(eq(createdFoods.id, food)).run();
+	await site.set('up');
+	await see("Couldn't be saved");
+	await press('a.food');
+	const amount = await page.waitForSelector('form input[inputmode="decimal"]');
+	await amount!.click({ count: 3 });
+	await amount!.type('0');
+	await press('button[type="submit"]');
+	await see('Enter an amount above 0.');
+	await amount!.click({ count: 3 });
+	await amount!.type('100');
+	// Its values follow.
+	await soon(async () => expect((await text()).replace(/\s+/g, ' ')).toContain('Calories 50 kcal'));
+	await press('input[value="dinner"]');
+	await press('button[type="submit"]');
+
+	await soon(async () => expect(await listed('dinner')).toEqual(['Horchata']));
+	expect(await queued()).toMatchObject([{ state: 'refused', meal: 'dinner' }]);
+	await press('button[aria-label="Send again, Horchata"]');
+	await soon(() =>
+		expect(onServer(ann)).toMatchObject([{ meal: 'dinner', amount: 100, calories: 50 }])
+	);
+});
