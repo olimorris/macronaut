@@ -35,7 +35,7 @@ The page shows the key. Under **Set it up**, pick **Claude Code**, **Codex** or 
 
 Make one key for each tool and computer. Then you can end one without breaking the others.
 
-Anyone who has a key can read your log and weight until you end it. With Read and add, they can change your log too. With Read, add and manage, they can also change your goals and foods, and create saved meals and recipes. So treat it like a password. Pasting a command that contains it can leave it in your shell's history.
+Anyone who has a key can read your log and weight until you end it. With Read and add, they can change your log too. With Read, add and manage, they can also change your goals and foods, and create saved meals and recipes. So treat it like a password. Run the setup commands yourself, in your own terminal, and don't paste the key into an AI chat, even one that's helping you set this up. Pasting a command that contains it can leave it in your shell's history.
 
 ## Set up Claude Code
 

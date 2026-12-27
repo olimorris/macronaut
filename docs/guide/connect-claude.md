@@ -2,8 +2,6 @@
 
 Tell Claude "I had two eggs and toast" and it's in your log. Ask "how am I doing this month?" and get the answer from your own log. You choose whether Claude can only read your log, add to it, or manage your goals, meals and foods too.
 
-This hasn't been tested with the real Claude app yet. It's been tested with a stand-in that follows Claude's published requirements.
-
 ## Before you start
 
 - Macronaut has to be reachable from the public internet over HTTPS. Claude connects from Anthropic's servers, not from your phone or computer, so an address that only works at home or over a VPN won't do

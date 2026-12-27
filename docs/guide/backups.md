@@ -105,7 +105,7 @@ This replaces everything in the database with what's in the backup. Anything log
 
    This also removes any `-wal`, `-shm` and `-journal` files left next to the old database. They hold changes to the old database, and SQLite could apply them to the restored one and damage it.
 
-5. Start the app:
+5. Start the app, then [check it's running](install.md#check-its-running):
 
    ```sh
    docker compose up -d
@@ -137,7 +137,7 @@ This example encrypts the backups with [age](https://github.com/FiloSottile/age)
    age-keygen -o macronaut-key.txt
    ```
 
-   It prints a public key starting with `age1`. Keep `macronaut-key.txt` somewhere safe, such as your password manager. Without it you can't open the copies.
+   It prints a public key starting with `age1`. Keep `macronaut-key.txt` somewhere safe, such as your password manager. Without it you can't open the copies. It's secret, so don't paste it into an AI agent.
 
 2. On `nas.local`, make a folder for them in your home folder:
 

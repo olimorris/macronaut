@@ -1,0 +1,37 @@
+# Everyday use
+
+## Move food to another meal
+
+Drag a food onto another meal. With a mouse, drag it straight away. With a finger or a pen, hold it first. You can also open the food and change its meal. It goes to the end of the new meal, and you can undo it.
+
+## Delete food
+
+On a phone, swipe a food to the left and tap **Delete**, or carry on swiping. It goes without asking first, and **Undo** puts it back where it was. You can also open a food to delete it.
+
+Moving or deleting food that's been sent to the server needs a connection. See [what works offline](offline.md#what-works-offline).
+
+## Mark a day complete
+
+Once you've logged everything you ate, press **Mark day complete** on Today. It works for past days too, and you can undo it. It's only a mark: you can still add, change or remove food, and the day stays complete.
+
+The average in **Last 7 days** leaves today out until you mark it complete. Past days count either way, as long as something is logged.
+
+## Alcohol and caffeine
+
+They're under **More nutrients** on Today: alcohol in grams and caffeine in milligrams. Most foods don't list them, so a total often has a `+`, which means at least that much.
+
+## Track your weight
+
+Type in your weight and Today shows the latest one. Press it for a chart of the last month, 3 months, year or everything, and a history of every weight. Adding one starts from your last weight. Press a weight in the history to correct or delete it. Deleting doesn't ask first, but you can undo it from the message that shows.
+
+Each person picks kg, pounds, or stone and pounds in Settings. Changing the unit doesn't change what's saved. [Removing someone's account](people.md#remove-someone) deletes their weights.
+
+A [Withings scale](scale.md) can send your weight for you.
+
+## Foods from Open Food Facts
+
+The first time anyone on your install scans a product, Macronaut looks it up in [Open Food Facts](https://world.openfoodfacts.org) and saves it. After that it comes from your own database. A product saved by an older version of Macronaut is looked up once more, to add its brand, alcohol and caffeine.
+
+You can also press **Search Open Food Facts** under your search results. It's never searched while you type. Your whole install can look up 15 products and make 10 searches a minute, which are Open Food Facts' own limits.
+
+[Scan a barcode](phone.md#scan-a-barcode) has the steps for scanning.

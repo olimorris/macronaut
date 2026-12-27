@@ -10,7 +10,7 @@ Run the commands below in the folder Macronaut was cloned into, while it's runni
 docker compose exec app node scripts/reset-password.ts ann
 ```
 
-It asks for the new password, which needs at least 15 characters.
+It asks for the new password, which needs at least 15 characters, and doesn't show what you type. Run it yourself, in your own terminal, so that the password never passes through an AI agent.
 
 The person is signed out on every device, and all their connections, keys and weight codes end, so they have to [connect Claude](connect-claude.md) again, [make new keys](connect-claude-code-and-codex.md#make-a-key) and [make new weight codes](scale.md#make-a-weight-code). Any wait after too many wrong passwords for their account is cleared. If they have two-factor sign-in (2FA) on, it stays on.
 

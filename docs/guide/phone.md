@@ -19,18 +19,24 @@ The installed app doesn't share Safari's sign-in, so it may ask you to sign in a
 2. Open the menu, then tap **Add to Home screen** or **Install app**
 3. Confirm, then open it from the home screen while you're online
 
+## Folding phones
+
+The layout changes as you open, turn and close the phone, and what you've typed stays.
+
 ## Scan a barcode
 
-1. Tap **Scan** at the bottom of the screen. The meal is picked from the time of day. Tap it at the top to change it
+1. Tap **Scan** at the bottom of the screen, or on Add food. The meal is picked from the time of day. Tap it at the top to change it
 2. Point the camera at the barcode
-3. Check the amount and the meal, then tap **Add**. Nothing is logged until you do
-4. Point at the next packet, or tap **Done**
+3. Check the amount and the meal, then tap **Add**. If you've logged the food before, the amount starts at what you last had. Nothing is logged until you do
+4. Point at the next packet, or tap **Done** to go back to the day
 
-The meal you pick stays picked for the next packet. Everything you've added is listed with its own **Undo**.
+The meal you pick stays picked for the next packet. Everything you've added is listed with its total calories, and each food has its own **Undo**.
 
 - **The barcode won't scan**: tap **Type the barcode**, or **Type it** once you've added something, then **Look it up**
 - **It's too dark**: tap the torch at the top right, and again to turn it off. If there's no torch button, your phone or browser doesn't let web pages use it
-- **Nobody knows the product**: create it from the label, or type its calories
+- **Nobody knows the product**: create it from the label, with the barcode filled in, or type its calories
+
+Macronaut [saves each product](everyday-use.md#foods-from-open-food-facts) it looks up.
 
 ### Allow the camera
 
