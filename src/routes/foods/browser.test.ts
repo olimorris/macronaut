@@ -118,7 +118,7 @@ test('a saved meal made from Foods can be logged once the connection drops', asy
 	await disconnect();
 	await reopenOffline('/meals?meal=lunch');
 	await button('Add Usual breakfast');
-	await see('1 waiting to send');
+	await see('Waiting to send');
 	expect(onServer(ann)).toEqual([]);
 });
 

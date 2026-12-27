@@ -55,6 +55,7 @@ export const pagesWithoutBottomBar: PageRouteId[] = [
 	'/settings/connections/new-key',
 	'/settings/connections/new-scale',
 	'/today/entry/[id]',
+	'/today/waiting/[id]',
 	'/weight/[id]'
 ];
 

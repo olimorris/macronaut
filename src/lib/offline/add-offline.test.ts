@@ -14,6 +14,7 @@ import {
 	queued,
 	reopen,
 	see,
+	seeNothingLogged,
 	site,
 	startApp,
 	text,
@@ -29,7 +30,16 @@ startApp();
 
 const SOON = { timeout: 20_000, interval: 50 };
 const gone = (words: string) =>
-	vi.waitFor(async () => expect(await text()).not.toContain(words), SOON);
+	vi.waitFor(
+		async () => expect((await text()).toLowerCase()).not.toContain(words.toLowerCase()),
+		SOON
+	);
+/** Waits for this many foods to say that they're waiting. */
+const seeWaiting = (count: number) =>
+	vi.waitFor(
+		async () => expect((await text()).split('Waiting to send')).toHaveLength(count + 1),
+		SOON
+	);
 const stored = (entries: object[], day = today) =>
 	vi.waitFor(() => expect(onServer(ann, day)).toMatchObject(entries), SOON);
 
@@ -72,11 +82,11 @@ test('a food added offline shows in Today, survives closing the app, and is stor
 	await press('button[aria-label="Add Flat white"]');
 	await toToday();
 
-	await see('1 waiting to send');
+	await see('Waiting to send');
 	await see('No connection. 1 food waiting to send');
 	await see('330');
 	await reopen();
-	await see('1 waiting to send');
+	await see('Waiting to send');
 	await page.setViewport({ width: 1200, height: 900 });
 	await see('Waiting to send');
 	await see('330 kcal');
@@ -92,7 +102,11 @@ test('a food added offline shows in Today, survives closing the app, and is stor
 	await gone('No connection.');
 	await see('330 kcal');
 	await reopen();
-	await see('Toast, Flat white');
+	await see('Flat white');
+	const names = await page.$$eval('[data-meal="breakfast"] a.food .name', (all) =>
+		all.map((one) => one.textContent)
+	);
+	expect(names).toEqual(['Toast', 'Flat white']);
 	expect(onServer(ann)).toHaveLength(2);
 });
 
@@ -109,7 +123,7 @@ test('another amount can be added, at another meal', async () => {
 	);
 	await press('button[aria-label="More"]');
 	await press('form button[type="submit"]');
-	await see('1 waiting to send');
+	await see('Waiting to send');
 
 	await site.set('up');
 	await stored([{ meal: 'dinner', amount: 210, calories: 105 }]);
@@ -136,7 +150,7 @@ test('a saved meal waits as one entry for each of its foods', async () => {
 	await site.set('stopped');
 	await reopen('/meals?meal=lunch');
 	await press('button[aria-label="Add Usual"]');
-	await see('2 waiting to send');
+	await seeWaiting(2);
 
 	await site.set('up');
 	await stored([
@@ -151,7 +165,7 @@ test('a saved meal waits as one entry for each of its foods', async () => {
 			isEstimate: true
 		}
 	]);
-	await gone('waiting to send');
+	await gone('Waiting to send');
 });
 
 test('a day that was never loaded can be opened and added to', async () => {
@@ -166,7 +180,7 @@ test('a day that was never loaded can be opened and added to', async () => {
 	await press('button[aria-label="Add Espresso"]');
 	await toToday();
 
-	await see('1 waiting to send');
+	await see('Waiting to send');
 	await see(title(ago(-1), ago(-1)));
 	expect(await queued()).toMatchObject([{ day: ago(-1) }]);
 });
@@ -176,7 +190,7 @@ test('an entry keeps its day and meal when sent on a later day from another time
 	await use();
 	await site.set('stopped');
 	await add('Cortado', '?meal=snacks');
-	await see('1 waiting to send');
+	await see('Waiting to send');
 
 	await site.set('up');
 	await reopen('/', async (page) => {
@@ -200,7 +214,7 @@ test('if the connection drops before the server saves, it is sent when that retu
 	await site.set('up');
 	await reopen();
 	await stored([{ name: 'Mocha' }]);
-	await gone('waiting to send');
+	await gone('Waiting to send');
 });
 
 /** Adds a food that the server stores, and loses the answer. */
@@ -213,7 +227,7 @@ async function loseTheAnswer(name: string) {
 	answer.release();
 	expect(onServer(ann)).toMatchObject([{ name }]);
 	await toToday();
-	await see('1 waiting to send');
+	await see('Waiting to send');
 }
 
 test('if it drops after the server saves, the entry is stored and shown once', async () => {
@@ -223,7 +237,7 @@ test('if it drops after the server saves, the entry is stored and shown once', a
 
 	await site.set('up');
 	await vi.waitFor(async () => expect((await queued())[0]?.state).not.toBe('waiting'), SOON);
-	await gone('waiting to send');
+	await gone('Waiting to send');
 	await reopen();
 	await see('Macchiato');
 	expect(onServer(ann)).toHaveLength(1);
@@ -241,7 +255,7 @@ test("removing one the server may have removes the server's copy too", async () 
 	await site.set('up');
 	await stored([]);
 	await reopen();
-	await see('Nothing logged yet');
+	await seeNothingLogged();
 	expect(await text()).not.toContain('Ristretto');
 });
 
@@ -250,8 +264,8 @@ test('one that was never sent can be removed offline', async () => {
 	await use();
 	await site.set('stopped');
 	await add('Lungo');
-	await see('1 waiting to send');
+	await see('Waiting to send');
 	await press('button[aria-label="Remove Lungo"]');
-	await gone('waiting to send');
+	await gone('Waiting to send');
 	expect(await queued()).toEqual([]);
 });

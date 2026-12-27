@@ -4,6 +4,7 @@
  * else's entry ID finds nothing.
  */
 import { and, asc, between, desc, eq, sql } from 'drizzle-orm';
+import { placeBack } from '../../ui/meal-order.ts';
 import type { Db } from '../db/index.ts';
 import { logEntries } from '../db/schema.ts';
 import { NUTRIENTS, type Nutrition } from './nutrition.ts';
@@ -12,7 +13,13 @@ export type LogEntry = typeof logEntries.$inferSelect;
 export type Meal = LogEntry['meal'];
 
 export interface EntryChanges {
+	/** Another meal puts it at the end of that one. */
 	meal?: Meal;
+	/**
+	 * To undo a move: the entry IDs of the meal it goes back to, in order, from when it was there. It
+	 * goes back to its place among them.
+	 */
+	order?: string[];
 	/** In the entry's own unit. Only for an entry that has an amount. */
 	amount?: number;
 	/** The values typed in. Null makes one unknown. One that's left out wasn't typed. */
@@ -24,7 +31,11 @@ export function addLogEntry(db: Db, entry: typeof logEntries.$inferInsert) {
 	db.insert(logEntries).values(entry).onConflictDoNothing({ target: logEntries.id }).run();
 }
 
-/** A person's entries from one day to another, both included, in the order they were added. */
+/** Where an entry is in its meal. One that has never changed meal goes by when it was added. */
+const placeOf = ({ place, createdAt }: LogEntry) => place ?? createdAt.getTime();
+const place = sql`coalesce(${logEntries.place}, ${logEntries.createdAt})`;
+
+/** A person's entries from one day to another, both included, with each meal's in order. */
 export function entriesBetween(db: Db, userId: number, from: string, to: string): LogEntry[] {
 	return (
 		db
@@ -32,7 +43,7 @@ export function entriesBetween(db: Db, userId: number, from: string, to: string)
 			.from(logEntries)
 			.where(and(eq(logEntries.userId, userId), between(logEntries.day, from, to)))
 			// Two can be added in the same millisecond, so the row's own order breaks the tie.
-			.orderBy(asc(logEntries.createdAt), sql`rowid`)
+			.orderBy(place, asc(logEntries.createdAt), sql`rowid`)
 			.all()
 	);
 }
@@ -107,7 +118,9 @@ export function copyEntries(
 					day,
 					meal,
 					addedBy: 'person',
-					createdAt: new Date()
+					createdAt: new Date(),
+					// The original's place is in another meal.
+					place: null
 				});
 			}
 			return true;
@@ -128,7 +141,7 @@ export function updateEntry(
 	db: Db,
 	userId: number,
 	id: string,
-	{ meal, amount, nutrition }: EntryChanges
+	{ meal, order, amount, nutrition }: EntryChanges
 ): boolean {
 	return db.transaction(
 		() => {
@@ -151,10 +164,38 @@ export function updateEntry(
 			if (Object.values(changes).some((value) => value !== undefined)) {
 				db.update(logEntries).set(changes).where(owned(userId, id)).run();
 			}
+			if (meal !== undefined && meal !== entry.meal) putInPlace(db, { ...entry, meal }, order);
 			return true;
 		},
 		{ behavior: 'immediate' }
 	);
+}
+
+/** The least two places in a meal differ by. Places are in milliseconds, and a day never fills one. */
+const STEP = 0.001;
+
+/** Puts an entry at the end of the meal it's now in, or back in its place among `order`. */
+export function putInPlace(db: Db, entry: LogEntry, order?: string[]) {
+	const others = entriesForDay(db, entry.userId, entry.day).filter(
+		({ id, meal }) => meal === entry.meal && id !== entry.id
+	);
+	const set = (id: string, place: number) =>
+		db.update(logEntries).set({ place }).where(owned(entry.userId, id)).run();
+
+	if (!order) {
+		// After everything there, and before anything added later.
+		set(entry.id, Math.max(Date.now(), ...others.map((other) => placeOf(other) + 1)));
+		return;
+	}
+
+	const at = placeBack(others, entry.id, order);
+	let last = at > 0 ? placeOf(others[at - 1]) : placeOf(others[0] ?? entry) - 1;
+	set(entry.id, (last += STEP));
+	// Entries added together can share a place, so those below may have to make room.
+	for (const other of others.slice(at)) {
+		if (placeOf(other) > last) break;
+		set(other.id, (last += STEP));
+	}
 }
 
 /** Returns false if the person has no such entry. */

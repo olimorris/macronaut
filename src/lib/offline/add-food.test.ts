@@ -17,6 +17,7 @@ import {
 	queued,
 	reopen,
 	see,
+	seeNothingLogged,
 	site,
 	startApp,
 	text,
@@ -203,7 +204,7 @@ test('the panel opens on the last amount, not the usual one, on and offline', as
 	await see('Last time you had 330 ml');
 
 	await open('/');
-	await vi.waitFor(async () => expect(await text()).toContain('Nothing logged yet'), SOON);
+	await seeNothingLogged();
 	await site.set('stopped');
 	await reopen('/add?meal=breakfast');
 	await openRow('Soya drink');

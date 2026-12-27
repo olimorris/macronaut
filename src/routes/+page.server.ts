@@ -3,7 +3,7 @@ import { getDb } from '#lib/server/db/index.ts';
 import { isDay } from '#lib/server/goals/days.ts';
 import { todayFor } from '#lib/server/goals/today.ts';
 import { setMarkedComplete } from '#lib/server/log/complete.ts';
-import { entriesForDay, updateEntry } from '#lib/server/log/entries.ts';
+import { updateEntry } from '#lib/server/log/entries.ts';
 import { loadDay } from '#lib/server/offline/days.ts';
 import { isMeal } from '#lib/ui/meals.ts';
 import { TIME_ZONE_COOKIE } from '#lib/ui/time-zone.ts';
@@ -18,8 +18,6 @@ export const load: PageServerLoad = ({ locals, cookies, url }) => {
 	const day = asked && isDay(asked) ? asked : now.today;
 	return {
 		account: String(userId),
-		/** The day's entry IDs as they were added, to place one that's moved before the server answers. */
-		order: entriesForDay(db, userId, day).map((entry) => entry.id),
 		...loadDay(db, userId, day, now)
 	};
 };
@@ -45,7 +43,10 @@ export const actions: Actions = {
 		setMarkedComplete(db, userId, day, complete);
 	},
 
-	/** Moves an entry to another meal of its day, and changes nothing else. */
+	/**
+	 * Moves an entry to the end of another meal of its day. To undo a move, `order` has the old meal's
+	 * entry IDs, and the entry goes back to its place among them.
+	 */
 	async move({ locals, request }) {
 		const userId = locals.user!.id;
 		const form = await request.formData();
@@ -57,7 +58,8 @@ export const actions: Actions = {
 
 		const meal = form.get('meal');
 		if (!isMeal(meal)) return refuse("That isn't a meal.");
-		if (!updateEntry(getDb(), userId, String(form.get('id')), { meal })) {
+		const order = form.has('order') ? form.getAll('order').map(String) : undefined;
+		if (!updateEntry(getDb(), userId, String(form.get('id')), { meal, order })) {
 			return refuse("That food isn't in your log any more.");
 		}
 	}

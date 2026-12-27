@@ -18,12 +18,12 @@ function ownEntry({ locals, params }: Pick<RequestEvent, 'locals' | 'params'>) {
 
 export const load: PageServerLoad = (event) => {
 	const entry = ownEntry(event);
-	const { timeZone } = todayFor(
+	const { today, timeZone } = todayFor(
 		getDb(),
 		event.locals.user!.id,
 		event.cookies.get(TIME_ZONE_COOKIE)
 	);
-	return { entry, timeZone };
+	return { entry, today, timeZone };
 };
 
 export const actions: Actions = {

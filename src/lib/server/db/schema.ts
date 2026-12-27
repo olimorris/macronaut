@@ -431,6 +431,11 @@ export const logEntries = sqliteTable(
 		addedBy: text('added_by', { enum: ['person', 'ai'] }).notNull(),
 		isEstimate: integer('is_estimate', { mode: 'boolean' }).notNull(),
 		createdAt: createdAt(),
+		/**
+		 * Where it goes in its meal, on the same scale as `created_at`. Null until it changes meal, and
+		 * then it goes by when it was added (ADR 0032).
+		 */
+		place: real('place'),
 		// The food it came from, if any. Deleting the food clears the link.
 		cofidFoodId: integer('cofid_food_id').references(() => cofidFoods.id, { onDelete: 'set null' }),
 		offFoodId: integer('off_food_id').references(() => offFoods.id, { onDelete: 'set null' }),

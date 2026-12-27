@@ -39,6 +39,10 @@ export function dayTitle(day: string, length: 'short' | 'long') {
 	return `${part('weekday')} ${part('day')} ${part('month')}`;
 }
 
+/** Names the button that removes a food: "Remove from today", or "Remove from Fri 25 December". */
+export const removeFrom = (day: string, today: string) =>
+	`Remove from ${day === today ? 'today' : dayTitle(day, 'short')}`;
+
 /** Such as "Today, 26 Dec" or "Fri, 25 Dec", with the year when it isn't this one. */
 export function dayLabel(day: string, today: string) {
 	const date = new Intl.DateTimeFormat('en-GB', {

@@ -14,12 +14,20 @@ export interface Food {
 }
 
 interface Carried extends Food {
-	/** Where the pointer is. */
+	/** Where its top left corner is on the screen, and how wide it was in its meal. */
 	x: number;
 	y: number;
+	width: number;
 	/** The meal it would move to. Null over its own meal, or outside every meal. */
 	over: Meal | null;
-	touch: boolean;
+}
+
+interface Options {
+	ondrop: (food: Food, to: Meal) => void;
+	/** Asked as it's picked up, because the connection can come and go while it's on screen. */
+	canMove: (food: Food) => boolean;
+	/** Someone tried to drag one that can't be. */
+	onrefuse: () => void;
 }
 
 /** How long a finger holds still to pick something up, in milliseconds. */
@@ -30,25 +38,40 @@ const MOUSE_SLOP = 5;
 /** How close to an edge starts scrolling, and the most it scrolls each frame, in pixels. */
 const EDGE = 80;
 const SPEED = 16;
+/** The widest a carried food is, which `Day.svelte` also needs. */
+export const CARRIED_WIDTH = 420;
 
-export function createDrag(ondrop: (food: Food, to: Meal) => void) {
+export function createDrag({ ondrop, canMove, onrefuse }: Options) {
 	let carried = $state.raw<Carried | null>(null);
 	/** Stops the gesture that's under way, whether or not it has become a drag. */
 	let stop: (() => void) | undefined;
 
 	/** Follows one press on a food, from the moment it goes down. */
-	function follow(food: Food, row: HTMLElement, start: { x: number; y: number }, touch: boolean) {
+	function follow(
+		food: Food,
+		row: HTMLElement,
+		start: { x: number; y: number },
+		/** What a finger is on, if it's one. It hears of the rest, even after it leaves the page. */
+		target?: HTMLElement
+	) {
+		const touch = target !== undefined;
 		stop?.();
 		const gesture = new AbortController();
 		let { x, y } = start;
 		let frame = 0;
 		/** Set once it has left where it started, so that a hold near an edge doesn't scroll. */
 		let strayed = false;
+		/** Where on the food it was pressed, and how wide the food is. */
+		let grip = { x: 0, y: 0, width: 0 };
 
 		function look() {
 			const meal = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-meal]')
 				?.dataset.meal;
-			carried = { ...food, x, y, touch, over: isMeal(meal) && meal !== food.from ? meal : null };
+			carried = {
+				...food,
+				...{ x: x - grip.x, y: y - grip.y, width: grip.width },
+				over: isMeal(meal) && meal !== food.from ? meal : null
+			};
 		}
 
 		function scroll() {
@@ -59,6 +82,17 @@ export function createDrag(ondrop: (food: Food, to: Meal) => void) {
 
 		function pickUp() {
 			getSelection()?.removeAllRanges();
+			if (!canMove(food)) {
+				end();
+				// Letting go would open the food.
+				if (touch) ignoreRelease(target);
+				else addEventListener('pointerup', swallowClick, { once: true });
+				onrefuse();
+				return;
+			}
+			const { left, top, width } = row.getBoundingClientRect();
+			grip = { x: Math.min(start.x - left, CARRIED_WIDTH - 40), y: start.y - top, width };
+			if (touch) navigator.vibrate?.(10);
 			look();
 			frame = requestAnimationFrame(scroll);
 		}
@@ -102,11 +136,10 @@ export function createDrag(ondrop: (food: Food, to: Meal) => void) {
 		const options = { signal: gesture.signal, passive: false };
 
 		if (touch) {
-			// On the element that was touched, which hears of the rest even if it leaves the page.
 			const on = <K extends 'touchmove' | 'touchend' | 'touchcancel'>(
 				type: K,
 				listener: (event: TouchEvent) => void
-			) => row.addEventListener(type, listener, options);
+			) => target.addEventListener(type, listener, options);
 			on('touchmove', (event) => {
 				if (event.touches.length > 1) return end();
 				const [finger] = event.touches;
@@ -164,7 +197,7 @@ export function createDrag(ondrop: (food: Food, to: Meal) => void) {
 					(event) => {
 						if (event.pointerType !== 'mouse' || event.button !== 0) return;
 						if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-						follow(food, row, { x: event.clientX, y: event.clientY }, false);
+						follow(food, row, { x: event.clientX, y: event.clientY });
 					},
 					options
 				);
@@ -172,10 +205,9 @@ export function createDrag(ondrop: (food: Food, to: Meal) => void) {
 					'touchstart',
 					(event) => {
 						if (event.touches.length > 1) return stop?.();
-						// The one that was touched hears of the rest, and may be inside the row.
 						const [finger] = event.touches;
-						const target = event.target as HTMLElement;
-						follow(food, target, { x: finger.clientX, y: finger.clientY }, true);
+						const at = { x: finger.clientX, y: finger.clientY };
+						follow(food, row, at, event.target as HTMLElement);
 					},
 					{ signal: own.signal, passive: true }
 				);
@@ -215,6 +247,19 @@ export function createDrag(ondrop: (food: Food, to: Meal) => void) {
 			};
 		}) satisfies Attachment<HTMLElement>
 	};
+}
+
+/** Lets a finger go without tapping what it's on. */
+function ignoreRelease(target: HTMLElement) {
+	const until = new AbortController();
+	const { signal } = until;
+	const release = (event: Event) => {
+		if (event.cancelable) event.preventDefault();
+		until.abort();
+	};
+	for (const type of ['touchend', 'touchcancel']) {
+		target.addEventListener(type, release, { signal, passive: false });
+	}
 }
 
 /** Letting go after a drag can click what's under the pointer. */

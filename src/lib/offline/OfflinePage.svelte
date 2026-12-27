@@ -18,6 +18,7 @@
 	import { entriesOf, readWaiting } from './send.svelte.ts';
 	import { readDays, readLists, type SavedDays } from './store.ts';
 	import { emptyDay, showsSince } from './waiting.ts';
+	import WaitingScreen from './WaitingScreen.svelte';
 
 	/** Undefined until the device has been asked. */
 	let saved = $state.raw<SavedDays | null>();
@@ -32,9 +33,13 @@
 		saved = await readDays().catch(() => null);
 	});
 
+	/** Where foods that haven't been sent open. */
+	const WAITING = '/today/waiting/';
+
 	const NEEDS: [path: string, title: string, message: string][] = [
 		['/add', 'Add food', 'Nobody is signed in here, so adding food needs a connection.'],
 		['/today/entry/', 'Entry', 'Changing or removing an entry needs a connection.'],
+		[WAITING, 'Entry', 'Changing or removing an entry needs a connection.'],
 		['/scan', 'Scan a barcode', 'Scanning and looking up barcodes needs a connection.'],
 		['/foods', 'Foods', 'Creating and changing foods needs a connection.'],
 		['/meals', 'Saved meals', 'Creating and changing saved meals needs a connection.'],
@@ -103,6 +108,13 @@
 		<SavedMeals {account} {day} {today} {meal} meals={lists?.meals ?? null} saved />
 		<Notice />
 	{/if}
+{:else if path.startsWith(WAITING) && saved === undefined}
+	<PageHeader {title} />
+{:else if path.startsWith(WAITING) && account}
+	{#key path}
+		<WaitingScreen id={path.slice(WAITING.length)} {account} {today} />
+	{/key}
+	<Notice />
 {:else if path !== '/'}
 	<EmptyPage icon="offline" {title}>
 		{message}

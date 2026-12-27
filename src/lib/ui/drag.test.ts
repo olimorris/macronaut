@@ -8,6 +8,7 @@ import {
 	onServer,
 	open,
 	page,
+	press,
 	see,
 	site,
 	startApp,
@@ -65,21 +66,26 @@ async function middle(selector: string, words = ''): Promise<Point> {
 }
 
 /** A food where it's listed: a line on a phone, a row on a wide screen. */
-const row = (name: string) => middle('a.line, tbody tr', name);
+const row = (name: string) => middle('a.food, tr.row', name);
 const meal = (name: Meal) => middle(`[data-meal="${name}"]`);
 /** Which meal a food shows in, on the page. */
 const shownIn = (name: string) =>
 	page.evaluate((name) => {
-		const found = [...document.querySelectorAll('a.line, tbody tr')].find(
+		const found = [...document.querySelectorAll('a.food, tr.row')].find(
 			(element) => element.textContent!.includes(name) && element.closest('[data-meal]')
 		);
 		return found?.closest<HTMLElement>('[data-meal]')!.dataset.meal;
 	}, name);
 
-async function mouseDrag(from: Point, to: Point) {
+/** Drops it on a meal. The meals on the way make room for it, so the one it's going to can move. */
+async function mouseDrag(from: Point, to: Meal) {
 	await page.mouse.move(from.x, from.y);
 	await page.mouse.down();
-	await page.mouse.move(to.x, to.y, { steps: 8 });
+	for (let look = 0; look < 2; look++) {
+		const { x, y } = await meal(to);
+		await page.mouse.move(x, y, { steps: 8 });
+		await wait(50);
+	}
 	await page.mouse.up();
 }
 
@@ -110,13 +116,6 @@ const scrolledToEnd = (selector: string) =>
 		{ timeout: 20_000, interval: 50 }
 	);
 
-/** Opens a folded meal on an ordinary phone. */
-async function unfold(name: Meal) {
-	const summary = await middle(`details[data-meal="${name}"] summary`);
-	await page.touchscreen.tap(summary.x, summary.y);
-	await page.waitForSelector(`details[data-meal="${name}"][open]`);
-}
-
 describe('with a mouse on the desktop layout', () => {
 	/** Signs in, which the tests' helpers can only do on a phone, then widens the window. */
 	async function desktop(path = '/') {
@@ -131,7 +130,7 @@ describe('with a mouse on the desktop layout', () => {
 		await desktop();
 
 		for (const to of ['lunch', 'dinner', 'snacks'] as const) {
-			await mouseDrag(await row('Toast'), await meal(to));
+			await mouseDrag(await row('Toast'), to);
 			await movedTo('Toast', to);
 			await see(`Moved Toast to ${to}`);
 			await vi.waitFor(async () => expect(await shownIn('Toast')).toBe(to));
@@ -145,7 +144,7 @@ describe('with a mouse on the desktop layout', () => {
 		food('Toast', 'breakfast', ago(3));
 		await desktop(`/?day=${ago(3)}`);
 
-		await mouseDrag(await row('Toast'), await meal('dinner'));
+		await mouseDrag(await row('Toast'), 'dinner');
 
 		await movedTo('Toast', 'dinner', ago(3));
 	});
@@ -162,14 +161,18 @@ describe('with a mouse on the desktop layout', () => {
 			await page.mouse.down();
 			await page.mouse.move(lunch.x, lunch.y, { steps: 8 });
 
-			const marks = await page.$$eval('.wide-only .moving, .wide-only .landing', (marked) =>
-				marked.map((element) => [element.tagName, getComputedStyle(element).outlineStyle])
+			const marks = await page.$$eval('.wide-only .moving, .landing', (marked) =>
+				marked.map((element) => {
+					const { opacity, boxShadow } = getComputedStyle(element);
+					return [element.tagName, opacity, boxShadow];
+				})
 			);
 			expect(marks).toEqual([
-				['TR', 'dashed'],
-				['SECTION', 'solid']
+				['TR', '0.45', 'none'],
+				['SECTION', '1', expect.stringContaining('0px 0px 0px 3px')]
 			]);
-			expect(await text()).toContain('Toast to lunch');
+			expect(await text()).toContain('Move to lunch');
+			expect(await page.$eval('.carried', (one) => one.textContent)).toMatch(/Toast.*100/s);
 
 			// Back to its own meal, and then outside every meal.
 			await page.mouse.move(from.x, from.y, { steps: 8 });
@@ -189,20 +192,20 @@ describe('with a mouse on the desktop layout', () => {
 		await desktop();
 		const held = site.hold('/?/move');
 
-		await mouseDrag(await row('Toast'), await meal('lunch'));
+		await mouseDrag(await row('Toast'), 'lunch');
 		await held.answered;
 
 		expect(await shownIn('Toast')).toBe('lunch');
-		const titles = await page.$$eval('.tables section .title', (all) =>
+		const titles = await page.$$eval('[data-meal] .head', (all) =>
 			all.map((element) => element.textContent!.replace(/\s+/g, ' ').trim())
 		);
 		expect(titles).toEqual(['Breakfast', 'Lunch 200 kcal', 'Dinner', 'Snacks']);
 		expect((await text()).replace(/\s+/g, ' ')).toContain('200 kcal eaten');
-		// In the order they were added.
+		// At the end, though it was added first.
 		const names = await page.$$eval('[data-meal="lunch"] tbody th', (all) =>
 			all.map((element) => element.textContent!.trim())
 		);
-		expect(names).toEqual(['Toast', 'Soup']);
+		expect(names).toEqual(['Soup', 'Toast']);
 		held.release();
 
 		await page.locator('button.undo').click();
@@ -212,12 +215,53 @@ describe('with a mouse on the desktop layout', () => {
 		expect(onServer(ann)).toHaveLength(2);
 	});
 
+	test('undoing puts it back between the foods it was between, on another device too', async () => {
+		for (const name of ['Toast', 'Eggs', 'Jam']) food(name);
+		await desktop();
+		const names = () =>
+			page.$$eval('[data-meal="breakfast"] tbody th', (all) =>
+				all.map((element) => element.textContent!.trim())
+			);
+
+		// Undone after the day has been loaded again. Waiting for the network to go idle can hang, on
+		// Chrome's own check for a new service worker.
+		const loadedAgain = page.waitForResponse((answer) => answer.url().includes('__data.json'));
+		await mouseDrag(await row('Eggs'), 'dinner');
+		await movedTo('Eggs', 'dinner');
+		await (await loadedAgain).text();
+		await wait(200);
+		expect(await names()).toEqual(['Toast', 'Jam']);
+		await page.locator('button.undo').click();
+
+		await vi.waitFor(async () => expect(await names()).toEqual(['Toast', 'Eggs', 'Jam']));
+		await movedTo('Eggs', 'breakfast');
+		await open();
+		expect(await names()).toEqual(['Toast', 'Eggs', 'Jam']);
+	});
+
+	test('Escape puts the food down where it was, and opens nothing', async () => {
+		food('Toast');
+		await desktop();
+		const [from, lunch] = [await row('Toast'), await meal('lunch')];
+		await page.mouse.move(from.x, from.y);
+		await page.mouse.down();
+		await page.mouse.move(lunch.x, lunch.y, { steps: 8 });
+		await page.waitForSelector('.landing');
+
+		await page.keyboard.press('Escape');
+		expect(await page.$('.landing, .carried, .moving')).toBeNull();
+		await page.mouse.up();
+
+		expect(mealOf('Toast')).toBe('breakfast');
+		expect(path()).toBe('/');
+	});
+
 	test('puts the food back, and says why, if the server refuses', async () => {
 		food('Toast');
 		await desktop();
 		db.$client.prepare('delete from log_entries').run();
 
-		await mouseDrag(await row('Toast'), await meal('lunch'));
+		await mouseDrag(await row('Toast'), 'lunch');
 
 		await see("Couldn't move Toast. That food isn't in your log any more.");
 	});
@@ -227,23 +271,27 @@ describe('with a mouse on the desktop layout', () => {
 		await desktop();
 		await site.set('stopped');
 
-		await mouseDrag(await row('Toast'), await meal('lunch'));
+		await mouseDrag(await row('Toast'), 'lunch');
 
 		await see("Couldn't move Toast. Check your connection, then try again.");
 		expect(await shownIn('Toast')).toBe('breakfast');
-		expect(await page.$('[data-draggable]')).toBeNull();
-		expect(await text()).toContain('Toast');
+		site.requests = [];
+		await mouseDrag(await row('Toast'), 'lunch');
+		await see('Moving this needs a connection');
+		expect(await shownIn('Toast')).toBe('breakfast');
+		expect(site.requests.join()).not.toContain('move');
+		expect(path()).toBe('/');
 		expect(mealOf('Toast')).toBe('breakfast');
 	});
 });
 
 describe('by touch on a phone', () => {
-	test('holds and drags onto a folded meal and an empty one', async () => {
+	test('holds and drags onto a folded meal, which stays folded, and an empty one', async () => {
 		food('Toast');
 		food('Soup', 'lunch');
 		await use();
-		await unfold('breakfast');
 
+		await press('[data-meal="lunch"] .fold');
 		// Lunch starts under the bottom bar.
 		await page.$eval('.meals [data-meal="lunch"]', (lunch) =>
 			lunch.scrollIntoView({ block: 'center' })
@@ -252,8 +300,11 @@ describe('by touch on a phone', () => {
 		await movedTo('Toast', 'lunch');
 		await see('Moved Toast to lunch');
 		expect(path()).toBe('/');
+		expect(await page.$eval('[data-meal="lunch"] .brief', (one) => one.textContent)).toBe(
+			'Soup, Toast'
+		);
 
-		await unfold('lunch');
+		await press('[data-meal="lunch"] .fold');
 		// Dinner starts under the bottom bar.
 		await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
 		const scrolled = await page.evaluate(() => scrollY);
@@ -268,7 +319,6 @@ describe('by touch on a phone', () => {
 	test('scrolls on a swipe over a food, and opens it on a tap', async () => {
 		for (let count = 1; count <= 12; count++) food(`Food ${count}`);
 		await use();
-		await unfold('breakfast');
 		const from = await row('Food 3');
 
 		const finger = await page.touchscreen.touchStart(from.x, from.y);
@@ -298,7 +348,6 @@ describe('by touch on a phone', () => {
 	test('scrolls when held near the bottom, to reach a meal out of view', async () => {
 		for (let count = 1; count <= 14; count++) food(`Food ${count}`);
 		await use();
-		await unfold('breakfast');
 		const from = await row('Food 1');
 
 		const finger = await hold(from, { x: from.x, y: 830 });

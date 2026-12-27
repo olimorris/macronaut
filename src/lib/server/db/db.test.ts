@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { openDatabase, type Db } from '.';
 import { loadCofidFoods } from '../foods/cofid';
 import { goalForDay } from '../goals/goals';
-import { addLogEntry } from '../log/entries';
+import { addLogEntry, entriesForDay } from '../log/entries';
 import { cofidFoods, createdFoods, goals, logEntries, offFixes, offFoods } from './schema';
 import { addUser as addUserTo } from './testing';
 
@@ -153,6 +153,9 @@ describe('opening the database', () => {
 	/** What a later migration adds to every table with nutrition. */
 	const newer = { alcohol: null, caffeine: null };
 
+	/** What a later migration adds to log entries. */
+	const unmoved = { place: null };
+
 	const statements = (...sql: string[]) => sql.join('\n--> statement-breakpoint\n');
 
 	test.each([undefined, ''])('fails when the path is %j', (path) => {
@@ -247,7 +250,8 @@ describe('opening the database', () => {
 			list.map((row) => ({ ...(row as object), recipe_id: null, ...newer }));
 		// A later migration adds this one.
 		const meals = had[1].map((row) => ({ ...(row as object), call_id: null }));
-		expect(has).toEqual([linked(had[0]), meals, linked(had[2])]);
+		const logged = linked(had[0]).map((row) => ({ ...row, ...unmoved }));
+		expect(has).toEqual([logged, meals, linked(had[2])]);
 	});
 
 	test('adding weights keeps existing accounts as they were, in kg', () => {
@@ -281,7 +285,7 @@ describe('opening the database', () => {
 
 		expect(has).toEqual([
 			users.map((user) => ({ ...user, weight_unit: 'kg' })),
-			logged.map((entry) => ({ ...entry, ...newer }))
+			logged.map((entry) => ({ ...entry, ...newer, ...unmoved }))
 		]);
 	});
 
@@ -331,7 +335,9 @@ describe('opening the database', () => {
 		expect(has).toEqual([
 			added(cofid),
 			added(off).map((row) => ({ ...row, asked_alcohol_caffeine: 0 })),
-			...[added(fixes), added(made), added(logged), named, added(items)]
+			...[added(fixes), added(made)],
+			added(logged).map((row) => ({ ...row, ...unmoved })),
+			...[named, added(items)]
 		]);
 
 		loadCofidFoods(upgraded);
@@ -411,6 +417,51 @@ describe('opening the database', () => {
 		expect(has).toEqual(
 			had.map((list) => list.map((row) => ({ ...(row as object), call_id: null })))
 		);
+	});
+
+	test('adding places keeps every log entry, and each meal in the order it was', () => {
+		// A migrations folder that stops before the one that adds them.
+		cpSync('drizzle', dir, { recursive: true });
+		const journal = join(dir, 'meta/_journal.json');
+		const { entries, ...rest } = JSON.parse(readFileSync(journal, 'utf8'));
+		const earlier = entries.slice(
+			0,
+			entries.findIndex((entry: { tag: string }) => entry.tag === '0016_add_entry_place')
+		);
+		writeFileSync(journal, JSON.stringify({ ...rest, entries: earlier }));
+		const path = join(dir, 'test.db');
+		const before = openDatabase(path, dir).$client;
+		// Out of order, and with some added in the same moment.
+		before.exec(`
+			INSERT INTO users (id, username, username_key, role, password_hash, created_at)
+				VALUES (1, 'Ann', 'ann', 'member', '', 0);
+			INSERT INTO log_entries (id, user_id, day, meal, calories, added_by, is_estimate, created_at)
+				VALUES ('z', 1, '2026-12-26', 'lunch', 1, 'person', 0, 1798272000000),
+					('c', 1, '2026-12-26', 'lunch', 2, 'ai', 1, 1798270000000),
+					('b', 1, '2026-12-26', 'lunch', 3, 'person', 0, 1798272000000),
+					('d', 1, '2026-12-26', 'dinner', 4, 'person', 0, 1798271000000),
+					('a', 1, '2026-12-26', 'lunch', NULL, 'person', 0, 1798272000000);
+		`);
+		// As the app listed them before there were places.
+		const had = before.prepare('SELECT * FROM log_entries ORDER BY created_at, rowid').all() as {
+			id: string;
+			meal: string;
+		}[];
+		before.close();
+
+		const upgraded = openDatabase(path);
+		const has = upgraded.$client
+			.prepare('SELECT * FROM log_entries ORDER BY created_at, rowid')
+			.all();
+		const listed = entriesForDay(upgraded, 1, '2026-12-26');
+		upgraded.$client.close();
+
+		expect(has).toEqual(had.map((row) => ({ ...row, ...unmoved })));
+		for (const meal of ['lunch', 'dinner']) {
+			const ids = (list: { id: string; meal: string }[]) =>
+				list.filter((entry) => entry.meal === meal).map(({ id }) => id);
+			expect(ids(listed)).toEqual(ids(had));
+		}
 	});
 
 	test('a migration that rebuilds a table keeps the rows pointing at it', () => {

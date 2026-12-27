@@ -84,8 +84,8 @@ test('shows the day with its meals in order, and a way to the days either side',
 		['Snacks', ['Yoghurt']]
 	]);
 	expect(text(body)).toContain('Today, 26 Dec Saturday 26 December');
-	expect(text(body)).toContain('Breakfast 411 Toast, Eggs');
-	expect(text(body)).toContain('Lunch Nothing logged yet');
+	expect(text(body)).toMatch(/Breakfast 411 kcal .*Toast .*Eggs/);
+	expect(body).toMatch(/<a [^>]*href="\/add\?day=2026-12-26&(amp;)?meal=lunch"/);
 	expect(body).toContain('href="/?day=2026-12-25"');
 	expect(body).toContain('href="/?day=2026-12-27"');
 });
@@ -98,10 +98,9 @@ test('what AI added says so in words, on a phone and on a wide screen', async ()
 	const page = text(show(await open()).body);
 	const [phone, wide] = page.split(' Food Amount kcal ');
 
-	expect(phone).toContain('Eggs, Stew, Toast 2 added by AI');
 	for (const layout of [phone, wide]) {
-		expect(layout).toMatch(/Eggs Added by AI (?!, estimate)/);
-		expect(layout).toMatch(/Stew Added by AI, estimate/);
+		expect(layout).toMatch(/Eggs Added by AI (?!Estimate)/);
+		expect(layout).toMatch(/Stew Added by AI Estimate/);
 		expect(layout).not.toMatch(/Toast (Added|Estimate)/);
 	}
 });
@@ -118,7 +117,7 @@ test('every total with unknown values has a +, which is explained once', async (
 
 	expect(data.week.at(-2)).toMatchObject({ calories: 0, incomplete: true });
 	expect(data.average).toEqual({ calories: 0, incomplete: true });
-	expect(page).toContain('Breakfast 500, incomplete');
+	expect(page).toMatch(/Breakfast 500 ?\+ kcal, incomplete/);
 	expect(page).toContain('500 kcal eaten at least');
 	expect(page).toContain('Protein 10 + or more g');
 	expect(page).toMatch(/Saturated fat 0 ?\+ or more g/);
@@ -232,11 +231,11 @@ test('an empty meal offers to copy it when the day before the one shown has it',
 	add('2026-12-21', { meal: 'breakfast' });
 
 	const data = await open('/?day=2026-12-21');
-	const page = text(show(data).body);
+	const { body } = show(data);
 
 	expect(data.meals.map((meal) => meal.copy.length)).toEqual([0, 0, 2, 0]);
-	expect(page).toContain("Copy yesterday's dinner");
-	expect(page).not.toContain("Copy yesterday's breakfast");
+	expect(body).toContain('aria-label="Copy yesterday\'s dinner"');
+	expect(body.split("Copy yesterday's")).toHaveLength(2);
 });
 
 describe('marking a day complete', () => {
@@ -354,12 +353,33 @@ describe('moving a food to another meal', () => {
 		add('2026-12-20', { amount: 80, amountUnit: 'g', addedBy: 'ai', isEstimate: true });
 	});
 
-	test('changes only its meal', async () => {
+	test('changes only its meal, and its place in it', async () => {
 		const before = entry();
 
 		expect(await move({ id: before.id, meal: 'lunch', account: String(ann) })).toBeUndefined();
 
-		expect(entry()).toEqual({ ...before, meal: 'lunch' });
+		expect(entry()).toEqual({ ...before, meal: 'lunch', place: expect.any(Number) });
+	});
+
+	test('undoing one puts it back in its place', async () => {
+		add('2026-12-20', { name: 'Eggs' });
+		add('2026-12-20', { name: 'Jam' });
+		const names = () =>
+			entriesForDay(db, ann, '2026-12-20')
+				.filter(({ meal }) => meal === 'breakfast')
+				.map(({ name }) => name);
+		const order = entriesForDay(db, ann, '2026-12-20').map(({ id }) => id);
+		await move({ id: order[1], meal: 'lunch' });
+		expect(names()).toEqual(['Toast', 'Jam']);
+
+		const event = new Device().event('/?/move');
+		event.locals.user = { id: ann, username: 'Ann', role: 'member' };
+		const body = new URLSearchParams({ id: order[1], meal: 'breakfast' });
+		for (const id of order) body.append('order', id);
+		Object.assign(event, { request: new Request(event.url, { method: 'POST', body }) });
+		await actions.move(event as unknown as Parameters<typeof actions.move>[0]);
+
+		expect(names()).toEqual(['Toast', 'Eggs', 'Jam']);
 	});
 
 	test("can't move another person's entry", async () => {

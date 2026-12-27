@@ -8,7 +8,6 @@ import { entriesBetween, entriesForDay, type LogEntry } from '#lib/server/log/en
 import { total, totals } from '#lib/server/log/nutrition.ts';
 import { weightUnit } from '#lib/server/weight/unit.ts';
 import { latestWeight } from '#lib/server/weight/weights.ts';
-import { entryLabel } from '#lib/ui/labels.ts';
 import { MEAL_LABELS, MEALS } from '#lib/ui/meals.ts';
 
 /**
@@ -94,9 +93,8 @@ const row = ({
 	protein,
 	carbs,
 	fat,
-	/** Such as "Added by AI". */
-	label: entryLabel({ addedBy, isEstimate }),
-	addedByAi: addedBy === 'ai'
+	addedByAi: addedBy === 'ai',
+	isEstimate
 });
 
 /**

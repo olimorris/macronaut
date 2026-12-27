@@ -10,6 +10,7 @@ Open Macronaut once while you're online and signed in, so that it can save what 
 - Adding the foods listed under "Often at" for each meal, at the usual amount or another one
 - Adding a saved meal. Each of its foods becomes its own entry
 - Adding to a day that isn't saved on the device, such as today when midnight has passed. Only what you add there shows until you're online
+- Moving something that's still waiting to send to another meal, by dragging it or opening it. You can undo that
 - Removing something that's still waiting to send
 
 These need a connection, and the app says so:
@@ -20,7 +21,7 @@ These need a connection, and the app says so:
 - Copying yesterday's meal
 - Marking a day complete, or undoing that
 - Creating or changing foods, recipes and saved meals
-- Changing or removing an entry that has been sent
+- Moving an entry that has been sent to another meal, or changing or removing it
 - Seeing your weight history, and adding, correcting or deleting weights
 - Everything in Settings, including signing out
 
@@ -28,13 +29,13 @@ These need a connection, and the app says so:
 
 Entries only send while Macronaut is open and online. That's when you open it, when you come back to it, or when the connection returns while it's open. It doesn't send anything while it's closed, so open it once you have a signal.
 
-An entry keeps the day and meal you logged it for, even if it sends days later or in another time zone. The label goes once it's sent.
+An entry keeps the day you logged it for, and the last meal you put it in, even if it sends days later or in another time zone. The label goes once it's sent.
 
 The server works out the nutrition when the entry arrives. If someone has changed the food since, the numbers can differ slightly from what you saw while it waited.
 
 ## If an entry couldn't be saved
 
-The server can refuse an entry, usually because its food was deleted. It stays in Today with the reason, and your other entries still send. You can change its amount or meal and send it again, save it with the values shown, or discard it. If it's on another day, Today links to it.
+The server can refuse an entry, usually because its food was deleted. It stays in Today with the reason, and your other entries still send. Tap **Send again** to try once more, or **Discard** to drop it. If its food was deleted, sending it again saves it with the values shown. To change its amount or meal first, tap the food. If it's on another day, Today links to it.
 
 ## Before you delete the app
 
