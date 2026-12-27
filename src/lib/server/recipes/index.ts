@@ -35,8 +35,11 @@ interface Ingredient<Food> {
 	food: Food | null;
 }
 
-/** All that anyone but the creator is sent about a food, which is what the recipe page shows. */
-type ShownFood = Required<Pick<FoodResult, 'name' | 'brand' | 'per' | 'calories'>>;
+/**
+ * All that anyone but the creator is sent about a food: what the recipe page shows, and where the
+ * food came from, so that the page can credit it.
+ */
+type ShownFood = Required<Pick<FoodResult, 'name' | 'brand' | 'per' | 'calories' | 'source'>>;
 
 type RecipeBase = Pick<RecipeRow, 'id' | 'name' | 'portions' | 'cookedWeight'> &
 	Omit<ReturnType<typeof readRecipes>[number], 'recipe' | 'ingredients'>;
@@ -50,7 +53,7 @@ export type Recipe =
 /**
  * A recipe as the person sees it. The numbers are its creator's, and the ingredients' names are
  * the reader's own, so that one person's fix to a name stays private. A food's other values can
- * be private fixes too, so only the creator is sent those (ADR 0019).
+ * be private fixes too, so only the creator is sent those (ADRs 0019 and 0042).
  */
 function shown(db: Db, userId: number, rows: RecipeRow[]): Recipe[] {
 	const find = finder(db, userId, ingredientSources, { kept: true });
@@ -82,7 +85,8 @@ function shown(db: Db, userId: number, rows: RecipeRow[]): Recipe[] {
 					name: nameOf(food),
 					brand: food.brand ?? null,
 					per: food.per,
-					calories: food.calories
+					calories: food.calories,
+					source: food.source
 				}
 			}))
 		};

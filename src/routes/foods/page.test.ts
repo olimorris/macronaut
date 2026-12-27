@@ -449,6 +449,31 @@ describe('the Foods page', () => {
 		expect(text).toMatch(/Yours Mystery stew Calories unknown Fixed by you Oat bar 400 kcal/);
 	});
 
+	const credit = 'Contains information from';
+
+	test('credits Open Food Facts once, under the foods they fixed', async () => {
+		await create(sourdough);
+		expect(await foodsPage()).not.toContain(credit);
+
+		await send('save', 'off', bar, { ...asShown, calories: '400' });
+
+		const body = await foodsPage();
+		expect(body.split(credit)).toHaveLength(2);
+		expect(body.indexOf(credit)).toBeGreaterThan(body.indexOf(`href="/foods/off/${bar}"`));
+		expect(body).toContain('href="https://world.openfoodfacts.org"');
+	});
+
+	test.each(['?show=meals', '?show=recipes'])('has no credit at %s', async (search) => {
+		await send('save', 'off', bar, { ...asShown, calories: '400' });
+		saveMeal(db, ann, { name: 'Usual', items: [{ ...drink, foodId: bar }] });
+		saveRecipe(db, ann, {
+			...{ name: 'Flapjacks', portions: 2, cookedWeight: null },
+			ingredients: [{ source: 'off', foodId: bar, amount: 400 }]
+		});
+
+		expect(await foodsPage(search)).not.toContain(credit);
+	});
+
 	test('at ?show=meals, has their own saved meals, which open to edit', async () => {
 		const meal = (name: string, items: object[], userId = ann) =>
 			(saveMeal(db, userId, { name, items: items as never }) as { id: number }).id;
@@ -526,6 +551,18 @@ test('a fix shows the brand, barcode and portions, and only the rest can be type
 		...['name', 'calories', 'protein', 'carbs', 'sugar', 'fat', 'saturatedFat'],
 		...['fibre', 'salt', 'alcohol', 'caffeine']
 	]);
+});
+
+test('the fix page credits Open Food Facts with a link to the product, and editing does not', async () => {
+	db.update(offFoods).set({ barcode: '5053990101597' }).run();
+	const made = await create(sourdough);
+	const edit = async (source: Source, id: number) =>
+		render(EditPage, { props: { data: (await open(source, id)) as never } }).body;
+
+	const fixing = await edit('off', bar);
+	expect(fixing.split('Contains information from')).toHaveLength(2);
+	expect(fixing).toContain('href="https://world.openfoodfacts.org/product/5053990101597"');
+	expect(await edit('created', made)).not.toContain('Contains information from');
 });
 
 describe('reading the form', () => {

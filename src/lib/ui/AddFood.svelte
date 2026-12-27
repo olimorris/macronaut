@@ -24,6 +24,7 @@
 	import FoodSearch from './FoodSearch.svelte';
 	import { whole } from './format.ts';
 	import ListRow from './ListRow.svelte';
+	import OffCredit from './OffCredit.svelte';
 	import { addToLog, lastSent, notice } from './log.svelte.ts';
 	import { MEAL_LABELS, mealAt, type Meal } from './meals.ts';
 	import PlusIcon from './PlusIcon.svelte';
@@ -281,6 +282,13 @@
 		}));
 	});
 
+	/** Whether "Often at" is showing a food from Open Food Facts, which has to be credited. */
+	let credit = $derived(
+		showing === 'foods' &&
+			meal !== null &&
+			(listed?.[meal].some(({ food }) => food.source === 'off') ?? false)
+	);
+
 	/** Said when there are no rows. */
 	let nothing = $derived.by(() => {
 		if (showing === 'recipes')
@@ -332,6 +340,9 @@
 				</li>
 			{/each}
 		</Card>
+		{#if credit}
+			<OffCredit />
+		{/if}
 		{#if showing === 'meals' && meals?.some(hasGap)}
 			<p class="small">+ means a food's calories are unknown, so the total may be higher.</p>
 		{/if}

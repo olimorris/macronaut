@@ -216,6 +216,27 @@ test('an ingredient with a brand has it on the page and in the editor', async ()
 	expect(editor).toContain('aria-label="Remove Butchers Beef mince"');
 });
 
+test('the page credits Open Food Facts once, under the ingredients, only if one is from it', async () => {
+	const pageFor = async (id: number, userId: number) => {
+		const data = (await loadRecipe(event(userId, '/', { id: `${id}` }))) as never;
+		return render(RecipePage, { props: { data } }).body;
+	};
+	// Two from Open Food Facts, still one credit.
+	const from = await chilli({}, [...chilliParts(), part('off', mince, 100)]);
+	const without = await chilli({}, [part('cofid', beans, 400), part('created', stock, 200)]);
+
+	for (const userId of [ann, ben]) {
+		const body = await pageFor(from, userId);
+		expect(body.split('Contains information from')).toHaveLength(2);
+		expect(body).toContain('href="https://world.openfoodfacts.org"');
+		const at = body.indexOf('Contains information from');
+		expect(at).toBeGreaterThan(body.indexOf('Beef mince'));
+		expect(at).toBeLessThan(body.indexOf('id="nutrition"'));
+
+		expect(await pageFor(without, userId)).not.toContain('Contains information from');
+	}
+});
+
 describe('nutrition', () => {
 	test('per portion and per 100 g use the ingredients when there is no cooked weight', async () => {
 		const id = await chilli();
@@ -373,8 +394,14 @@ describe('sharing', () => {
 		test('anyone else is sent only what the page shows about each one', () => {
 			for (const ingredients of both(ben)) {
 				expect(ingredients).toStrictEqual([
-					{ amount: 400, food: { name: 'Kidney beans', brand: null, per: 'g', calories: 100 } },
-					{ amount: 500, food: { name: 'Beef mince', brand: 'Butchers', per: 'g', calories: 300 } }
+					{
+						amount: 400,
+						food: { name: 'Kidney beans', brand: null, per: 'g', calories: 100, source: 'cofid' }
+					},
+					{
+						amount: 500,
+						food: { name: 'Beef mince', brand: 'Butchers', per: 'g', calories: 300, source: 'off' }
+					}
 				]);
 			}
 
@@ -470,7 +497,8 @@ describe('sharing', () => {
 			name: 'Beef mince',
 			brand: null,
 			per: 'g',
-			calories: 200
+			calories: 200,
+			source: 'off'
 		});
 		expect(await edit(id, ben, recipeForm())).toBe(403);
 		expect(await remove(id, ben)).toBe(403);

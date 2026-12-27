@@ -7,6 +7,7 @@
 	import { fine, whole } from '#lib/ui/format.ts';
 	import { sendForm } from '#lib/ui/forms.ts';
 	import ListRow from '#lib/ui/ListRow.svelte';
+	import OffCredit from '#lib/ui/OffCredit.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import { RARELY_GIVEN } from '#lib/ui/nutrition.ts';
 	import { forAmount, kcal, quantity } from '#lib/ui/portion.ts';
@@ -86,6 +87,9 @@
 				</li>
 			{/each}
 		</Card>
+		{#if recipe.ingredients.some(({ food }) => food?.source === 'off')}
+			<OffCredit />
+		{/if}
 	</section>
 
 	<section aria-labelledby="nutrition">
