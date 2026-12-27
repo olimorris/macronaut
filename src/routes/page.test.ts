@@ -117,16 +117,14 @@ test('every total with unknown values has a +, which is explained once', async (
 
 	expect(data.week.at(-2)).toMatchObject({ calories: 0, incomplete: true });
 	expect(data.average).toEqual({ calories: 0, incomplete: true });
-	expect(page).toMatch(/Breakfast 500 ?\+ kcal, incomplete/);
+	expect(page).toContain('Breakfast 500 + or more kcal');
 	expect(page).toContain('500 kcal eaten at least');
 	expect(page).toContain('Protein 10 + or more g');
 	expect(page).toMatch(/Saturated fat 0 ?\+ or more g/);
 	expect(page).toMatch(/Caffeine 0 ?\+ or more mg/);
 	expect(page).toContain('Average 0 + or more kcal');
 	expect(page.split(PLUS)).toHaveLength(2);
-	// Only the meals still say it.
-	const [summary] = page.split('Breakfast');
-	expect(summary).not.toMatch(/incomplete/i);
+	expect(page).not.toMatch(/incomplete/i);
 });
 
 test('the + is explained while only the chart has one, and not when nothing does', async () => {

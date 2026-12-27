@@ -486,7 +486,7 @@ describe('the Foods page', () => {
 
 		expect(rows(body)).toEqual([
 			{ href: `/meals/${known}`, says: 'Known 1 item, 900 kcal' },
-			{ href: `/meals/${partly}`, says: 'Partly 2 items, 900+ kcal' },
+			{ href: `/meals/${partly}`, says: 'Partly 2 items, 900 + or more kcal' },
 			{ href: `/meals/${unknown}`, says: 'Unknown 1 item, Calories unknown' }
 		]);
 		expect(plain(body)).toContain('+ means');
