@@ -17,7 +17,7 @@ Step on your Withings scale and your weight shows up in Macronaut, with nothing 
 You get a weight code by adding your scale in Macronaut. It can only add weights to your account. It can't read anything or change anything.
 
 1. Open Macronaut once in a browser, so that it knows your time zone
-2. In Settings, press **Manage connections**
+2. In Settings, press **Connections**
 3. Press **Add a scale**
 4. Give it a name, such as "Bathroom scale"
 5. Enter your password, and a 2FA code if you use one
@@ -98,7 +98,7 @@ Send a `POST` like the one above. All four fields are needed, and any others are
 ## If no weight arrives
 
 1. Wait for as long as your plan takes, and check that the weight is in the Withings app
-2. In Settings, press **Manage connections** and look under **Scale** for when it was last used
+2. In Settings, press **Connections** and look under **Scale** for when it was last used
 3. If it says **Never used**, the request isn't getting through or is being refused. [Send a test weight](#send-a-test-weight-without-a-scale), and look at the activity for your Applet in IFTTT
 4. If it was used but nothing was saved, the weight, unit or time was refused. Compare what IFTTT sent with [what Macronaut takes](#send-weights-from-something-else)
 
@@ -123,7 +123,7 @@ Macronaut still checks the username and code on every request.
 
 ## End a code
 
-1. In Settings, press **Manage connections**
+1. In Settings, press **Connections**
 2. Find it under **Scale** and press **End**. Macronaut says what it will no longer be able to do
 3. Press **End** again to confirm, or **Cancel** to keep it
 
