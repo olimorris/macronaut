@@ -1,81 +1,84 @@
+<!-- The navigation on a phone, and on a folding phone held upright. -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
-	import { connection } from '#lib/offline/connection.svelte.ts';
-	import BarcodeIcon from './BarcodeIcon.svelte';
-	import { dayOnScreen } from './day-on-screen.ts';
-	import { dayQuery, linksIn, type NavLink } from './navigation.ts';
+	import NavLinks from './NavLinks.svelte';
 
-	let { links, current }: { links: NavLink[]; current: string | null } = $props();
-
-	// From Today, "Add food" and "Scan" add to the day on screen.
-	const query = (link: NavLink) =>
-		link.takesDay && current === '/' ? dayQuery(dayOnScreen(page)) : '';
+	let { current }: { current: string | null } = $props();
 </script>
 
 <nav class="bottom-bar phone-only" aria-label="Main">
-	{#each linksIn(links, 'bottom-bar', current, connection.offline) as link (link.href)}
-		<!-- Built with `resolve`, then given its query. -->
-		<!-- eslint-disable svelte/no-navigation-without-resolve -->
-		<a
-			href={resolve(link.href as '/') + query(link)}
-			class={{ prominent: link.prominent }}
-			aria-current={link.href === current ? 'page' : undefined}
-		>
-			{#if link.icon === 'scan'}
-				<BarcodeIcon />
-			{/if}
-			{link.label}
-		</a>
-		<!-- eslint-enable svelte/no-navigation-without-resolve -->
-	{/each}
+	<NavLinks place="bottom-bar" {current} />
 </nav>
 
 <style>
 	.bottom-bar {
 		position: sticky;
 		bottom: 0;
-		display: flex;
-		align-items: center;
-		gap: var(--space-3);
-		padding: var(--space-3) var(--space-5)
-			max(var(--space-7), calc(var(--safe-bottom) + var(--space-2)));
+		z-index: 1;
+		display: grid;
+		grid-auto-columns: minmax(0, 1fr);
+		grid-auto-flow: column;
+		height: calc(var(--height-nav) + var(--safe-bottom));
+		padding: var(--space-1-5) var(--space-2) var(--safe-bottom);
 		border-top: 1px solid var(--color-line);
-		background: var(--color-bg);
-		font-size: var(--text-base);
+		background: var(--color-card);
 	}
 
-	/* The navigation column takes its place. */
+	/* The side strip takes its place. */
 	:global(:root:is([data-layout='column'], [data-layout='split'])) .bottom-bar {
 		display: none;
 	}
 
-	a {
-		flex: 1;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		gap: var(--space-2);
-		min-height: 3.25rem;
-		color: var(--color-quiet);
-		text-decoration: none;
-	}
+	.bottom-bar :global {
+		a {
+			position: relative;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: 3px;
+			border-radius: var(--radius-input-small);
+			color: var(--color-quiet);
+			font-size: var(--text-tiny);
+			font-weight: 600;
+			text-align: center;
+			text-decoration: none;
+		}
 
-	a:hover {
-		color: var(--color-text);
-	}
+		a .icon {
+			display: grid;
+		}
 
-	a[aria-current='page'] {
-		color: var(--color-accent);
-		font-weight: 600;
-	}
+		.scan,
+		.prominent {
+			color: var(--color-text);
+		}
 
-	a.prominent {
-		flex: 1.5;
-		border-radius: var(--radius-pill);
-		background: var(--color-accent);
-		color: var(--color-on-accent);
-		font-size: var(--text-large);
-		font-weight: 600;
+		a[aria-current='page'] {
+			color: var(--color-main);
+			font-weight: 700;
+		}
+
+		.off {
+			color: var(--color-quiet);
+			text-decoration: line-through;
+		}
+
+		/* Its button stands above the bar, with a gap around it. */
+		.prominent {
+			justify-content: flex-end;
+			padding-bottom: 5px;
+		}
+
+		.prominent .icon {
+			position: absolute;
+			top: -22px;
+			place-items: center;
+			width: 3.75rem;
+			height: 3.75rem;
+			border-radius: var(--radius-round);
+			background: var(--color-add);
+			box-shadow: 0 0 0 5px var(--color-card);
+			color: var(--color-onadd);
+		}
 	}
 </style>

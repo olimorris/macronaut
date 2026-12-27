@@ -1,15 +1,18 @@
 <script lang="ts">
 	import type { HTMLInputAttributes } from 'svelte/elements';
+	import Icon from './Icon.svelte';
 
 	type Props = Omit<HTMLInputAttributes, 'value'> & {
 		/**
-		 * `search` is the outlined box. `row` is a Settings row, with the value on the right.
-		 * `form` has its label above, for forms that are filled in and sent.
+		 * `search` is the round box. `row` has its label on the left, for a list of values such as
+		 * nutrients, where an empty one can have the placeholder "Unknown". `form` has its label above.
 		 */
 		variant: 'search' | 'row' | 'form';
 		/** Shown in a row or form. A search box only reads it to screen readers. */
 		label: string;
 		value?: string;
+		/** What a `row` is measured in, shown after its value. The label doesn't need to say it too. */
+		unit?: string;
 		/** Help shown under the label of a `form` field. */
 		hint?: string;
 		/** What's wrong with the value, shown under a `form` or `row` field and read out. */
@@ -18,7 +21,16 @@
 
 	const uid = $props.id();
 
-	let { variant, label, value = $bindable(''), hint, error, id = uid, ...rest }: Props = $props();
+	let {
+		variant,
+		label,
+		value = $bindable(''),
+		unit,
+		hint,
+		error,
+		id = uid,
+		...rest
+	}: Props = $props();
 
 	let describedBy = $derived(
 		[hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(' ') || undefined
@@ -26,7 +38,10 @@
 </script>
 
 <div class={['field', variant]}>
-	<label for={id} class={{ 'visually-hidden': variant === 'search' }}>{label}</label>
+	{#if variant === 'search'}<Icon name="search" size={20} />{/if}
+	<label for={id} class={{ 'visually-hidden': variant === 'search' }}>
+		{label}{#if unit}<span class="visually-hidden">, {unit}</span>{/if}
+	</label>
 	{#if hint}
 		<p id="{id}-hint" class="hint">{hint}</p>
 	{/if}
@@ -38,114 +53,140 @@
 		{id}
 		bind:value
 	/>
+	{#if unit}<span class="unit" aria-hidden="true">{unit}</span>{/if}
 	{#if variant !== 'search'}
 		<!-- Always here, because screen readers only announce changes to an alert they know about. -->
-		<div id="{id}-error" class="error" role="alert">{error}</div>
+		<div id="{id}-error" class="error" role="alert">
+			{#if error}<Icon name="warning" size={18} />{error}{/if}
+		</div>
 	{/if}
 </div>
 
 <style>
 	input {
 		min-width: 0;
-		background: var(--color-bg);
+		border: 1.5px solid var(--color-field);
+		background: var(--color-card);
 		color: var(--color-text);
+		font-size: var(--text-section);
 	}
 
 	input::placeholder {
 		color: var(--color-quiet);
+		opacity: 1;
+	}
+
+	input[aria-invalid] {
+		border: 2px solid var(--color-danger);
 	}
 
 	.search {
 		display: flex;
 		flex: 1;
+		align-items: center;
+		gap: var(--space-2);
 		min-width: 0;
+		min-height: var(--height-button);
+		padding: 0 var(--space-3-5);
+		border: 1.5px solid var(--color-field);
+		border-radius: var(--radius-button);
+		background: var(--color-card);
+		color: var(--color-quiet);
 	}
 
+	.search:focus-within {
+		outline: 3px solid var(--color-main);
+		outline-offset: 2px;
+	}
+
+	/* The box around it shows the focus. */
 	.search input {
 		flex: 1;
-		height: 3.5rem;
-		padding: 0 var(--space-4);
-		border: 2px solid var(--color-accent);
-		border-radius: var(--radius-large);
-		font-size: var(--text-large);
+		align-self: stretch;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		outline: 0;
 	}
 
 	.row {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
 		flex-wrap: wrap;
-		column-gap: var(--space-3);
+		gap: 0 var(--space-2);
+		min-height: var(--height-button);
+		padding: var(--space-1) 0;
 		border-bottom: 1px solid var(--color-line);
-		font-size: var(--text-large);
 	}
 
 	.row:last-child {
 		border-bottom: 0;
 	}
 
+	.row label {
+		flex: 1;
+		font-weight: 500;
+	}
+
 	.row input {
-		width: 6rem;
-		height: 3.25rem;
-		padding: 0;
-		border: 0;
+		width: 6.5rem;
+		height: var(--tap);
+		padding: 0 10px;
+		border-radius: var(--radius-input-small);
 		text-align: right;
 		font-weight: 600;
+	}
+
+	.row input::placeholder {
+		font-size: var(--text-label);
+		font-weight: 400;
+	}
+
+	.unit {
+		width: 1.875rem;
+		color: var(--color-quiet);
 	}
 
 	.form {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2);
+		gap: var(--space-1-5);
 	}
 
 	.form label {
-		font-size: var(--text-base);
+		font-size: var(--text-label);
 		font-weight: 600;
 	}
 
 	.form input {
-		height: 3.25rem;
-		padding: 0 var(--space-4);
-		border: 1px solid var(--color-quiet);
-		border-radius: var(--radius-medium);
-		font-size: var(--text-medium);
-	}
-
-	.form input[aria-invalid] {
-		border: 2px solid var(--color-text);
+		width: 100%;
+		height: var(--height-button);
+		padding: 0 var(--space-3-5);
+		border-radius: var(--radius-input);
 	}
 
 	.hint {
 		margin: 0;
 		color: var(--color-quiet);
-		font-size: var(--text-small);
-		line-height: 1.4;
+		font-size: var(--text-second);
 	}
 
 	.error {
-		font-size: var(--text-small);
+		display: flex;
+		align-items: center;
+		gap: var(--space-1-5);
+		color: var(--color-danger);
+		font-size: var(--text-label);
 		font-weight: 600;
-		line-height: 1.4;
 	}
 
 	.row .error {
+		justify-content: flex-end;
 		width: 100%;
-		padding-bottom: var(--space-2);
-		text-align: right;
+		padding: var(--space-1) 0 var(--space-2);
 	}
 
-	.form .error:empty,
-	.row .error:empty {
+	.error:not(:has(*)) {
 		display: none;
-	}
-
-	@media (min-width: 768px) {
-		:global(:where(:root:not([data-layout='split']))) .search input {
-			height: 3.25rem;
-			padding: 0 18px;
-			border-radius: var(--radius-medium);
-			font-size: var(--text-medium);
-		}
 	}
 </style>

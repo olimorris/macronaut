@@ -4,6 +4,7 @@
 	import { sendForm, UNREACHABLE } from '#lib/ui/forms.ts';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
+	import WarningBox from '#lib/ui/WarningBox.svelte';
 
 	let { data, form } = $props();
 
@@ -34,21 +35,22 @@
 <!-- Always here, so that screen readers announce a link that stops working. -->
 <div role="alert">
 	{#if outcome !== 'open'}
-		<p>{refusals[outcome]}</p>
-		{#if outcome !== 'unknown'}
-			<p>Ask the person who sent it for a new one.</p>
-		{/if}
+		<WarningBox title={refusals[outcome]}>
+			{#if outcome !== 'unknown'}
+				Ask the person who sent it for a new one.
+			{/if}
+		</WarningBox>
 	{/if}
 </div>
 
 {#if outcome !== 'open'}
-	<Button variant="outlined" size="large" href="/(auth)/sign-in">Go to sign in</Button>
+	<Button variant="soft" size="large" href="/(auth)/sign-in">Go to sign in</Button>
 {:else if data.signedInAs}
 	<p>
 		You're already signed in as {data.signedInAs}. This link is for someone who doesn't have an
 		account yet, and opening it hasn't used it up.
 	</p>
-	<Button variant="outlined" size="large" href="/">Go to Macronaut</Button>
+	<Button variant="soft" size="large" href="/">Go to Macronaut</Button>
 {:else}
 	<p>Create your account. You're signed in as soon as you have.</p>
 	<noscript><p>Turn on JavaScript to create your account.</p></noscript>
@@ -94,15 +96,10 @@
 	p {
 		margin: 0;
 		color: var(--color-quiet);
-		line-height: 1.45;
 		overflow-wrap: anywhere;
 	}
 
-	[role='alert'] p {
-		color: var(--color-text);
-	}
-
-	[role='alert']:not(:has(p)) {
+	[role='alert']:not(:has(*)) {
 		display: none;
 	}
 </style>

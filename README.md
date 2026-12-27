@@ -66,7 +66,7 @@ Step on a Withings scale and IFTTT can send the weight to Macronaut for you. Any
 
 ## Scan barcodes
 
-Press Scan on Today (or on Add food), point your phone at a packet, and press Add. You can type the barcode instead. The camera needs HTTPS.
+Press Scan at the bottom of the screen on a phone, or on Add food, point your phone at a packet, and press Add. You can type the barcode instead. The camera needs HTTPS.
 
 If you've logged the food before, the amount starts at what you last had. Pick the meal at the top of the screen, and it stays picked for the next packets. The scan screen stays open after Add, so just point at the next packet. It lists what you've added, each with Undo, and Done takes you back to the day.
 

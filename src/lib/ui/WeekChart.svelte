@@ -77,8 +77,7 @@
 	}
 
 	h2 {
-		font-family: var(--font-display);
-		font-weight: 600;
+		font-weight: 700;
 		font-size: var(--text-logo);
 	}
 
@@ -104,8 +103,7 @@
 
 	.bar {
 		border-radius: 6px;
-		/* Mixed from two tokens, so it follows the theme. */
-		background-color: color-mix(in srgb, var(--color-quiet) 35%, var(--color-line));
+		background-color: var(--color-bar);
 	}
 
 	.today {

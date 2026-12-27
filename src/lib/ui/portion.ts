@@ -28,10 +28,14 @@ export const kcal = (value: number | null) =>
 /** Such as "200 g". */
 export const quantity = (amount: number, unit: 'g' | 'ml') => `${fine(amount)} ${unit}`;
 
+/** Drops what computers get wrong in the last places: 78.4 / 0.1 isn't quite 784. */
+const exact = (value: number) => Number(value.toFixed(6));
+
 /** The next amount down in steps, tens unless told otherwise. It never reaches zero. */
 export function less(amount: number, step = 10) {
-	const down = Math.ceil(amount / step) * step - step;
+	const down = exact((Math.ceil(exact(amount / step)) - 1) * step);
 	return down > 0 ? down : amount;
 }
 
-export const more = (amount: number, step = 10) => Math.floor(amount / step) * step + step;
+export const more = (amount: number, step = 10) =>
+	exact((Math.floor(exact(amount / step)) + 1) * step);

@@ -64,7 +64,7 @@
 	.track {
 		height: 6px;
 		border-radius: var(--radius-pill);
-		background: var(--color-line);
+		background: var(--color-track);
 	}
 
 	.fill {

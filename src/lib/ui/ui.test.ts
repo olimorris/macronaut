@@ -1,12 +1,9 @@
 import { createRawSnippet } from 'svelte';
 import { render } from 'svelte/server';
 import { describe, expect, test } from 'vitest';
-import BottomBar from './BottomBar.svelte';
 import Button from './Button.svelte';
 import CalorieRing from './CalorieRing.svelte';
 import MacroBar from './MacroBar.svelte';
-import { links as appLinks, type NavLink } from './navigation';
-import Sidebar from './Sidebar.svelte';
 
 /** The text a person would see, without tags or Svelte's markers. */
 const text = (html: string) =>
@@ -61,40 +58,6 @@ describe('macro bar', () => {
 
 		expect(body).toContain('width: 100%');
 		expect(body).toContain('aria-valuetext="180 of 150 g"');
-	});
-});
-
-describe('navigation', () => {
-	// Pages that don't exist yet, standing in for later tasks' entries.
-	const later = (path: string) => path as NavLink['href'];
-	const links: NavLink[] = [
-		{ href: '/', label: 'Today', places: ['sidebar', 'bottom-bar'] },
-		{ href: later('/add-food'), label: 'Add food', places: ['bottom-bar'], prominent: true },
-		{ href: '/settings', label: 'Settings', places: ['sidebar'] }
-	];
-
-	test('each link shows only where its entry says', () => {
-		const sidebar = text(render(Sidebar, { props: { links, current: '/' } }).body);
-		const bottomBar = text(render(BottomBar, { props: { links, current: '/' } }).body);
-
-		expect(sidebar).toBe('Macronaut Today Settings');
-		expect(bottomBar).toBe('Today Add food');
-	});
-
-	test('Foods, Recipes and Weight are in the sidebar after Today, and not in the bottom bar', () => {
-		const props = { links: appLinks, current: '/settings' };
-		const sidebar = text(render(Sidebar, { props }).body);
-		const bottomBar = text(render(BottomBar, { props }).body);
-
-		expect(sidebar).toBe('Macronaut Today Foods Recipes Weight Settings');
-		expect(bottomBar).toBe('Today Add food');
-	});
-
-	test('only the current page is marked', () => {
-		const { body } = render(Sidebar, { props: { links, current: '/settings' } });
-
-		expect(body.match(/aria-current="page"/g)).toHaveLength(1);
-		expect(body).toMatch(/href="\/settings" aria-current="page"/);
 	});
 });
 

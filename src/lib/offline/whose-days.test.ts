@@ -91,6 +91,8 @@ test("after Ann, Bob sees only his own, even if Ann's session was replaced", asy
 	// The cookie changes hands with nobody signing out, which the app itself never does.
 	await takeSessionOf('Bob');
 	const update = site.hold('/api/days');
+	// On a busy machine the page can ask twice, and the second answer would arrive first.
+	const again = site.hold('/api/days');
 	await open();
 	await see('Bob bagel');
 	await update.answered;
@@ -98,6 +100,7 @@ test("after Ann, Bob sees only his own, even if Ann's session was replaced", asy
 	expect(await kept()).toMatchObject({ owner: { account: String(bob) } });
 	expect((await kept()).days).toBeUndefined();
 	update.release();
+	again.release();
 	await saved();
 
 	await site.set('stopped');

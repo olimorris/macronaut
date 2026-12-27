@@ -1,52 +1,44 @@
 import type { PageRouteId } from '$app/types';
+import type { page } from '$app/state';
+import { dayOnScreen } from './day-on-screen.ts';
+import type { IconName } from './Icon.svelte';
 
 export interface NavLink {
 	href: PageRouteId;
 	label: string;
-	/** Where the link shows. */
-	/** "column" is the navigation column of a folding phone, whose links need an `icon`. */
-	places: ('sidebar' | 'bottom-bar' | 'column')[];
-	icon?: 'today' | 'add' | 'scan';
-	/** The filled style in the middle of the bottom bar, as for "Add food" in the mockups. */
+	icon: IconName;
+	/** The coral button. */
 	prominent?: boolean;
 	/** Its address gets the day on screen, to add to. */
 	takesDay?: boolean;
-	/** The only page it shows on. */
-	onlyOn?: PageRouteId;
-	/** It's hidden without a connection. */
+	/** It can't be opened without a connection. */
 	online?: boolean;
 }
 
-/** On a phone, Settings is reached from the header button, not the bottom bar. */
-export const settingsLink: NavLink = { href: '/settings', label: 'Settings', places: ['sidebar'] };
+/** `column` is the side strip of a folding phone, which only has room for icons. */
+export type Place = 'sidebar' | 'bottom-bar' | 'column';
 
-/** Every navigation link, in the order shown. */
-export const links: NavLink[] = [
-	{ href: '/', label: 'Today', places: ['sidebar', 'bottom-bar', 'column'], icon: 'today' },
-	{ href: '/foods', label: 'Foods', places: ['sidebar'] },
-	{ href: '/recipes', label: 'Recipes', places: ['sidebar'] },
-	{ href: '/weight', label: 'Weight', places: ['sidebar'] },
-	{
-		href: '/add',
-		label: 'Add food',
-		places: ['bottom-bar', 'column'],
-		prominent: true,
-		icon: 'add',
-		takesDay: true
-	},
-	{
-		href: '/scan',
-		label: 'Scan',
-		places: ['bottom-bar', 'column'],
-		icon: 'scan',
-		takesDay: true,
-		onlyOn: '/',
-		online: true
-	},
-	settingsLink
-];
+export const settingsLink: NavLink = { href: '/settings', label: 'Settings', icon: 'settings' };
 
-/** Pages whose mockup has no bottom bar. */
+/** Every navigation link. */
+const links = {
+	today: { href: '/', label: 'Today', icon: 'today' },
+	foods: { href: '/foods', label: 'Foods', icon: 'foods' },
+	recipes: { href: '/recipes', label: 'Recipes', icon: 'recipes' },
+	weight: { href: '/weight', label: 'Weight', icon: 'weight' },
+	add: { href: '/add', label: 'Add food', icon: 'plus', prominent: true, takesDay: true },
+	scan: { href: '/scan', label: 'Scan', icon: 'scan', takesDay: true, online: true },
+	settings: settingsLink
+} satisfies Record<string, NavLink>;
+
+/** The links in each place, in the order shown. */
+const places: Record<Place, (keyof typeof links)[]> = {
+	'bottom-bar': ['today', 'foods', 'add', 'scan', 'settings'],
+	column: ['today', 'scan', 'add'],
+	sidebar: ['add', 'today', 'foods', 'recipes', 'weight', 'settings']
+};
+
+/** Pages without the bottom bar, as they have their own way back. */
 export const pagesWithoutBottomBar: PageRouteId[] = [
 	'/add',
 	'/foods/new',
@@ -58,24 +50,27 @@ export const pagesWithoutBottomBar: PageRouteId[] = [
 	'/recipes/[id]',
 	'/recipes/[id]/edit',
 	'/scan',
-	'/settings',
 	'/today/entry/[id]',
 	'/weight/[id]'
 ];
 
-/** The links that show in a place, on the current page. */
-export const linksIn = (
-	links: NavLink[],
-	place: NavLink['places'][number],
-	current: string | null,
-	offline: boolean
-) =>
-	links.filter(
-		(link) =>
-			link.places.includes(place) &&
-			(!link.onlyOn || link.onlyOn === current) &&
-			!(link.online && offline)
-	);
+/** The screens that show a day, which "Add food" and "Scan" add to. */
+const DAY_SCREENS = ['/', '/add', '/scan'];
 
-/** The query that makes "Add food" or "Scan" add to the day on screen, given that day. */
-export const dayQuery = (day: string | null | undefined) => (day ? (`?day=${day}` as const) : '');
+/** A place's links, as they are on the current page. */
+export const linksIn = (
+	place: Place,
+	{ current, offline, page: open }: { current: string | null; offline: boolean; page: typeof page }
+) =>
+	places[place].map((name) => {
+		const link: NavLink = links[name];
+		const day = link.takesDay && DAY_SCREENS.some((id) => id === current) && dayOnScreen(open);
+		return {
+			...link,
+			/** Put after its address. */
+			query: day ? `?day=${day}` : '',
+			current: link.href === current,
+			/** True when it needs the connection that isn't there. */
+			off: Boolean(link.online && offline)
+		};
+	});

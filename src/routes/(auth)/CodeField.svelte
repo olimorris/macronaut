@@ -42,7 +42,7 @@
 		{autofocus}
 		required
 	/>
-	<Button variant="outlined" onclick={switchKind}>
+	<Button variant="soft" onclick={switchKind}>
 		{recovery ? 'Use your authenticator app' : 'Use a recovery code'}
 	</Button>
 </div>

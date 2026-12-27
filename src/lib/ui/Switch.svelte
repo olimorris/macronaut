@@ -1,3 +1,4 @@
+<!-- A segmented control: one of a few. -->
 <script lang="ts" generics="Value extends string">
 	interface Option {
 		value: Value;
@@ -43,11 +44,12 @@
 
 <style>
 	.switch {
+		--gap: 3px;
+
 		display: flex;
-		gap: var(--space-1);
-		padding: var(--space-1);
-		border-radius: var(--radius-large);
-		background: var(--color-soft);
+		padding: var(--gap);
+		border-radius: var(--radius-tile);
+		background: var(--color-track);
 	}
 
 	label {
@@ -55,11 +57,13 @@
 		flex: 1;
 		display: grid;
 		place-items: center;
-		min-height: 3rem;
-		border-radius: var(--radius-small);
-		color: var(--color-quiet);
-		font-size: var(--text-base);
-		font-weight: 600;
+		min-width: 0;
+		min-height: var(--tap);
+		padding: 0 var(--space-1);
+		border: 2px solid transparent;
+		border-radius: calc(var(--radius-tile) - var(--gap));
+		font-size: var(--text-label);
+		font-weight: 500;
 		text-align: center;
 		cursor: pointer;
 	}
@@ -68,18 +72,22 @@
 	input {
 		position: absolute;
 		inset: 0;
+		width: 100%;
+		height: 100%;
 		margin: 0;
 		opacity: 0;
 		cursor: pointer;
 	}
 
 	label:has(input:checked) {
-		background: var(--color-accent);
-		color: var(--color-on-accent);
+		border-color: var(--color-main);
+		background: var(--color-card);
+		color: var(--color-main);
+		font-weight: 700;
 	}
 
 	label:has(input:focus-visible) {
-		outline: 2px solid var(--color-accent);
+		outline: 3px solid var(--color-main);
 		outline-offset: 2px;
 	}
 </style>

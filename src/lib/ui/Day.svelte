@@ -406,8 +406,7 @@
 
 <style>
 	h2 {
-		font-family: var(--font-display);
-		font-weight: 600;
+		font-weight: 700;
 	}
 
 	.day {
@@ -455,7 +454,6 @@
 
 	.meal h2,
 	.meal .title {
-		font-family: var(--font-body);
 		font-size: var(--text-large);
 		font-weight: 600;
 	}
@@ -555,7 +553,7 @@
 		border-radius: var(--radius-small);
 		background: var(--color-bg);
 		color: var(--color-text);
-		font: inherit;
+		font-size: var(--text-medium);
 	}
 
 	.empty {
@@ -750,8 +748,6 @@
 		}
 
 		.head {
-			--color-step: var(--color-bg);
-
 			display: flex;
 			flex-direction: column;
 			grid-area: 1 / 1;

@@ -1,36 +1,48 @@
 <script lang="ts">
+	import Card from '#lib/ui/Card.svelte';
 	import Logo from '#lib/ui/Logo.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 
 	let { children } = $props();
 </script>
 
-<div class="card">
+<div class="page">
 	<Logo />
-	{@render children()}
+	<Card class="content">{@render children()}</Card>
 </div>
 
 <Notice />
 
 <style>
-	.card {
+	.page {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-6);
+		gap: var(--gap-sections);
 		width: 100%;
-		max-width: 24rem;
+		max-width: 26rem;
 		margin: 0 auto;
 	}
 
-	.card :global(form) {
+	.page :global(.content) {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-5);
+		gap: var(--space-4);
+		padding: var(--space-4) var(--space-4) var(--space-5);
+	}
+
+	.page :global(form) {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-4);
 	}
 
 	@media (min-width: 768px) {
-		.card {
+		:global(:where(:root:not([data-layout='split']))) .page {
 			margin: auto;
+		}
+
+		:global(:where(:root:not([data-layout='split']))) .page :global(.content) {
+			padding: var(--space-5) var(--space-5) var(--space-7);
 		}
 	}
 </style>
