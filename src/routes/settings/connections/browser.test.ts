@@ -151,6 +151,36 @@ test('a mistake keeps all but the password, and a key made is gone after coming 
 	expect(db.select().from(keys).all()).toHaveLength(1);
 });
 
+test.each([
+	['key', 'new-key', keys],
+	['weight code', 'new-scale', weightCodes]
+])(
+	'a page the browser brings back hides the old %s, and shows the next',
+	async (name, at, table) => {
+		const make = async () => {
+			await page.type('input[name="name"]', 'Mine');
+			await page.type('input[name="password"]', PASSWORD);
+			await press('.foot button');
+			await see(`Your new ${name}`);
+			return page.$eval('pre', (pre) => pre.innerText);
+		};
+		await open(`${LIST}/${at}`);
+		const first = await make();
+
+		// What leaving does. Whether the page is then kept is up to the browser.
+		await page.evaluate(() =>
+			dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))
+		);
+		await page.waitForSelector('input[name="name"]');
+		expect(await page.content()).not.toContain(first);
+
+		const second = await make();
+		expect(second).toMatch(/^macronaut_/);
+		expect(second).not.toBe(first);
+		expect(db.select().from(table).all()).toHaveLength(2);
+	}
+);
+
 test('Refuse and Allow stay in view, and no page crosses the fold or is cut off', async () => {
 	addAll();
 	const session = await page.createCDPSession();

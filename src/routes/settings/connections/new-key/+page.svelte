@@ -9,9 +9,9 @@
 
 	let { data, form } = $props();
 
-	// Browsers can keep a page they've left and show it again on the way back.
-	let left = $state(false);
-	let made = $derived(left ? undefined : form?.made);
+	/** The one shown when the page was left. Browsers can bring a page back as it was. */
+	let left = $state<string>();
+	let made = $derived(form?.made?.id === left ? undefined : form?.made);
 	let failed = $derived(form?.problems && form);
 
 	const address = installAddress(() => data);
@@ -23,7 +23,7 @@
 	<title>{made ? 'Your new key' : 'Make a key'} - Macronaut</title>
 </svelte:head>
 
-<svelte:window onpagehide={() => flushSync(() => (left = true))} />
+<svelte:window onpagehide={() => flushSync(() => (left = form?.made?.id))} />
 
 {#if made && setup}
 	<Made title="Your new key" name={made.name} label="Key" token={made.token} copy="Copy key">
