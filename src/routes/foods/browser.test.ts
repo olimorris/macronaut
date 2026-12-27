@@ -406,6 +406,22 @@ test.each([
 	expect(await page.evaluate(() => (window as { same?: boolean }).same)).toBe(true);
 });
 
+test('a meal deleted after resting on Close is not in the list', async () => {
+	await open(`/meals/${usual()}`);
+	// Resting on a link loads where it goes, which is where deleting goes too.
+	const loaded = page.waitForResponse(
+		(response) => new URL(response.url()).pathname === '/foods/__data.json'
+	);
+	await page.hover('[aria-label="Close"]');
+	await (await loaded).text();
+
+	await button('Delete meal');
+	await at('/foods?show=meals');
+	await see('Deleted Usual breakfast');
+
+	await gone('2 items, 70 kcal');
+});
+
 test('Undo says so when it is refused, and when the server cannot be reached', async () => {
 	await open(`/meals/${usual()}`);
 	await button('Delete meal');

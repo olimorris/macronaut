@@ -15,9 +15,10 @@
 		const { back, saved } = data;
 		removing = true;
 		try {
-			// The server made the address.
+			// Everything is asked for again: resting on Close may have loaded the list already, with the
+			// meal still in it. The server made the address.
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
-			await deleteSavedMeal(saved, () => goto(back));
+			await deleteSavedMeal(saved, () => goto(back, { refreshAll: true }));
 		} finally {
 			removing = false;
 		}
