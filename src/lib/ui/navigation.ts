@@ -24,7 +24,6 @@ export const settingsLink: NavLink = { href: '/settings', label: 'Settings', ico
 const links = {
 	today: { href: '/', label: 'Today', icon: 'today' },
 	foods: { href: '/foods', label: 'Foods', icon: 'foods' },
-	recipes: { href: '/recipes', label: 'Recipes', icon: 'recipes' },
 	weight: { href: '/weight', label: 'Weight', icon: 'weight' },
 	add: { href: '/add', label: 'Add food', icon: 'plus', prominent: true, takesDay: true },
 	scan: { href: '/scan', label: 'Scan', icon: 'scan', takesDay: true, online: true },
@@ -35,7 +34,7 @@ const links = {
 const places: Record<Place, (keyof typeof links)[]> = {
 	'bottom-bar': ['today', 'foods', 'add', 'scan', 'settings'],
 	column: ['today', 'scan', 'add'],
-	sidebar: ['add', 'today', 'foods', 'recipes', 'weight', 'settings']
+	sidebar: ['add', 'today', 'foods', 'weight', 'settings']
 };
 
 /** Pages without the bottom bar, as they have their own way back. */
@@ -43,6 +42,7 @@ export const pagesWithoutBottomBar: PageRouteId[] = [
 	'/add',
 	'/foods/new',
 	'/foods/[source]/[id]',
+	// Only without a connection, when saved meals can still be logged there.
 	'/meals',
 	'/meals/new',
 	'/meals/[id]',

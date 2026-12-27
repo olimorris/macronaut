@@ -148,13 +148,16 @@ test('a barcode nobody has: scan again, type its calories, or create it', async 
 	await new Promise((done) => setTimeout(done, 2500));
 	await show(page, NOBODY_HAS);
 	await press(button('Create a food'));
-	await page.waitForSelector('.sheet input[name="barcode"]');
+	await page.waitForSelector('.food-form input[name="barcode"]');
 	expect(
-		await page.$eval('.sheet input[name="barcode"]', (input) => (input as HTMLInputElement).value)
+		await page.$eval(
+			'.food-form input[name="barcode"]',
+			(input) => (input as HTMLInputElement).value
+		)
 	).toBe(NOBODY_HAS);
-	await page.type('.sheet input[name="name"]', 'Soup');
-	await page.type('.sheet input[name="calories"]', '40');
-	await press(button('Save food'));
+	await page.type('.food-form input[name="name"]', 'Soup');
+	await page.type('.food-form input[name="calories"]', '40');
+	await press('.food-form ::-p-aria([name="Save food"][role="button"])');
 	expect(await amount()).toBe('100');
 	await add('dinner');
 	expect(await list()).toEqual(['Soup\n100 g, 40 kcal', 'Typed-in calories\n120 kcal']);

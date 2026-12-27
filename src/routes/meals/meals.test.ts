@@ -19,8 +19,8 @@ import { foodSources } from '#lib/server/foods/sources.ts';
 import { addLogEntry, entriesForDay, updateEntry } from '#lib/server/log/entries.ts';
 import { listMeals, type SavedMeal } from '#lib/server/meals/index.ts';
 import { actions as addActions } from '../add/+page.server.ts';
+import { load as loadList } from '../foods/+page.server.ts';
 import { actions as editActions, load as loadEdit } from './[id]/+page.server.ts';
-import { load as loadList } from './+page.server.ts';
 import { actions as newActions, load as loadNew } from './new/+page.server.ts';
 import NewPage from './new/+page.svelte';
 import { typedFrom } from './typed.ts';
@@ -289,7 +289,7 @@ describe('making and changing a meal', () => {
 	test('can be renamed, have its items changed, and be deleted', async () => {
 		const saved = await made([food('cofid', rice, 100), typed()]);
 
-		expect(await change(saved.id, [food('cofid', rice, 250)], 'Rice')).toMatch(/^\/meals\?/);
+		expect(await change(saved.id, [food('cofid', rice, 250)], 'Rice')).toBe('/foods?show=meals');
 		expect(listMeals(db, ann)).toMatchObject([
 			{ name: 'Rice', items: [{ kind: 'food', amount: 250 }] }
 		]);
@@ -297,6 +297,30 @@ describe('making and changing a meal', () => {
 		await remove(saved.id);
 		expect(listMeals(db, ann)).toEqual([]);
 		expect(db.select().from(savedMealItems).all()).toEqual([]);
+	});
+
+	test.each([
+		['Foods', '', '/foods?show=meals'],
+		['Add food', 'day=2026-12-20&meal=lunch', '/add?day=2026-12-20&meal=lunch'],
+		['Add food, before it has picked a meal', `day=${TODAY}`, `/add?day=${TODAY}`],
+		['"Save as a meal" on Today', `day=${TODAY}&meal=lunch&from=today`, '/'],
+		['"Save as a meal" on another day', 'day=2026-12-20&meal=lunch&from=today', '/?day=2026-12-20']
+	])('opened from %s, closing, saving and deleting go back there', async (_, query, back) => {
+		const at = (path: string, params = {}, fields?: [string, string][]) =>
+			event(ann, `${path}${path.includes('?') ? '&' : '?'}${query}`, params, fields);
+		const data = (await loadNew(at('/meals/new'))) as { back: string; keep: string };
+		expect(data.back).toBe(back);
+		const { body } = render(NewPage, { props: { data: data as never, form: null } });
+		expect(body).toContain(`href="${back.replaceAll('&', '&amp;')}" class="button round`);
+		// The form keeps where to go in its own address.
+		expect(new URLSearchParams(data.keep).toString()).toBe(query);
+
+		const fields = form('Usual', [typed()]);
+		expect(await thrown(() => newActions.default(at('/meals/new', {}, fields)))).toBe(back);
+		const params = { id: `${listMeals(db, ann)[0].id}` };
+		const path = `/meals/${params.id}`;
+		expect(await thrown(() => editActions.save(at(`${path}?/save`, params, fields)))).toBe(back);
+		expect(await thrown(() => editActions.delete(at(`${path}?/delete`, params, [])))).toBe(back);
 	});
 
 	test('from Today it is filled with the entries, which do not change', async () => {
@@ -404,7 +428,7 @@ describe("another person's meal", () => {
 		const saved = await made([typed()]);
 		const before = listMeals(db, ann);
 
-		expect(await loadList(event(ben, '/meals'))).toMatchObject({ meals: [] });
+		expect(await loadList(event(ben, '/foods'))).toMatchObject({ meals: [] });
 		expect(await thrown(() => loadEdit(event(ben, '/meals/1', { id: `${saved.id}` })))).toBe(404);
 		expect(await log(tap(saved), ben)).toMatchObject({ status: 400 });
 		expect(await change(saved.id, [typed()], 'Mine', ben)).toBe(404);

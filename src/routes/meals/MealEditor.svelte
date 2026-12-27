@@ -1,10 +1,12 @@
 <!-- Names a saved meal and says what's in it. Nothing is stored until "Save meal". -->
 <script lang="ts">
 	import { untrack, type Snippet } from 'svelte';
+	import type { PageRouteId } from '$app/types';
 	import type { FoodResult } from '#lib/server/foods/search.ts';
 	import type { Item, TypedItem } from '#lib/server/meals/index.ts';
 	import AmountPanel from '#lib/ui/AmountPanel.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import Card from '#lib/ui/Card.svelte';
 	import ChevronIcon from '#lib/ui/ChevronIcon.svelte';
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
 	import DirectEntry from '#lib/ui/DirectEntry.svelte';
@@ -17,6 +19,7 @@
 	import { forAmount, kcal, quantity } from '#lib/ui/portion.ts';
 	import type { Fields } from '#lib/ui/sender.ts';
 	import TextField from '#lib/ui/TextField.svelte';
+	import WarningBox from '#lib/ui/WarningBox.svelte';
 	import { startFields, typedFrom } from './typed.ts';
 
 	interface Props {
@@ -42,6 +45,9 @@
 		message,
 		children
 	}: Props = $props();
+
+	/** Its address, and what's put after it. */
+	let [place, search] = $derived(back.split(/(?=\?)/));
 
 	// The page makes this again for another meal, so these only need the first values.
 	let name = $state(untrack(() => first));
@@ -128,8 +134,9 @@
 	<div class="screen">
 		<PageHeader {title}>
 			{#snippet actions()}
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-				<a class="round" href={back} aria-label="Close"><CloseIcon /></a>
+				<Button variant="round" label="Close" href={place as PageRouteId} query={search}>
+					<CloseIcon />
+				</Button>
 			{/snippet}
 		</PageHeader>
 
@@ -145,24 +152,32 @@
 		</form>
 
 		<section aria-label="Items">
+			<h2>What's in it</h2>
 			{#if items.length === 0}
 				<p>Nothing in this meal yet.</p>
-			{/if}
-			<div>
-				{#each items as { key, item } (key)}
-					<ListRow title={itemName(item)} detail={detail(item)} onclick={() => change(key, item)}>
-						{#snippet end()}
-							<Button
-								variant="round"
-								label="Remove {itemName(item)}"
-								onclick={() => (items = items.filter((other) => other.key !== key))}
+			{:else}
+				<Card as="ul" rows>
+					{#each items as { key, item } (key)}
+						<li>
+							<ListRow
+								title={itemName(item)}
+								detail={detail(item)}
+								onclick={() => change(key, item)}
 							>
-								<CloseIcon />
-							</Button>
-						{/snippet}
-					</ListRow>
-				{/each}
-			</div>
+								{#snippet end()}
+									<Button
+										variant="round"
+										label="Remove {itemName(item)}"
+										onclick={() => (items = items.filter((other) => other.key !== key))}
+									>
+										<CloseIcon />
+									</Button>
+								{/snippet}
+							</ListRow>
+						</li>
+					{/each}
+				</Card>
+			{/if}
 			<div class="ways">
 				<Button variant="outlined" size="large" onclick={() => (open = { view: 'search' })}>
 					Add a food
@@ -173,22 +188,23 @@
 			</div>
 		</section>
 
-		<p role="alert">{message}</p>
+		{#if message}<WarningBox role="alert" title="Not saved yet">{message}</WarningBox>{/if}
 		<Button type="submit" size="large" form="meal" disabled={broken}>Save meal</Button>
 		{@render children?.()}
 	</div>
 {:else}
 	<div class="screen">
 		<!-- Focused, because what had the focus has gone. -->
-		<button
-			type="button"
-			class="round"
-			aria-label="Back to the meal"
-			onclick={() => (open = null)}
-			{@attach (button) => button.focus()}
-		>
-			<ChevronIcon direction="left" />
-		</button>
+		<div class="back">
+			<Button
+				variant="round"
+				label="Back to the meal"
+				onclick={() => (open = null)}
+				{@attach (button: HTMLElement) => button.focus()}
+			>
+				<ChevronIcon direction="left" size={22} />
+			</Button>
+		</div>
 		{#if open.view === 'search'}
 			<FoodSearch bind:query onpick={(food) => (open = { view: 'amount', food })} />
 		{:else if open.view === 'amount'}
@@ -218,7 +234,7 @@
 	.screen {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-5);
+		gap: var(--gap-sections);
 		width: 100%;
 		max-width: 32rem;
 	}
@@ -226,23 +242,12 @@
 	section {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-3);
+		gap: var(--gap-cards);
 	}
 
 	p {
 		margin: 0;
 		color: var(--color-quiet);
-		font-size: var(--text-base);
-		line-height: 1.4;
-	}
-
-	p[role='alert'] {
-		color: var(--color-text);
-		font-weight: 600;
-	}
-
-	p[role='alert']:empty {
-		display: none;
 	}
 
 	.ways {
@@ -254,16 +259,17 @@
 		flex: 1;
 	}
 
-	.round {
-		display: grid;
-		flex: none;
-		place-items: center;
-		width: var(--tap);
-		height: var(--tap);
-		padding: 0;
-		border: 0;
-		border-radius: var(--radius-pill);
-		background: var(--color-soft);
-		color: var(--color-text);
+	/* The icon lines up with the page's edge, not the space around it that can be tapped. */
+	.back {
+		margin: 0 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-2));
+	}
+
+	:global(:root[data-layout]) .screen {
+		max-width: none;
+	}
+
+	/* Open on its side, it stays left of the fold. */
+	:global(:root[data-layout='split']) .screen {
+		max-width: calc(50vw - var(--page-pad-left) - var(--page-side));
 	}
 </style>

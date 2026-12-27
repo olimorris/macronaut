@@ -1,11 +1,15 @@
-<!-- The saved meals, online and offline. Offline they can be added, and not changed. -->
+<!--
+	The saved meals on this device, to log without a connection. With one, they're in Foods and Add
+	food.
+-->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import { goto, invalidateAll } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { connection } from '#lib/offline/connection.svelte.ts';
 	import type { MealToLog } from '#lib/server/meals/index.ts';
 	import Button from './Button.svelte';
+	import Card from './Card.svelte';
 	import CloseIcon from './CloseIcon.svelte';
 	import ListRow from './ListRow.svelte';
 	import { addToLog } from './log.svelte.ts';
@@ -23,13 +27,11 @@
 		meal: Meal | null;
 		/** Null if none are saved on this device. */
 		meals: MealToLog[] | null;
-		/** Shown without the server, from what's saved. */
-		saved?: boolean;
+		/** Always so, as this only shows without the server. */
+		saved?: true;
 	}
 
-	let { account, day, today, meal: asked, meals, saved = false }: Props = $props();
-
-	let offline = $derived(saved || connection.offline);
+	let { account, day, today, meal: asked, meals }: Props = $props();
 
 	/** Null until the device has picked one, unless the address says. */
 	let meal = $state<Meal | null>(untrack(() => asked));
@@ -53,7 +55,7 @@
 		return `${count}, ${kcal(calories.value)}${calories.incomplete ? ', incomplete' : ''}`;
 	}
 
-	async function add({ id, name, itemIds, broken, toLog }: MealToLog) {
+	async function add({ id, name, itemIds, toLog }: MealToLog) {
 		adding = id;
 		const added = await addToLog({
 			action: 'saved',
@@ -66,16 +68,12 @@
 				...itemIds.map((item): [string, string] => ['from', `${item}`])
 			],
 			count: itemIds.length,
-			// The server says why a meal with a missing food can't be added.
-			items: broken ? undefined : toLog
+			items: toLog
 		});
 		if (added) {
 			// Back to Today, which shows the entries and offers to undo them.
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
 			await goto(day === today ? resolve('/') : `${resolve('/')}?day=${day}`);
-		} else if (!connection.offline) {
-			// The meal may have changed since the list was read.
-			await invalidateAll();
 		}
 		adding = null;
 	}
@@ -88,65 +86,45 @@
 <div class="screen">
 	<PageHeader title="Saved meals">
 		{#snippet actions()}
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-			<a class="close" href="{resolve('/add')}{query}" aria-label="Close"><CloseIcon /></a>
+			<Button variant="round" label="Close" href="/add" {query}><CloseIcon /></Button>
 		{/snippet}
 	</PageHeader>
 
-	{#if offline}
-		<p>Creating and changing saved meals needs a connection.</p>
-	{/if}
+	<p>Creating and changing saved meals needs a connection.</p>
 
 	{#if !meals}
 		<p>None are saved on this device yet. Open Macronaut once with a connection.</p>
 	{:else if meals.length === 0}
 		<p>Meals you save will show here, to add in one tap.</p>
 	{:else}
-		<div>
-			{#if meal}
-				<p>
-					Adding to {MEAL_LABELS[meal].toLowerCase()}.{offline ? '' : ' Tap a name to edit it.'}
-				</p>
-			{/if}
+		{#if meal}<p>Adding to {MEAL_LABELS[meal].toLowerCase()}.</p>{/if}
+		<Card as="ul" rows>
 			{#each meals as one (one.id)}
-				<!-- eslint-disable svelte/no-navigation-without-resolve -->
-				<ListRow
-					title={one.name}
-					detail={detail(one)}
-					onclick={offline
-						? undefined
-						: () => goto(resolve('/meals/[id]', { id: `${one.id}` }) + query)}
-				>
-					{#snippet end()}
-						<Button
-							variant="round"
-							tinted
-							label="Add {one.name}"
-							disabled={meal === null || adding !== null || (offline && one.broken)}
-							onclick={() => add(one)}
-						>
-							<PlusIcon />
-						</Button>
-					{/snippet}
-				</ListRow>
-				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+				<li>
+					<ListRow title={one.name} detail={detail(one)}>
+						{#snippet end()}
+							<Button
+								variant="round"
+								tinted
+								label="Add {one.name}"
+								disabled={meal === null || adding !== null || one.broken}
+								onclick={() => add(one)}
+							>
+								<PlusIcon />
+							</Button>
+						{/snippet}
+					</ListRow>
+				</li>
 			{/each}
-		</div>
-	{/if}
-
-	{#if !offline}
-		<div class="new">
-			<Button variant="outlined" size="large" href="/meals/new" {query}>New meal</Button>
-		</div>
+		</Card>
 	{/if}
 </div>
 
 <style>
 	.screen {
 		display: flex;
-		flex: 1;
 		flex-direction: column;
-		gap: var(--space-6);
+		gap: var(--gap-cards);
 		width: 100%;
 		max-width: 32rem;
 	}
@@ -154,28 +132,5 @@
 	p {
 		margin: 0;
 		color: var(--color-quiet);
-		font-size: var(--text-base);
-		line-height: 1.4;
-	}
-
-	.close {
-		display: grid;
-		place-items: center;
-		width: var(--tap);
-		height: var(--tap);
-		border-radius: var(--radius-pill);
-		color: var(--color-main);
-	}
-
-	.new {
-		display: flex;
-		flex-direction: column;
-		margin-top: auto;
-	}
-
-	@media (min-width: 768px) {
-		:global(:where(:root:not([data-layout='split']))) .new {
-			margin-top: 0;
-		}
 	}
 </style>

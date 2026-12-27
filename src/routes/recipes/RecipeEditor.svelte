@@ -1,10 +1,12 @@
 <!-- A recipe's name, ingredients and size. Nothing is stored until "Save recipe". -->
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import type { PageRouteId } from '$app/types';
 	import type { FoodResult } from '#lib/server/foods/search.ts';
 	import type { Recipe } from '#lib/server/recipes/index.ts';
 	import AmountPanel from '#lib/ui/AmountPanel.svelte';
 	import Button from '#lib/ui/Button.svelte';
+	import Card from '#lib/ui/Card.svelte';
 	import ChevronIcon from '#lib/ui/ChevronIcon.svelte';
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
 	import { foodName } from '#lib/ui/food-name.ts';
@@ -15,6 +17,7 @@
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import { forAmount, kcal, quantity } from '#lib/ui/portion.ts';
 	import TextField from '#lib/ui/TextField.svelte';
+	import WarningBox from '#lib/ui/WarningBox.svelte';
 
 	interface Props {
 		title: string;
@@ -27,6 +30,9 @@
 	}
 
 	let { title, recipe, back, message }: Props = $props();
+
+	/** Its address, and what's put after it. */
+	let [place, search] = $derived(back.split(/(?=\?)/));
 
 	// The page makes this again for another recipe, so these only need the first values.
 	const first = untrack(() => recipe);
@@ -69,8 +75,9 @@
 	<div class="screen">
 		<PageHeader {title}>
 			{#snippet actions()}
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-				<a class="round" href={back} aria-label="Close"><CloseIcon /></a>
+				<Button variant="round" label="Close" href={place as PageRouteId} query={search}>
+					<CloseIcon />
+				</Button>
 			{/snippet}
 		</PageHeader>
 
@@ -106,49 +113,53 @@
 			<h2 id="ingredients">Ingredients</h2>
 			{#if ingredients.length === 0}
 				<p>No ingredients yet.</p>
-			{/if}
-			<div>
-				{#each ingredients as { key, food, amount } (key)}
-					{const what = $derived(food ? foodName(food) : 'A food that no longer exists')}
-					<ListRow
-						title={what}
-						detail={food
-							? `${quantity(amount, food.per)}, ${kcal(forAmount(food.calories, amount))}`
-							: 'Remove it to save the recipe'}
-						onclick={food ? () => (open = { view: 'amount', food, at: key }) : undefined}
-					>
-						{#snippet end()}
-							<Button
-								variant="round"
-								label="Remove {what}"
-								onclick={() => (ingredients = ingredients.filter((other) => other.key !== key))}
+			{:else}
+				<Card as="ul" rows>
+					{#each ingredients as { key, food, amount } (key)}
+						{const what = $derived(food ? foodName(food) : 'A food that no longer exists')}
+						<li>
+							<ListRow
+								title={what}
+								detail={food
+									? `${quantity(amount, food.per)}, ${kcal(forAmount(food.calories, amount))}`
+									: 'Remove it to save the recipe'}
+								onclick={food ? () => (open = { view: 'amount', food, at: key }) : undefined}
 							>
-								<CloseIcon />
-							</Button>
-						{/snippet}
-					</ListRow>
-				{/each}
-			</div>
+								{#snippet end()}
+									<Button
+										variant="round"
+										label="Remove {what}"
+										onclick={() => (ingredients = ingredients.filter((other) => other.key !== key))}
+									>
+										<CloseIcon />
+									</Button>
+								{/snippet}
+							</ListRow>
+						</li>
+					{/each}
+				</Card>
+			{/if}
 			<Button variant="outlined" size="large" onclick={() => (open = { view: 'search' })}>
 				Add an ingredient
 			</Button>
 		</section>
 
-		<p role="alert">{message}</p>
+		{#if message}<WarningBox role="alert" title="Not saved yet">{message}</WarningBox>{/if}
 		<Button type="submit" size="large" form="recipe" disabled={broken}>Save recipe</Button>
 	</div>
 {:else}
 	<div class="screen">
 		<!-- Focused, because what had the focus has gone. -->
-		<button
-			type="button"
-			class="round"
-			aria-label="Back to the recipe"
-			onclick={() => (open = null)}
-			{@attach (button) => button.focus()}
-		>
-			<ChevronIcon direction="left" />
-		</button>
+		<div class="back">
+			<Button
+				variant="round"
+				label="Back to the recipe"
+				onclick={() => (open = null)}
+				{@attach (button: HTMLElement) => button.focus()}
+			>
+				<ChevronIcon direction="left" size={22} />
+			</Button>
+		</div>
 		{#if open.view === 'search'}
 			<FoodSearch bind:query ingredientsOnly onpick={(food) => (open = { view: 'amount', food })} />
 		{:else}
@@ -164,11 +175,10 @@
 {/if}
 
 <style>
-	.screen,
-	form {
+	.screen {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-5);
+		gap: var(--gap-sections);
 		width: 100%;
 		max-width: 32rem;
 	}
@@ -176,40 +186,31 @@
 	section {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-3);
+		gap: var(--gap-cards);
 	}
 
-	h2 {
-		font-size: var(--text-large);
-		font-weight: 600;
+	form {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
 	}
 
 	p {
 		margin: 0;
 		color: var(--color-quiet);
-		font-size: var(--text-base);
-		line-height: 1.4;
 	}
 
-	p[role='alert'] {
-		color: var(--color-text);
-		font-weight: 600;
+	/* The icon lines up with the page's edge, not the space around it that can be tapped. */
+	.back {
+		margin: 0 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-2));
 	}
 
-	p[role='alert']:empty {
-		display: none;
+	:global(:root[data-layout]) .screen {
+		max-width: none;
 	}
 
-	.round {
-		display: grid;
-		flex: none;
-		place-items: center;
-		width: var(--tap);
-		height: var(--tap);
-		padding: 0;
-		border: 0;
-		border-radius: var(--radius-pill);
-		background: var(--color-soft);
-		color: var(--color-text);
+	/* Open on its side, it stays left of the fold. */
+	:global(:root[data-layout='split']) .screen {
+		max-width: calc(50vw - var(--page-pad-left) - var(--page-side));
 	}
 </style>

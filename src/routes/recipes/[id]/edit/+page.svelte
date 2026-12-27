@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import RecipeEditor from '../../RecipeEditor.svelte';
 
 	let { data, form } = $props();
@@ -14,7 +13,7 @@
 	<RecipeEditor
 		title="Edit recipe"
 		recipe={data.recipe}
-		back={resolve('/recipes/[id]', { id: String(data.recipe.id) })}
+		back="/recipes/{data.recipe.id}"
 		message={form?.message}
 	/>
 {/key}

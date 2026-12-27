@@ -175,7 +175,7 @@ test('pages that need the server say so', async () => {
 	expect(await text()).not.toContain('Create a food');
 	await reopen('/meals');
 	await see('Creating and changing saved meals needs a connection.');
-	expect(await text()).not.toContain('New meal');
+	expect(await page.$('a[href^="/meals/"]')).toBeNull();
 	await reopen('/scan');
 	await see('Scanning and looking up barcodes needs a connection.');
 	await reopen('/foods');
