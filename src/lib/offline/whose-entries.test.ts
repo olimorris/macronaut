@@ -130,7 +130,7 @@ test('entries an older version left waiting show, can be changed if refused, and
 	await reopen();
 	await see('2 waiting to send');
 	await page.$eval('details.others', (details) => ((details as HTMLDetailsElement).open = true));
-	await see('Unknown');
+	expect((await text()).replace(/\s+/g, ' ')).toMatch(/Alcohol 0 ?\+ or more g/);
 	expect(await text()).not.toContain('NaN');
 
 	hide(secret);
@@ -157,7 +157,9 @@ test('a refused entry can be discarded', async () => {
 	hide(food);
 	await site.set('up');
 	await see("Couldn't be saved.");
+	await see("Flat white couldn't be saved");
 	await press('button[aria-label="Discard Flat white"]');
+	await gone("couldn't be saved");
 	await see('Nothing logged yet');
 	expect(await queued()).toEqual([]);
 	expect(onServer(ann)).toEqual([]);

@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { setGoal } from '#lib/server/goals/goals.ts';
 import { addLogEntry } from '#lib/server/log/entries.ts';
 import { addWeight } from '#lib/server/weight/weights.ts';
+import { dayTitle } from '#lib/ui/format.ts';
 import {
 	ago,
 	ann,
@@ -85,6 +86,7 @@ test('a saved Today shows the latest weight from when it was saved', async () =>
 
 	await see("You're offline");
 	await see('80.5 kg');
+	await see('Today, 07:05');
 });
 
 test('the message is announced', async () => {
@@ -141,9 +143,9 @@ test('today shows as not saved once midnight has passed', async () => {
 		})
 	);
 
-	await see(title(ago(-1)));
+	await see(title(ago(-1), ago(-1)));
 	await see("This day isn't saved on this device");
-	await see(`Days last updated on ${title(today)} at `);
+	await see(`Days last updated on ${dayTitle(today, 'short')} at `);
 	await press('a[aria-label="Previous day"]');
 	await see('Food 0');
 });
@@ -223,13 +225,13 @@ test('a day is marked complete on Today, and still says so offline, where it can
 	await press('a[aria-label="Previous day"]');
 	await see(title(ago(1)));
 	await press(MARK);
-	await see('Day marked complete');
+	await see('Day complete');
 	await reopen(`/?day=${ago(1)}`);
-	await see('Day marked complete');
+	await see('Day complete');
 	await press(MARK);
 	await see('Mark day complete');
 	await press(MARK);
-	await see('Day marked complete');
+	await see('Day complete');
 	// The device takes its copy just after the page has the answer.
 	await vi.waitFor(async () => {
 		const days = (await kept()).days?.days as { day: string; markedComplete: boolean }[];
@@ -238,12 +240,12 @@ test('a day is marked complete on Today, and still says so offline, where it can
 
 	await site.set('stopped');
 	await reopen(`/?day=${ago(1)}`);
-	await see('Day marked complete');
+	await see('Day complete');
 	await see('Undoing this needs a connection');
 	expect(await page.$(MARK)).toBeNull();
 	await press('a[aria-label="Next day"]');
 	await see(title(today));
 	await see('Marking a day complete needs a connection');
-	expect(await text()).not.toContain('Day marked complete');
+	expect(await text()).not.toContain('Day complete');
 	expect(await page.$(MARK)).toBeNull();
 });

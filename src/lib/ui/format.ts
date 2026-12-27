@@ -39,6 +39,17 @@ export function dayTitle(day: string, length: 'short' | 'long') {
 	return `${part('weekday')} ${part('day')} ${part('month')}`;
 }
 
+/** Such as "Today, 26 Dec" or "Fri, 25 Dec", with the year when it isn't this one. */
+export function dayLabel(day: string, today: string) {
+	const date = new Intl.DateTimeFormat('en-GB', {
+		timeZone: 'UTC',
+		day: 'numeric',
+		month: 'short',
+		year: day.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric'
+	}).format(new Date(`${day}T00:00:00Z`));
+	return `${day === today ? 'Today' : parts(day, 'short')('weekday')}, ${date}`;
+}
+
 /** As `dayTitle`, with the year when it isn't this one. */
 export function dateTitle(day: string, today: string, length: 'short' | 'long' = 'short') {
 	const year = day.slice(0, 4);

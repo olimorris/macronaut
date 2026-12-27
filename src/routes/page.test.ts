@@ -83,7 +83,7 @@ test('shows the day with its meals in order, and a way to the days either side',
 		['Dinner', []],
 		['Snacks', ['Yoghurt']]
 	]);
-	expect(text(body)).toContain('Sat 26 December');
+	expect(text(body)).toContain('Today, 26 Dec Saturday 26 December');
 	expect(text(body)).toContain('Breakfast 411 Toast, Eggs');
 	expect(text(body)).toContain('Lunch Nothing logged yet');
 	expect(body).toContain('href="/?day=2026-12-25"');
@@ -106,7 +106,9 @@ test('what AI added says so in words, on a phone and on a wide screen', async ()
 	}
 });
 
-test('unknown values are marked incomplete on every total that needs them', async () => {
+const PLUS = '+ means at least. Some foods have missing values.';
+
+test('every total with unknown values has a +, which is explained once', async () => {
 	add('2026-12-25', { calories: null });
 	add('2026-12-26');
 	add('2026-12-26', { calories: null, protein: null, carbs: null, fat: null });
@@ -117,12 +119,24 @@ test('unknown values are marked incomplete on every total that needs them', asyn
 	expect(data.week.at(-2)).toMatchObject({ calories: 0, incomplete: true });
 	expect(data.average).toEqual({ calories: 0, incomplete: true });
 	expect(page).toContain('Breakfast 500, incomplete');
-	expect(page).toContain('500 kcal eaten incomplete');
-	expect(page).toContain('Protein 10 g Incomplete');
-	expect(page).toContain('Saturated fat 0 g, incomplete');
-	expect(page).toContain('Salt 0 g, incomplete');
-	expect(page).toContain('Average 0 kcal, incomplete');
-	expect(page).toContain('Striped days are incomplete.');
+	expect(page).toContain('500 kcal eaten at least');
+	expect(page).toContain('Protein 10 + or more g');
+	expect(page).toMatch(/Saturated fat 0 ?\+ or more g/);
+	expect(page).toMatch(/Caffeine 0 ?\+ or more mg/);
+	expect(page).toContain('Average 0 + or more kcal');
+	expect(page.split(PLUS)).toHaveLength(2);
+	// Only the meals still say it.
+	const [summary] = page.split('Breakfast');
+	expect(summary).not.toMatch(/incomplete/i);
+});
+
+test('the + is explained while only the chart has one, and not when nothing does', async () => {
+	const known = { saturatedFat: 1, sugar: 1, fibre: 1, salt: 1, alcohol: 0, caffeine: 0 };
+	add('2026-12-26', known);
+	expect(text(show(await open()).body)).not.toContain('means at least');
+
+	add('2026-12-25', { ...known, calories: null });
+	expect(text(show(await open()).body)).toContain(PLUS);
 });
 
 test('the chart ends today whichever day is open, and averages earlier logged days', async () => {
@@ -143,7 +157,7 @@ test('shows the latest weight of all in their unit, or a link to add one', async
 		const [, after] = show(await open(path)).body.split('href="/weight"');
 		return text(`<a ${after.split('</a>')[0]}`).trim();
 	};
-	expect(await link()).toBe('Add your weight');
+	expect(await link()).toBe('Weight Add your weight');
 
 	const weight = { userId: ann, time: '07:05', source: 'typed' } as const;
 	addWeight(db, { ...weight, day: '2025-12-31', kg: 80 });
@@ -151,7 +165,9 @@ test('shows the latest weight of all in their unit, or a link to add one', async
 	addWeight(db, { ...weight, userId: addUser(db), day: '2026-12-26', kg: 60 });
 	setWeightUnit(db, ann, 'st');
 
-	expect(await link('/?day=2025-12-01')).toBe('Weight Wed 31 December 2025 12 st 8.4 lb');
+	expect(await link('/?day=2025-12-01')).toBe('Weight Wed, 31 Dec 2025, 07:05 12 st 8.4 lb');
+	addWeight(db, { ...weight, day: '2026-12-26', kg: 79 });
+	expect(await link()).toBe('Weight Today, 07:05 12 st 6.2 lb');
 });
 
 describe('targets', () => {
@@ -162,8 +178,8 @@ describe('targets', () => {
 
 		expect(text(body)).toContain('500 kcal eaten');
 		expect(text(body)).toContain('Protein 10 g');
-		expect(body).toContain('href="/settings">Set your daily targets');
-		expect(body).not.toContain('progressbar');
+		expect(body).toMatch(/href="\/settings"[^>]*>Set your daily targets/);
+		expect(body).not.toMatch(/data-filled|class="track|kcal left/);
 	});
 
 	test('shows the calories left, or eaten if that is the main number', async () => {
@@ -175,7 +191,7 @@ describe('targets', () => {
 		const eaten = text(show(await open()).body);
 
 		expect(left).toContain('1,900 kcal left');
-		expect(left).toContain('Protein 10 / 150 g');
+		expect(left).toContain('Protein 10 / of 150 g');
 		expect(left).toContain('Carbs 20 g');
 		expect(left).not.toContain('Set your daily targets');
 		expect(eaten).toContain('500 kcal eaten');
@@ -226,7 +242,7 @@ test('an empty meal offers to copy it when the day before the one shown has it',
 describe('marking a day complete', () => {
 	const TODAY = '2026-12-26';
 	const PAST = '2026-12-22';
-	const MARKED = 'Day marked complete';
+	const MARKED = 'Day complete';
 	const BUTTON = 'Mark day complete';
 
 	type Who = { userId?: number; account?: number };
@@ -250,8 +266,9 @@ describe('marking a day complete', () => {
 		expect(before).not.toContain(MARKED);
 
 		await mark(day);
-		expect(await page()).toMatch(/Day marked complete\s+Undo/);
+		expect(await page()).toMatch(/Day complete You can still change it\s+Undo/);
 		expect(await page()).not.toContain(BUTTON);
+		expect(await page()).toMatch(/December\s+Complete/);
 		const other = day === TODAY ? PAST : TODAY;
 		expect(text(show(await open(`/?day=${other}`)).body)).not.toContain(MARKED);
 
@@ -369,47 +386,35 @@ describe('moving a food to another meal', () => {
 	});
 });
 
-describe('alcohol and caffeine', () => {
-	const NOTE = 'Alcohol and caffeine count only the foods that list them.';
-	/** What the closed section and its rows say, with everything after them left out. */
+describe('more nutrients', () => {
 	const nutrients = async () =>
-		/Saturated fat, sugar.*?(?= Weight| Add your weight)/.exec(text(show(await open()).body))![0];
+		/More nutrients (.*?) Last 7 days/.exec(text(show(await open()).body))![1];
 
-	test('are named with the other four, and shown in their own units', async () => {
+	test('shows all six, each in its own unit', async () => {
+		add('2026-12-26', {
+			...{ saturatedFat: 1.5, sugar: 2, fibre: 3, salt: 0.4 },
+			...{ alcohol: 17.7, caffeine: 0 }
+		});
+		add('2026-12-26', {
+			...{ saturatedFat: 1, sugar: 2, fibre: 3, salt: 0.4 },
+			...{ alcohol: 0, caffeine: 80 }
+		});
+
+		expect(await nutrients()).toBe(
+			'Saturated fat 2.5 g Sugar 4 g Fibre 6 g Salt 0.8 g Alcohol 17.7 g Caffeine 80 mg'
+		);
+	});
+
+	test('alcohol and caffeine have a + for their gaps, like the rest', async () => {
 		add('2026-12-26', { name: 'Bitter', alcohol: 17.7, caffeine: 0 });
-		add('2026-12-26', { name: 'Red Bull', alcohol: 0, caffeine: 80 });
-
-		const shown = await nutrients();
-
-		expect(shown).toMatch(/^Saturated fat, sugar, fibre, salt, alcohol and caffeine /);
-		expect(shown).toContain('Alcohol 17.7 g Caffeine 80 mg');
-		expect(shown).not.toContain(NOTE);
-	});
-
-	test('with gaps, a known sum is shown and explained once, and the rest say incomplete', async () => {
-		add('2026-12-26', { name: 'Bitter', alcohol: 17.7, caffeine: 5 });
 		add('2026-12-26', { name: 'Crisps' });
 
 		const shown = await nutrients();
 
-		expect(shown).toContain('Salt 0 g, incomplete Alcohol 17.7 g Caffeine 5 mg');
-		expect(shown.split(NOTE)).toHaveLength(2);
-	});
-
-	test('with gaps and nothing known above zero, they are unknown, with no note', async () => {
-		add('2026-12-26', { name: 'Rice', alcohol: 0 });
-		add('2026-12-26', { name: 'Crisps' });
-
-		const shown = await nutrients();
-
-		expect(shown).toContain('Alcohol Unknown Caffeine Unknown');
-		expect(shown).not.toContain(NOTE);
+		expect(shown).toMatch(/Alcohol 17.7 ?\+ or more g Caffeine 0 ?\+ or more mg/);
 	});
 
 	test('are a plain zero when nothing is logged', async () => {
-		const shown = await nutrients();
-
-		expect(shown).toContain('Alcohol 0 g Caffeine 0 mg');
-		expect(shown).not.toContain(NOTE);
+		expect(await nutrients()).toContain('Alcohol 0 g Caffeine 0 mg');
 	});
 });

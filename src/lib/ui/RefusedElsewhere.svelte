@@ -35,8 +35,8 @@
 	ul {
 		margin: 0;
 		padding: var(--space-1) var(--space-4);
-		border-radius: var(--radius-medium);
-		background: var(--color-soft);
+		border-radius: var(--radius-tile);
+		background: var(--color-warn);
 		list-style: none;
 	}
 
@@ -44,7 +44,8 @@
 		display: flex;
 		align-items: center;
 		min-height: var(--tap);
-		font-size: var(--text-base);
+		color: var(--color-text);
+		font-size: var(--text-label);
 		font-weight: 600;
 	}
 </style>

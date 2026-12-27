@@ -1,5 +1,7 @@
+<!-- The last 7 days of calories. A day that's missing some has a + by its letter. -->
 <script lang="ts">
 	import { weekday, whole } from './format.ts';
+	import { orMore } from './MacroBar.svelte';
 
 	interface Day {
 		day: string;
@@ -19,20 +21,16 @@
 
 	let { days, average, endsToday = true }: Props = $props();
 
-	/** The height of the tallest bar, in pixels. */
-	const HEIGHT = 115;
-
 	let isToday = $derived((index: number) => endsToday && index === days.length - 1);
 	let most = $derived(Math.max(...days.map((day) => day.calories), 1));
-	let someIncomplete = $derived(days.some((day) => day.incomplete));
 
 	let spoken = $derived(
 		days
 			.map((day, index) => {
 				const name = isToday(index) ? 'Today so far' : weekday(day.day, 'long');
-				return `${name} ${whole(day.calories)}${day.incomplete ? ', incomplete' : ''}`;
+				return `${name} ${day.incomplete ? 'at least ' : ''}${whole(day.calories)}`;
 			})
-			.join('; ')
+			.join(', ')
 	);
 </script>
 
@@ -40,84 +38,141 @@
 	<div class="heading">
 		<h2>Last 7 days</h2>
 		{#if average}
-			<span class="quiet">
-				Average {whole(average.calories)} kcal{average.incomplete ? ', incomplete' : ''}
-			</span>
+			<p>
+				<span class="short">Avg</span>
+				<span class="long">Average</span>
+				{whole(average.calories)}{#if average.incomplete}{@render orMore()}{/if}
+				<span class="long">kcal</span>
+			</p>
 		{/if}
 	</div>
-	<div class="chart quiet" role="img" aria-label="Daily kcal. {spoken}">
+	<div class="chart" role="img" aria-label="Calories, last 7 days: {spoken}">
 		{#each days as day, index (day.day)}
 			<div class={['day', { today: isToday(index) }]}>
-				<div
-					class={['bar', { incomplete: day.incomplete }]}
-					style:height="{Math.round((day.calories / most) * HEIGHT)}px"
-				></div>
-				{weekday(day.day, 'narrow')}
+				<div class="bar" style:--share={(day.calories / most).toFixed(3)}></div>
+				<span class="letter">
+					{weekday(day.day, 'narrow')}{#if day.incomplete}<span class="plus">+</span>{/if}
+				</span>
 			</div>
 		{/each}
 	</div>
-	{#if someIncomplete}
-		<p class="quiet">Striped days are incomplete.</p>
-	{/if}
 </section>
 
 <style>
 	section {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-4);
+		justify-content: space-between;
+		min-width: 0;
+		min-height: 7.75rem;
+		padding: var(--space-3-5) var(--space-4);
+		border-radius: var(--radius-card);
+		background: var(--color-card);
+		box-shadow: var(--color-shadow);
 	}
 
 	.heading {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: baseline;
+		align-items: center;
 		justify-content: space-between;
-		gap: var(--space-2);
+		column-gap: var(--space-2);
 	}
 
 	h2 {
-		font-weight: 700;
-		font-size: var(--text-logo);
+		font-size: var(--text-label);
+		font-weight: 600;
 	}
 
-	.quiet {
+	p {
 		margin: 0;
 		color: var(--color-quiet);
-		font-size: var(--text-small);
+		font-size: var(--text-second);
+		font-weight: 600;
+	}
+
+	.long {
+		display: none;
 	}
 
 	.chart {
+		--tallest: 3.5rem;
+
 		display: grid;
 		grid-template-columns: repeat(7, minmax(0, 1fr));
 		align-items: end;
-		gap: 10px;
+		gap: var(--space-1-5);
+		color: var(--color-quiet);
+		font-size: var(--text-tiny);
 		text-align: center;
 	}
 
-	.day {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
+	.bar {
+		height: calc(var(--share) * var(--tallest));
+		margin-bottom: var(--space-1);
+		border-radius: var(--radius-tag);
+		background: var(--color-bar);
 	}
 
-	.bar {
-		border-radius: 6px;
-		background-color: var(--color-bar);
+	.letter {
+		position: relative;
+	}
+
+	/* Beside the letter, which stays in the middle of its bar. */
+	.plus {
+		position: absolute;
+		left: 100%;
+		color: var(--color-text);
+		font-weight: 700;
 	}
 
 	.today {
 		color: var(--color-text);
-		font-weight: 600;
+		font-weight: 700;
 	}
 
 	.today .bar {
-		background-color: var(--color-accent);
+		background: var(--color-main);
 	}
 
-	.bar.incomplete {
-		/* An unknown day can add up to nothing, and still has to be seen. */
-		min-height: 6px;
-		background-image: repeating-linear-gradient(45deg, transparent 0 4px, var(--color-bg) 4px 7px);
+	/* On the gradient. */
+	:global(:root[data-layout='split']) {
+		section {
+			gap: 0.625rem;
+			min-height: 0;
+			background: var(--color-tile);
+			box-shadow: none;
+		}
+
+		p,
+		.chart {
+			color: var(--color-text);
+		}
+
+		.short {
+			display: none;
+		}
+
+		.long {
+			display: inline;
+		}
+
+		.chart {
+			--tallest: 4.375rem;
+		}
+	}
+
+	@media (min-width: 768px) {
+		:global(:where(:root:not([data-layout='split']))) .short {
+			display: none;
+		}
+
+		:global(:where(:root:not([data-layout='split']))) .long {
+			display: inline;
+		}
+
+		:global(:where(:root:not([data-layout='split']))) .chart {
+			--tallest: 4.375rem;
+		}
 	}
 </style>

@@ -8,7 +8,6 @@
 	import { entriesOf } from '#lib/offline/send.svelte.ts';
 	import { withWaiting } from '#lib/offline/waiting.ts';
 	import type { DayData } from '#lib/server/offline/days.ts';
-	import DayHeader from './DayHeader.svelte';
 	import DaySummary from './DaySummary.svelte';
 	import type { Meal } from './meals.ts';
 
@@ -33,10 +32,27 @@
 
 <div class="split">
 	<div class="split-day">
-		<DayHeader day={data.day} previous={data.previous} next={data.next} {href} />
-		<DaySummary {data} />
+		<DaySummary {data} {href} />
 	</div>
 	<div class="split-main">
 		{@render children()}
 	</div>
 </div>
+
+<style>
+	/* The summary has its own padding and background, and scrolls by itself. */
+	:global(:root[data-layout='split']) .split-day {
+		display: grid;
+		grid-template-rows: minmax(0, 1fr);
+		padding: 0;
+		overflow: visible;
+	}
+
+	/* Add food explains the + under its saved meals. The day explains it for both when it has one. */
+	:global(:root[data-layout='split'])
+		.split:has(.split-day :global([data-explains-plus]))
+		.split-main
+		:global(.card + .small) {
+		display: none;
+	}
+</style>

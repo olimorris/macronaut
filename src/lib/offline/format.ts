@@ -7,7 +7,7 @@ import type { DayData } from '#lib/server/offline/days.ts';
  * The format of a saved day. Raise it whenever `DayData` changes, so that a copy saved by another
  * version is thrown away instead of being shown wrongly.
  */
-export const FORMAT = 5;
+export const FORMAT = 6;
 
 /** What `/api/days` answers. */
 export interface DaysReply {

@@ -1,8 +1,9 @@
-<!-- Says whether the day on Today is marked complete, with the button to mark it or undo that. -->
+<!-- The button that marks the day on Today complete, or a panel that says it is, with Undo. -->
 <script lang="ts">
+	import { tick } from 'svelte';
 	import type { DayData } from '#lib/server/offline/days.ts';
 	import Button from './Button.svelte';
-	import CheckIcon from './CheckIcon.svelte';
+	import { completeIcon } from './DayHeader.svelte';
 	import { markDay } from './log.svelte.ts';
 
 	interface Props {
@@ -15,74 +16,92 @@
 
 	let marked = $derived(data.markedComplete);
 	let saving = $state(false);
+	let box = $state<HTMLElement>();
 
 	async function mark() {
 		saving = true;
 		await markDay(account, data.day, !marked);
 		saving = false;
+		await tick();
+		// The button that was pressed has gone, and the focus with it.
+		if (document.activeElement === document.body) box?.querySelector('button')?.focus();
 	}
 </script>
 
 <!-- A later day can only have a mark after travelling west. -->
 {#if marked || data.day <= data.today}
-	<div class="mark">
+	<div class={['mark', { marked }]} bind:this={box}>
 		<!-- Always here, because screen readers only announce changes to a region they know about. -->
-		<p class={{ marked }} role="status">
+		<div class="says" role="status">
 			{#if marked}
-				<CheckIcon /> Day marked complete
+				{@render completeIcon(24)}
+				<p>
+					<strong>Day complete</strong>
+					<span>{offline ? 'Undoing this needs a connection' : 'You can still change it'}</span>
+				</p>
 			{/if}
-		</p>
-		{#if offline}
-			<p class="quiet">
-				{marked ? 'Undoing this needs a connection' : 'Marking a day complete needs a connection'}
-			</p>
-		{:else}
+		</div>
+		{#if marked && !offline}
 			<Button variant="outlined" disabled={saving} onclick={mark}>
-				{#if marked}
-					<span>Undo<span class="visually-hidden"> marking this day complete</span></span>
-				{:else}
-					Mark day complete
-				{/if}
+				<span>Undo<span class="visually-hidden"> marking this day complete</span></span>
 			</Button>
+		{:else if !marked && !offline}
+			<Button variant="soft" size="large" class="whole" disabled={saving} onclick={mark}>
+				{@render completeIcon(24)} Mark day complete
+			</Button>
+		{:else if !marked}
+			<p class="needs">Marking a day complete needs a connection</p>
 		{/if}
 	</div>
 {/if}
 
 <style>
-	.mark {
+	.marked {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		/* No gap across, because the first item is empty until the day is marked. */
-		row-gap: var(--space-2);
-		min-height: var(--tap);
+		gap: 0.625rem;
+		padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+		border-radius: var(--radius-button);
+		background: var(--color-tint);
+		box-shadow: inset 0 0 0 2px var(--color-main);
+	}
+
+	.marked .says {
+		display: flex;
+		flex: 1;
+		align-items: center;
+		gap: 0.625rem;
+		min-width: 0;
+	}
+
+	.says :global(svg) {
+		flex: none;
+		color: var(--color-main);
 	}
 
 	p {
 		margin: 0;
-		font-size: var(--text-base);
-		line-height: 1.4;
 	}
 
-	.marked {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		margin-right: var(--space-4);
-		font-weight: 600;
+	strong,
+	.says span {
+		display: block;
 	}
 
-	.marked :global(svg) {
-		flex: none;
-		color: var(--color-accent);
+	strong {
+		font-weight: 700;
 	}
 
-	/* In the same place whether it marks the day or undoes that. */
-	.mark :global(.button) {
-		margin-left: auto;
+	.says span {
+		font-size: var(--text-second);
 	}
 
-	.quiet {
+	.mark :global(.whole) {
+		width: 100%;
+	}
+
+	.needs {
 		color: var(--color-quiet);
+		text-align: center;
 	}
 </style>
