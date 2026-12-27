@@ -60,7 +60,7 @@
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
-		padding: 0.625rem var(--space-3) var(--space-3);
+		padding: 0.625rem var(--space-1-5) var(--space-3);
 		border-radius: var(--radius-tile);
 		background: var(--color-tile);
 		font-size: var(--text-second);
@@ -70,13 +70,13 @@
 		font-weight: 600;
 	}
 
-	/* Kept whole, so that a narrow tile only breaks before the target. */
-	.out-of {
+	/* An amount and its target stay on one line. The sizes leave room for three digits each and a +. */
+	.value {
 		white-space: nowrap;
 	}
 
 	b {
-		font-size: var(--text-heading);
+		font-size: var(--text-meal);
 		font-weight: 700;
 		letter-spacing: -0.01em;
 	}
@@ -119,11 +119,17 @@
 
 		.value {
 			font-weight: 500;
+			white-space: normal;
 		}
 
 		b {
 			font-size: inherit;
 			letter-spacing: normal;
+		}
+
+		/* Kept whole, so that a narrow bar only breaks before the target. */
+		.out-of {
+			white-space: nowrap;
 		}
 
 		.track {
@@ -138,7 +144,7 @@
 
 	@media (min-width: 768px) {
 		:global(:where(:root:not([data-layout='split']))) .macro {
-			padding-inline: var(--space-2);
+			padding-inline: var(--space-1);
 		}
 
 		:global(:where(:root:not([data-layout='split']))) .value {

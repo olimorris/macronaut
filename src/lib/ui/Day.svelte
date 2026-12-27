@@ -248,7 +248,6 @@
 	>
 		<Icon name="grip" size={20} />
 		<div>
-			<span class="name">{carried.name ?? 'Typed-in calories'}</span>
 			<FoodTags
 				entry={carried}
 				amount={carried.amount === null ? '' : quantity(carried.amount, carried.amountUnit!)}
@@ -324,16 +323,6 @@
 	.carried > div {
 		flex: 1;
 		min-width: 0;
-	}
-
-	.carried .name {
-		display: -webkit-box;
-		overflow: hidden;
-		font-weight: 500;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		overflow-wrap: anywhere;
 	}
 
 	.carried strong {

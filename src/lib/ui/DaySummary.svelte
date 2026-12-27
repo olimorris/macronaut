@@ -47,11 +47,6 @@
 		['caffeine', 'Caffeine', 'mg']
 	] as const;
 
-	/** Whether anything below has a +, or says "at least" or "at most". */
-	let incomplete = $derived(
-		[...Object.values(data.totals), ...data.week, data.average].some((total) => total?.incomplete)
-	);
-
 	/** Numbers and units in turn, because the units are smaller. */
 	let weight = $derived(data.weight && weightText(data.weight.kg, data.weightUnit).split(' '));
 </script>
@@ -88,9 +83,6 @@
 					{/each}
 				</div>
 			</div>
-			{#if incomplete}
-				<p class="note" data-explains-plus>+ means at least. Some foods have missing values.</p>
-			{/if}
 			{#if !data.hasGoal && !partial}
 				<p class="note">
 					No targets for this day.
@@ -495,9 +487,13 @@
 		}
 
 		:global(:where(:root:not([data-layout='split']))) .numbers {
-			padding: var(--space-3-5) var(--space-4) var(--space-4);
+			padding: var(--space-3-5) var(--space-2) var(--space-4);
 			border-radius: var(--radius-card);
 			background: linear-gradient(var(--color-hero1), var(--color-hero2));
+		}
+
+		:global(:where(:root:not([data-layout='split']))) .macros {
+			gap: var(--space-1-5);
 		}
 
 		:global(:where(:root:not([data-layout='split']))) .others {

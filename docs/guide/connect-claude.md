@@ -104,7 +104,7 @@ Claude looks for what you ate in Macronaut first, and Macronaut works out the nu
 
 Sometimes the name matches something that isn't what you ate. Macronaut shows Claude the matches first, and saves nothing. Claude can only log the estimate once it has seen them and says none fit.
 
-Everything it adds says "Added by AI" on Today, and an estimate says so too. Check what it logged, because it can pick the wrong food or amount. You can change or remove any of it in Macronaut.
+Everything it adds has a star beside it on Today, and an estimate says it's one. Check what it logged, because it can pick the wrong food or amount. You can change or remove any of it in Macronaut.
 
 Claude can read and log alcohol, in grams, and caffeine, in milligrams. Most foods don't list them, so a total can be lower than what you really had. Claude should mention that only when you ask about one of them.
 

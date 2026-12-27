@@ -47,12 +47,4 @@
 		padding: 0;
 		overflow: visible;
 	}
-
-	/* Add food explains the + under its saved meals. The day explains it for both when it has one. */
-	:global(:root[data-layout='split'])
-		.split:has(.split-day :global([data-explains-plus]))
-		.split-main
-		:global(.card + .small) {
-		display: none;
-	}
 </style>

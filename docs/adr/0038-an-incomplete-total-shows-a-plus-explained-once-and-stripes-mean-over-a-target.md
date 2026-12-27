@@ -7,7 +7,7 @@ paths:
   - 'src/lib/ui/MacroBar.svelte'
   - 'src/lib/ui/WeekChart.svelte'
 amends: [32]
-amended_by: [43]
+amended_by: [43, 46]
 ---
 
 # An incomplete total shows a + explained once, and stripes mean over a target

@@ -135,7 +135,7 @@ The tool looks for what you ate in Macronaut first, and Macronaut works out the 
 
 Sometimes the name matches something that isn't what you ate. Macronaut shows the tool the matches first, and saves nothing. The tool can only log the estimate once it has seen them and says none fit.
 
-Everything it adds says "Added by AI" on Today, and an estimate says so too. Check what it logged, because it can pick the wrong food or amount. You can change or remove any of it in Macronaut.
+Everything it adds has a star beside it on Today, and an estimate says it's one. Check what it logged, because it can pick the wrong food or amount. You can change or remove any of it in Macronaut.
 
 New goals start today, and past days keep the ones they had. Correcting a food doesn't change what you've already logged. The tool is told to give you the old and new values before it changes a goal or a food, so check them. It can only change foods you created and foods from Open Food Facts.
 

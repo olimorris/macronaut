@@ -90,7 +90,7 @@ test('shows the day with its meals in order, and a way to the days either side',
 	expect(body).toContain('href="/?day=2026-12-27"');
 });
 
-test('what AI added says so in words, on a phone and on a wide screen', async () => {
+test('what AI added says so to screen readers, on a phone and on a wide screen', async () => {
 	add('2026-12-26', { name: 'Eggs', addedBy: 'ai' });
 	add('2026-12-26', { name: 'Stew', addedBy: 'ai', isEstimate: true });
 	add('2026-12-26', { name: 'Toast' });
@@ -105,9 +105,7 @@ test('what AI added says so in words, on a phone and on a wide screen', async ()
 	}
 });
 
-const PLUS = '+ means at least. Some foods have missing values.';
-
-test('every total with unknown values has a +, which is explained once', async () => {
+test('every total with unknown values has a +, which Today leaves unexplained', async () => {
 	add('2026-12-25', { calories: null });
 	add('2026-12-26');
 	add('2026-12-26', { calories: null, protein: null, carbs: null, fat: null });
@@ -123,17 +121,8 @@ test('every total with unknown values has a +, which is explained once', async (
 	expect(page).toMatch(/Saturated fat 0 ?\+ or more g/);
 	expect(page).toMatch(/Caffeine 0 ?\+ or more mg/);
 	expect(page).toContain('Average 0 + or more kcal');
-	expect(page.split(PLUS)).toHaveLength(2);
+	expect(page).not.toContain('means at least');
 	expect(page).not.toMatch(/incomplete/i);
-});
-
-test('the + is explained while only the chart has one, and not when nothing does', async () => {
-	const known = { saturatedFat: 1, sugar: 1, fibre: 1, salt: 1, alcohol: 0, caffeine: 0 };
-	add('2026-12-26', known);
-	expect(text(show(await open()).body)).not.toContain('means at least');
-
-	add('2026-12-25', { ...known, calories: null });
-	expect(text(show(await open()).body)).toContain(PLUS);
 });
 
 test('the chart ends today whichever day is open, and averages earlier logged days', async () => {

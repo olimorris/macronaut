@@ -3,6 +3,7 @@ date: 2026-12-27
 topics: ["log", "layout"]
 paths: ["src/lib/ui/ListRow.svelte", "src/lib/ui/MealCard.svelte", "src/lib/ui/SavedMeals.svelte", "src/lib/ui/AddFood.svelte", "src/routes/foods/+page.svelte", "src/routes/scan/SessionList.svelte"]
 amends: [38]
+amended_by: [46]
 ---
 
 # An incomplete total shows a + outside the day summary too
