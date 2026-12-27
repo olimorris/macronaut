@@ -1,14 +1,19 @@
 <!--
 	The navigation on a folding phone, closed or open on its side: icons in the strip that the clock and
-	camera take from the screen. They sit at its foot, clear of both.
+	camera take from the screen. They sit at its foot, clear of both. The app icon goes between, where
+	there's room for it.
 -->
 <script lang="ts">
+	import Logo from './Logo.svelte';
 	import NavLinks from './NavLinks.svelte';
 
 	let { current }: { current: string | null } = $props();
 </script>
 
 <div class="side-column">
+	<div class="space">
+		<Logo markOnly />
+	</div>
 	<nav aria-label="Main">
 		<NavLinks place="column" {current} iconsOnly />
 	</nav>
@@ -23,7 +28,6 @@
 		flex-direction: column;
 		align-items: center;
 		align-self: flex-start;
-		justify-content: flex-end;
 		width: var(--side-column);
 		height: 100dvh;
 		padding: var(--side-column-top) 0 max(2.625rem, calc(var(--safe-bottom) + var(--space-2)));
@@ -33,6 +37,33 @@
 
 	:global(:root:is([data-layout='column'], [data-layout='split'])) .side-column {
 		display: flex;
+	}
+
+	/* What the buttons leave over. The icon takes none of its own, so it can't move them. */
+	.space {
+		container-type: size;
+		flex: 1;
+		align-self: stretch;
+		min-height: 0;
+	}
+
+	.space :global {
+		.logo {
+			justify-content: center;
+			margin-top: var(--space-2);
+		}
+
+		svg {
+			width: 3rem;
+			height: 3rem;
+		}
+	}
+
+	/* The icon, with the same gap above and below it. */
+	@container (height < 4rem) {
+		.space :global(.logo) {
+			display: none;
+		}
 	}
 
 	nav {

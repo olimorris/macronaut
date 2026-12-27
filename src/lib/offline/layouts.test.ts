@@ -89,6 +89,40 @@ test('each layout has its own navigation, clear of the clock and easy to tap', a
 	}
 });
 
+test('the side strip shows the app icon between the clock and the buttons, if it fits', async () => {
+	await use();
+	const session = await page.createCDPSession();
+	for (const layout of ['closed', 'open'] as const) {
+		await fold(session, layout);
+		const { width, height, right } = LAYOUTS[layout];
+		const [icon] = await boxes('.side-column .logo svg');
+		const links = await boxes('.side-column a');
+		expect(icon.top, layout).toBeGreaterThanOrEqual(182);
+		expect(icon.top, layout).toBeLessThanOrEqual(182 + 16);
+		expect(icon.bottom, layout).toBeLessThan(links[0].top);
+		// The strip has a line down its left.
+		expect((icon.left + icon.right) / 2, layout).toBeCloseTo(width - (right - 1) / 2, 0);
+		expect(links.at(-1)!.bottom, layout).toBe(height - 42);
+		expect(
+			await page.$eval('.side-column .logo', (logo) => [
+				logo.textContent!.trim(),
+				logo.querySelector('svg')!.getAttribute('aria-hidden'),
+				logo.querySelector('a, button, [tabindex]')
+			]),
+			layout
+		).toEqual(['', 'true', null]);
+
+		// Larger text makes the buttons taller, which leaves no room on a short screen.
+		await page.setViewport({ width, height: 500, isMobile: true, hasTouch: true });
+		await page.evaluate(() => (document.documentElement.style.fontSize = '20px'));
+		await vi.waitFor(async () => expect(await boxes('.side-column .logo'), layout).toEqual([]));
+		const squeezed = await boxes('.side-column a');
+		expect(squeezed, layout).toHaveLength(3);
+		expect(squeezed[0].top, layout).toBeGreaterThanOrEqual(182);
+		await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+	}
+});
+
 test('each layout arranges the day as its mockup does', async () => {
 	eatOften(ann, 'Flat white');
 	await use();
