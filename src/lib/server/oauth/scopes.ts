@@ -6,7 +6,7 @@ export const ADD_LOG = 'log:add';
 
 /**
  * Lets an app set goals, create saved meals and recipes, and edit foods. It's never given without
- * the other two. See ADR 0030.
+ * the other two. See ADR 0034.
  */
 export const MANAGE_LOG = 'log:manage';
 

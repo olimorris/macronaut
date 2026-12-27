@@ -1,4 +1,4 @@
-/** How an AI shows it was given the matches for a name, and that none is what was eaten. See ADR 0027. */
+/** How an AI shows it was given the matches for a name, and that none is what was eaten. See ADR 0030. */
 import { createHmac, randomBytes } from 'node:crypto';
 import type { findMatches } from './search-foods.ts';
 

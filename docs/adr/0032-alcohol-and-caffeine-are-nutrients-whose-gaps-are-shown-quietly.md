@@ -39,7 +39,7 @@ People want to see the alcohol in a pint and the caffeine in an energy drink. Mo
 - `off_foods.asked_alcohol_caffeine` says whether Open Food Facts has been asked. Null can't say it, because most products stay null after asking
 - A scan of a food that hasn't been asked about asks once, and saves only the alcohol, the caffeine and a missing brand, all from one request. The alcohol goes by the unit the food was saved in
 - If there's no answer, or Open Food Facts doesn't have the product, the scan returns the saved food with no error and the next scan asks again
-- This adds to [0021](0021-barcodes-are-looked-up-on-the-server-and-open-food-facts-foods-are-kept-in-their-own-tables.md) and [0027](0027-a-foods-brand-is-stored-apart-from-its-name-and-joined-when-shown-or-logged.md): a scan could already ask for a missing brand, and now asks for these two as well, even if the food has a brand
+- This adds to [0021](0021-barcodes-are-looked-up-on-the-server-and-open-food-facts-foods-are-kept-in-their-own-tables.md) and [0028](0028-a-foods-brand-is-stored-apart-from-its-name-and-joined-when-shown-or-logged.md): a scan could already ask for a missing brand, and now asks for these two as well, even if the food has a brand
 
 **Gaps**
 

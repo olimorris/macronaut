@@ -1,7 +1,7 @@
 /**
  * Weight codes: secrets a person makes so that a scale's service, such as IFTTT, can send weights to
  * `/api/weight`. A code can only add weights. They're apart from the keys in `keys.ts`, so neither
- * opens what the other does. They last until they're ended. See ADR 0028.
+ * opens what the other does. They last until they're ended. See ADR 0031.
  */
 import { and, desc, eq } from 'drizzle-orm';
 import { loginKey } from '../auth/accounts.ts';

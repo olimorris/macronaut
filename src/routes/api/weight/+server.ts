@@ -1,6 +1,6 @@
 /**
  * Takes a weight from a scale, through IFTTT or anything else that can send JSON. It's open without
- * signing in, and asks for a username and that person's weight code instead. See ADR 0028.
+ * signing in, and asks for a username and that person's weight code instead. See ADR 0031.
  *
  * The answers say nothing about the person, or which part of the username and code was wrong.
  */

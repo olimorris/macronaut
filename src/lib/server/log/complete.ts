@@ -1,7 +1,7 @@
 /**
  * The one place that reads and writes which days a person has marked complete. Like the log entries,
  * it knows nothing about pages or requests. A mark changes nothing about the day's entries. See
- * docs/adr/0026-a-complete-day-is-only-a-mark-and-every-caller-sets-it-through-one-function.md.
+ * docs/adr/0027-a-complete-day-is-only-a-mark-and-every-caller-sets-it-through-one-function.md.
  */
 import { and, between, eq } from 'drizzle-orm';
 import type { Db } from '../db/index.ts';

@@ -29,7 +29,7 @@ Foods, saved meals and recipes each had a list of their own. Recipes was in the 
 
 **What this changes**
 
-In [0027](0027-screens-follow-the-v2-mockups-and-each-layout-has-its-own-navigation.md), two navigation rules are replaced. The rest still applies.
+In [0033](0033-screens-follow-the-v2-mockups-and-each-layout-has-its-own-navigation.md), two navigation rules are replaced. The rest still applies.
 
 - The sidebar's links are Add food, Today, Foods, Weight, Settings. Recipes is gone from it
 - "Saved meals is reached from Add food, and so is Recipes on a phone" no longer holds. Both are reached from Foods in every layout that links to it, and Add food still opens and creates them

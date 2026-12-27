@@ -1,6 +1,6 @@
 /**
  * What a page holds so that something deleted can be put back. It's signed, so that it can only
- * restore what was deleted, and only for the person who deleted it. See ADRs 0031 and 0033.
+ * restore what was deleted, and only for the person who deleted it. See ADRs 0036 and 0040.
  */
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 

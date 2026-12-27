@@ -49,7 +49,7 @@ const serving = (foodId: () => AnySQLiteColumn) => ({
 });
 
 /**
- * The ID an AI gave the call that created this, so that a repeat of it is recognised (ADR 0030).
+ * The ID an AI gave the call that created this, so that a repeat of it is recognised (ADR 0034).
  * Null for what a person made in the app.
  */
 const callId = () => text('call_id');
@@ -248,7 +248,7 @@ export const keys = sqliteTable(
 	(t) => [index('keys_user').on(t.userId)]
 );
 
-/** Codes a person has made for sending weights to `/api/weight`. They open nothing else (ADR 0028). */
+/** Codes a person has made for sending weights to `/api/weight`. They open nothing else (ADR 0031). */
 export const weightCodes = sqliteTable(
 	'weight_codes',
 	{
@@ -279,13 +279,13 @@ export const offFoods = sqliteTable(
 		...food(),
 		barcode: text('barcode').notNull().unique(),
 		/**
-		 * Kept apart from the name (ADR 0027). Null means it was saved before brands were kept, and an
+		 * Kept apart from the name (ADR 0028). Null means it was saved before brands were kept, and an
 		 * empty string that Open Food Facts gives none.
 		 */
 		brand: text('brand'),
 		/**
 		 * Whether Open Food Facts has been asked for its alcohol and caffeine. Most products give
-		 * neither, so null in those can't say (ADR 0029).
+		 * neither, so null in those can't say (ADR 0032).
 		 */
 		askedAlcoholCaffeine: integer('asked_alcohol_caffeine', { mode: 'boolean' })
 			.notNull()
@@ -433,7 +433,7 @@ export const logEntries = sqliteTable(
 		createdAt: createdAt(),
 		/**
 		 * Where it goes in its meal, on the same scale as `created_at`. Null until it changes meal, and
-		 * then it goes by when it was added (ADR 0032).
+		 * then it goes by when it was added (ADR 0039).
 		 */
 		place: real('place'),
 		// The food it came from, if any. Deleting the food clears the link.
@@ -462,7 +462,7 @@ export const logEntries = sqliteTable(
 export const weights = sqliteTable(
 	'weights',
 	{
-		/** A UUID. A device's is worked out from its reading, so a repeat isn't saved (ADR 0028). */
+		/** A UUID. A device's is worked out from its reading, so a repeat isn't saved (ADR 0031). */
 		id: text('id').primaryKey().$defaultFn(randomUUID),
 		userId: userId(),
 		kg: real('kg').notNull(),
@@ -485,7 +485,7 @@ export const weights = sqliteTable(
 
 /**
  * Days a person has marked complete, with a row for each. It's only a mark, and has nothing to do
- * with totals that are incomplete because a value is unknown (ADR 0026).
+ * with totals that are incomplete because a value is unknown (ADR 0027).
  */
 export const completeDays = sqliteTable(
 	'complete_days',

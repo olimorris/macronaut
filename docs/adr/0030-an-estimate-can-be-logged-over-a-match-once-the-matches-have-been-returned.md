@@ -22,13 +22,13 @@ paths: ['src/lib/server/mcp/**', 'src/lib/server/oauth/scopes.ts']
 
 **Complete days**
 
-- `log:add` now covers marking a day complete and undoing it, through `setMarkedComplete` ([0026](0026-a-complete-day-is-only-a-mark-and-every-caller-sets-it-through-one-function.md)). `log:read` covers seeing which days are marked
+- `log:add` now covers marking a day complete and undoing it, through `setMarkedComplete` ([0027](0027-a-complete-day-is-only-a-mark-and-every-caller-sets-it-through-one-function.md)). `log:read` covers seeing which days are marked
 - There's no new scope. Connections and keys that already exist can do this within the permission they have, with no new approval
 
 **What this changes**
 
 - In [0022](0022-apps-can-add-to-the-log-only-if-the-person-picks-it-and-a-repeated-call-adds-nothing.md), under Estimates, "If any food, recipe or saved meal of the person's matches, it saves nothing and returns the matches" now holds only until the code for those matches is sent. The rejected alternative "Letting the AI log an estimate over a match" is now allowed on that condition. The list of what `log:add` covers gains marking days complete. The rest of 0022 still holds
-- In [0014](0014-apps-connect-through-oauth-and-only-listed-apps-can-ask.md), "New access means a new scope and a new approval" doesn't hold for marking days complete. A mark changes no food, can be undone, and is a smaller change than the ones "Read and add" already allows. The rule still holds for any other new access
+- In [0014](0014-apps-connect-through-oauth-and-only-listed-apps-can-ask.md), "New access means a new scope and a new approval" doesn't hold for marking days complete. A mark changes no food, can be undone, and is a smaller change than the ones "Read and add" already allows. The rule still holds for any other new access. Marking a day writes, so this is also an exception to [0026](0026-weight-is-read-through-log-read-and-cant-be-written-through-mcp.md), which says the rule still holds for anything that writes
 
 ## Alternatives rejected
 

@@ -8,9 +8,9 @@ paths: ['src/routes/weight/**', 'src/lib/server/weight/**']
 
 ## Context
 
-The [v2 mockups](0027-screens-follow-the-v2-mockups-and-each-layout-has-its-own-navigation.md) do anything that can be undone without asking first. A deleted weight leaves the database, so something has to remember it until the message with Undo goes.
+The [v2 mockups](0033-screens-follow-the-v2-mockups-and-each-layout-has-its-own-navigation.md) do anything that can be undone without asking first. A deleted weight leaves the database, so something has to remember it until the message with Undo goes.
 
-A weight is more than its number. [0028](0028-scales-send-weights-with-their-own-code-and-a-repeated-reading-is-saved-once.md) recognises a repeated reading by the weight's ID, and [0025](0025-weights-go-through-one-module-are-saved-in-kg-and-the-unit-only-affects-whats-shown.md) keeps the exact kg and where it came from. Typing it in again would lose all three.
+A weight is more than its number. [0031](0031-scales-send-weights-with-their-own-code-and-a-repeated-reading-is-saved-once.md) recognises a repeated reading by the weight's ID, and [0025](0025-weights-go-through-one-module-are-saved-in-kg-and-the-unit-only-affects-whats-shown.md) keeps the exact kg and where it came from. Typing it in again would lose all three.
 
 ## Decision
 
@@ -36,4 +36,4 @@ This adds to [0025](0025-weights-go-through-one-module-are-saved-in-kg-and-the-u
 - If the server restarts while the message shows, Undo says it can't be done any more
 - A token has no end date, but it's only in the open page. Leaving the page loses it
 - Once the message goes, the weight can't be restored except from a backup
-- A reading that's sent again after it was deleted is still saved again, as in 0028
+- A reading that's sent again after it was deleted is still saved again, as in 0031

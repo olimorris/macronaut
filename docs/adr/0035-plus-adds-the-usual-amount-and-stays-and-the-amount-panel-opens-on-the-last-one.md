@@ -20,7 +20,7 @@ Add food has foods, saved meals and recipes in one place. A row can be added in 
 
 **One tap**
 
-- - adds what the row says: an often-eaten food's usual amount at that meal, every food of a saved meal, or one portion of a recipe
+- The + adds what the row says: an often-eaten food's usual amount at that meal, every food of a saved meal, or one portion of a recipe
 - It stays on Add food, with the same list in the same order. The + is a tick until its message goes, and the message can undo all of it
 - The order is kept until the screen is opened again, even though adding a food changes which are logged most
 
