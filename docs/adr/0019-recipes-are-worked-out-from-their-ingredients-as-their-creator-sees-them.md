@@ -5,6 +5,7 @@ paths:
   - 'src/lib/server/recipes/**'
   - 'src/lib/server/foods/**'
   - 'src/routes/recipes/**'
+amended_by: [42]
 ---
 
 # Recipes are worked out from their ingredients, as their creator sees them

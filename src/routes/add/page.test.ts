@@ -2,7 +2,7 @@ import { render } from 'svelte/server';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { Device } from '#lib/server/auth/testing.ts';
 import { openDatabase, type Db } from '#lib/server/db/index.ts';
-import { cofidFoods, cofidServings, createdFoods } from '#lib/server/db/schema.ts';
+import { cofidFoods, cofidServings, createdFoods, offFoods } from '#lib/server/db/schema.ts';
 import { addUser } from '#lib/server/db/testing.ts';
 import { addLogEntry, entriesBetween, entriesForDay } from '#lib/server/log/entries.ts';
 import { mealAt, type Meal } from '#lib/ui/meals.ts';
@@ -64,7 +64,7 @@ const open = async (path = '/add', userId = ann) => (await load(event(userId, pa
 
 const uuid = () => crypto.randomUUID();
 
-type Target = { day: string; meal: Meal; source: 'cofid' | 'created' };
+type Target = { day: string; meal: Meal; source: 'cofid' | 'created' | 'off' };
 
 const food = (id: string, foodId: number, amount: number, extra: Partial<Target> = {}): Form => {
 	const { day = TODAY, meal = 'dinner', source = 'cofid' } = extra;
@@ -151,6 +151,41 @@ describe('the often-logged list', () => {
 		expect(text).toContain('Scan');
 		expect(body).toContain('href="/scan?day=2026-12-26&amp;meal=dinner"');
 		expect(text).toContain('Saved meals');
+	});
+});
+
+describe('crediting Open Food Facts under "Often at"', () => {
+	const screen = async (meal: Meal) =>
+		render(Page, { props: { data: await open(`/add?meal=${meal}`) } }).body;
+	const credits = (body: string) => body.split('Contains information from').length - 1;
+	const scanned = (barcode: string, name: string) =>
+		db.insert(offFoods).values({ barcode, name, per: 'g', calories: 450 }).returning().get().id;
+
+	test('shows once, under the list, when a food listed for the meal is from it', async () => {
+		await log(rice, 180);
+		for (const [barcode, name] of [
+			['1', 'Oat bar'],
+			['2', 'Nut bar']
+		]) {
+			await log(scanned(barcode, name), 40, { source: 'off' });
+		}
+
+		const body = await screen('dinner');
+
+		expect(credits(body)).toBe(1);
+		expect(body.indexOf('Contains information from')).toBeGreaterThan(
+			body.indexOf('aria-label="Add Rice, boiled"')
+		);
+		expect(body).toContain('href="https://world.openfoodfacts.org"');
+	});
+
+	test('does not show when no food listed for that meal is from it', async () => {
+		await log(rice, 180);
+		await log(scanned('1', 'Oat bar'), 40, { source: 'off', meal: 'lunch' });
+
+		expect(credits(await screen('dinner'))).toBe(0);
+		expect(credits(await screen('breakfast'))).toBe(0);
+		expect(credits(await screen('lunch'))).toBe(1);
 	});
 });
 

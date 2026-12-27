@@ -13,6 +13,7 @@
 	import { fine, whole } from '#lib/ui/format.ts';
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
+	import OffCredit from '#lib/ui/OffCredit.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import PlusIcon from '#lib/ui/PlusIcon.svelte';
 	import { forAmount, kcal } from '#lib/ui/portion.ts';
@@ -68,8 +69,16 @@
 	};
 	let kind = $derived(KINDS[showing]);
 
+	interface List {
+		title?: string;
+		rows: Row[];
+		empty: string;
+		/** Its rows are from Open Food Facts, which has to be credited. */
+		credit?: boolean;
+	}
+
 	/** What the kind that's showing has, before searching. */
-	let lists = $derived.by((): { title?: string; rows: Row[]; empty: string }[] => {
+	let lists = $derived.by((): List[] => {
 		if (showing === 'meals') {
 			return [
 				{
@@ -103,6 +112,8 @@
 			{
 				title: 'Fixed by you',
 				rows: data.fixed.map(foodRow),
+				// Only Open Food Facts foods can be fixed.
+				credit: true,
 				empty: 'Foods from Open Food Facts that you fix will show here. Only you see your fixes.'
 			}
 		];
@@ -155,7 +166,7 @@
 		bind:value={() => showing, (next) => show(next!)}
 	/>
 
-	{#each found as { title, rows, empty } (title ?? showing)}
+	{#each found as { title, rows, empty, credit } (title ?? showing)}
 		<section aria-label={title ?? (showing === 'meals' ? 'Saved meals' : 'Recipes')}>
 			{#if title}<h2>{title}</h2>{/if}
 			{#if rows.length > 0}
@@ -164,6 +175,9 @@
 						<li><ListRow title={name} {detail} {href} /></li>
 					{/each}
 				</Card>
+				{#if credit}
+					<OffCredit />
+				{/if}
 			{:else}
 				<p>{empty}</p>
 			{/if}

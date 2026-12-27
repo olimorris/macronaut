@@ -1,5 +1,7 @@
 import type { Page } from 'puppeteer-core';
 import { expect, test, vi } from 'vitest';
+import { offFoods } from '#lib/server/db/schema.ts';
+import { addLogEntry } from '#lib/server/log/entries.ts';
 import { saveMeal } from '#lib/server/meals/index.ts';
 import {
 	ago,
@@ -108,6 +110,34 @@ test('a food added offline shows in Today, survives closing the app, and is stor
 	);
 	expect(names).toEqual(['Toast', 'Flat white']);
 	expect(onServer(ann)).toHaveLength(2);
+});
+
+test('"Often at" credits Open Food Facts offline, for a meal that lists a food from it', async () => {
+	const food = { barcode: '5012345678900', name: 'Oat bar', per: 'g', calories: 450 } as const;
+	addLogEntry(db, {
+		id: crypto.randomUUID(),
+		userId: ann,
+		day: ago(2),
+		meal: 'breakfast',
+		addedBy: 'person',
+		isEstimate: false,
+		name: food.name,
+		offFoodId: db.insert(offFoods).values(food).returning().get().id,
+		amount: 40,
+		amountUnit: 'g',
+		calories: 180
+	});
+	eatOften(ann, 'Oat latte', 'dinner');
+	await use();
+	await site.set('stopped');
+	await reopen('/add?meal=breakfast');
+	await see('You can add foods you often log');
+	await see('Oat bar');
+	await see('Contains information from');
+
+	await page.select('select[aria-label="Meal"]', 'dinner');
+	await see('Oat latte');
+	await gone('Contains information from');
 });
 
 test('another amount can be added, at another meal', async () => {

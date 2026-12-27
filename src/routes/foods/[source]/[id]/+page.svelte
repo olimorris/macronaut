@@ -3,6 +3,7 @@
 	import FoodForm from '#lib/ui/FoodForm.svelte';
 	import { sendForm } from '#lib/ui/forms.ts';
 	import Notice from '#lib/ui/Notice.svelte';
+	import OffCredit from '#lib/ui/OffCredit.svelte';
 
 	let { data } = $props();
 
@@ -28,6 +29,10 @@
 		food={data.food}
 		submit={fix ? 'Save fix' : 'Save food'}
 	>
+		{#if fix}
+			<OffCredit barcode={data.food.barcode} />
+		{/if}
+
 		{#if data.food.fixed}
 			<form method="POST" action="?/reset{data.keep}" {@attach sendForm()}>
 				<Button type="submit" variant="outlined" size="large">
