@@ -9,7 +9,14 @@ import type { ToLog } from '../../offline/waiting.ts';
 import type { Meal } from '../../ui/meals.ts';
 import { portionOf } from '../../ui/portion.ts';
 import type { Db } from '../db/index.ts';
-import { savedMealItems, savedMeals } from '../db/schema.ts';
+import {
+	cofidFoods,
+	createdFoods,
+	offFoods,
+	recipes,
+	savedMealItems,
+	savedMeals
+} from '../db/schema.ts';
 import { compareRanks, matcher } from '../foods/match.ts';
 import { keptFinder, type FoodResult } from '../foods/search.ts';
 import { addLogEntry, entriesForDay, findEntry, type LogEntry } from '../log/entries.ts';
@@ -261,6 +268,61 @@ export function saveMeal(
 /** Returns false if the person has no such meal. */
 export function deleteMeal(db: Db, userId: number, id: number): boolean {
 	return db.delete(savedMeals).where(owned(userId, id)).run().changes > 0;
+}
+
+/** A saved meal as its rows, which is all it takes to put it back. */
+export type MealRows = typeof savedMeals.$inferSelect & { items: Row[] };
+
+/** Deletes a meal and returns what it was, or undefined if the person has no such meal. */
+export function takeMeal(db: Db, userId: number, id: number): MealRows | undefined {
+	return db.transaction(
+		() => {
+			const meal = db.select().from(savedMeals).where(owned(userId, id)).get();
+			if (!meal) return;
+			const items = rowsOf(db, id);
+			deleteMeal(db, userId, id);
+			return { ...meal, items };
+		},
+		{ behavior: 'immediate' }
+	);
+}
+
+/** The table each of an item's food links points at. */
+const LINKED = {
+	cofidFoodId: cofidFoods,
+	offFoodId: offFoods,
+	createdFoodId: createdFoods,
+	recipeId: recipes
+};
+
+/**
+ * Puts back a meal that `takeMeal` took, with the same IDs, which are never given out again. One
+ * that's there already is left as it is.
+ */
+export function restoreMeal(db: Db, { items, ...meal }: MealRows) {
+	db.transaction(
+		() => {
+			if (db.select().from(savedMeals).where(eq(savedMeals.id, meal.id)).get()) return;
+			// A repeated call may have made another meal with it since, and only one can have it.
+			const taken = meal.callId !== null && mealFromCall(db, meal.userId, meal.callId);
+			db.insert(savedMeals)
+				.values({ ...meal, callId: taken ? null : meal.callId })
+				.run();
+
+			for (const item of items) {
+				const back = { ...item };
+				for (const column of Object.keys(LINKED) as (keyof typeof LINKED)[]) {
+					const [foods, foodId] = [LINKED[column], item[column]];
+					if (foodId === null) continue;
+					// Deleting a food's row clears the links to it, and this one would have been too.
+					const food = db.select({ id: foods.id }).from(foods).where(eq(foods.id, foodId)).get();
+					if (!food) back[column] = null;
+				}
+				db.insert(savedMealItems).values(back).run();
+			}
+		},
+		{ behavior: 'immediate' }
+	);
 }
 
 export interface Log {

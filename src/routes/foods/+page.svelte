@@ -12,6 +12,7 @@
 	import { foodName, words } from '#lib/ui/food-name.ts';
 	import { fine, whole } from '#lib/ui/format.ts';
 	import ListRow from '#lib/ui/ListRow.svelte';
+	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import PlusIcon from '#lib/ui/PlusIcon.svelte';
 	import { forAmount, kcal } from '#lib/ui/portion.ts';
@@ -175,6 +176,8 @@
 	<!-- Always here, because screen readers only announce changes to a region they know about. -->
 	<p class="none" role="status">{found.length === 0 ? `Nothing matches "${query.trim()}"` : ''}</p>
 </div>
+
+<Notice savedMeals />
 
 <style>
 	.screen {
