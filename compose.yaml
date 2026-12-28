@@ -3,6 +3,15 @@
 # `git pull` can bring these files to someone whose image is older. So this file, every compose.*.yaml
 # and the files they mount must work with every published image of the current major version. A change
 # that can't waits for the next major version. See docs/adr/0049.
+
+# Docker keeps logs without a limit by default, which can fill a small server's disk. This keeps about
+# 30 MB for each container. The driver is named because not every default driver takes these options.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
 services:
   app:
     # Downloaded, unless there's a local image with this name. `docker compose up -d --build` builds
@@ -10,6 +19,7 @@ services:
     image: ghcr.io/olimorris/macronaut:${MACRONAUT_VERSION:-1}
     build: .
     restart: unless-stopped
+    logging: *logging
     environment:
       DATABASE_PATH: /data/macronaut.db
       BACKUPS_PATH: /backups
@@ -31,6 +41,7 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    logging: *logging
     depends_on:
       - app
     environment:
