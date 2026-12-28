@@ -99,9 +99,11 @@
 
 	function enter(event: KeyboardEvent) {
 		// An Enter that only finishes a word on some keyboards isn't a search.
-		if (event.key !== 'Enter' || event.isComposing) return;
+		// Safari ends the composition first, so only the key code, 229, tells of it there.
+		if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
 		event.preventDefault();
-		if (connection.offline || instead || !query.trim()) return;
+		// A held key repeats, which would send a failed search over and over.
+		if (event.repeat || connection.offline || instead || !query.trim()) return;
 		entered = words;
 		searchOff(words);
 	}

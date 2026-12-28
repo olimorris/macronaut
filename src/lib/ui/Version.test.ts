@@ -26,3 +26,13 @@ test('the icon links to the repository, the version to its release and the short
 test('without a commit, only the icon and version show', () => {
 	expect(linksOf(null)).toEqual([repository, release]);
 });
+
+test('every link opens in a new tab, without sending the address of this server', () => {
+	const { body } = render(Version, { props: { version: '1.2.3', commit: HASH } });
+	const links = body.match(/<a\s[^>]*>/g)!;
+	expect(links).toHaveLength(3);
+	for (const link of links) {
+		expect(link).toContain('target="_blank"');
+		expect(link).toContain('rel="noreferrer"');
+	}
+});

@@ -15,10 +15,18 @@
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -->
 <div class="version">
-	<a class="repository" href={REPOSITORY} aria-label="Macronaut on GitHub"><GitHubIcon /></a>
-	<a href="{REPOSITORY}/releases/tag/v{version}">v{version}</a>
+	<a
+		class="repository"
+		href={REPOSITORY}
+		target="_blank"
+		rel="noreferrer"
+		aria-label="Macronaut on GitHub"
+	>
+		<GitHubIcon />
+	</a>
+	<a href="{REPOSITORY}/releases/tag/v{version}" target="_blank" rel="noreferrer">v{version}</a>
 	{#if commit}
-		<a href="{REPOSITORY}/commit/{commit}">{commit.slice(0, 7)}</a>
+		<a href="{REPOSITORY}/commit/{commit}" target="_blank" rel="noreferrer">{commit.slice(0, 7)}</a>
 	{/if}
 </div>
 
