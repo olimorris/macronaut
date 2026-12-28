@@ -6,6 +6,7 @@ Macronaut is a nutrition and calorie tracker you host yourself. These guides cov
 
 These apply to every job:
 
+- **Read this page and any guide you follow in full.** A web tool may summarise a page and drop a warning. Use `curl` with `https://raw.githubusercontent.com/olimorris/macronaut/main/docs/guide/<file>`, or read from the cloned folder. The cloned folder's guides can be older than the ones online
 - **Look first.** Check the machine and what's already running: the operating system, Docker, any proxy, ports in use and any Macronaut already installed
 - **Ask only what you can't find out**, such as the domain and whether Cloudflare is in front. Then pick the matching [setup](https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md#get-it), which includes [trying it on the person's own computer](https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md#try-it-on-your-own-computer)
 - **Get a yes** before you install software, delete or overwrite data, restart the app, or change anything that was already there, including another site's proxy config and firewall rules
