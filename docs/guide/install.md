@@ -228,7 +228,7 @@ ADDRESS_HEADER=cf-connecting-ip
 
 In Cloudflare, set the SSL/TLS encryption mode to "Full (strict)". Caddy may log a failed `tls-alpn-01` challenge, because that method doesn't work through Cloudflare's proxy. That's fine if "certificate obtained successfully" follows.
 
-This is only safe when nothing but Cloudflare can reach your proxy. Otherwise anyone who finds your box's address can send that header themselves and fake their own. Allow your proxy's ports only from [Cloudflare's addresses](https://www.cloudflare.com/ips/), with a firewall that Docker's ports obey, such as your hosting provider's. `ufw` may do nothing. Then [test it](#test-your-firewall). If your proxy also has to take visitors directly, for another site, leave `ADDRESS_HEADER` unset. The app then sees every visitor as your proxy.
+This is only safe when nothing but Cloudflare can reach your proxy. Otherwise anyone who finds your box's address can send that header themselves and fake their own. Allow your proxy's ports only from [Cloudflare's addresses](https://www.cloudflare.com/ips/), with a firewall that Docker's ports obey, such as your hosting provider's. `ufw` may do nothing. Then [test it](#test-your-firewall). If your proxy also takes visitors directly, for another site, don't limit its ports to Cloudflare, because that cuts the other site off. Leave `ADDRESS_HEADER` unset instead: take it out of `.env`, then run `docker compose up -d` again. The app then sees every visitor as your proxy.
 
 ## Try it on your own computer
 
@@ -369,6 +369,8 @@ docker compose up -d --pull always
 ```
 
 If you build from source, [upgrade that way](#build-from-source) instead.
+
+The `up` command can succeed even when the download failed. If Docker already has an image for that version, as on most upgrades, it keeps running it, so you stay on the old version. If it has none, it can build the code in the folder instead and give it the release's name. To notice, run `docker compose pull app`, which fails with an error when it can't download. Once it works, run the `up` command again.
 
 The app updates the database itself when it starts. It [saves a backup](backups.md) first, and if that fails it stops without changing anything. `docker compose logs app` says why.
 

@@ -18,6 +18,14 @@ The person is signed out on every device, and all their connections, keys and we
 
 After a few wrong passwords or codes, Macronaut makes you wait: 30 seconds at first, doubling up to 15 minutes. Waiting is enough. For a password, the reset above also clears the account's wait.
 
+## Lost a phone that was signed in to Macronaut
+
+It stays signed in. On another device, in Settings, press **Sign out of all devices**, then sign in again. If the lost phone also had your authenticator app, [start with a recovery code](#lost-the-phone-with-your-authenticator-app).
+
+Signing out doesn't end connections, keys or weight codes. Once you've signed in again, open **Connections** in Settings and end anything you don't recognise: press **End** next to it, then **End** again to confirm.
+
+The lost phone [keeps its saved days](phone.md#who-can-see-the-saved-days) until it next reaches the server.
+
 ## Lost the phone with your authenticator app
 
 Sign in with your password, then press **Use a recovery code** and enter one of the codes you saved when you turned 2FA on. Each works once.
@@ -30,9 +38,7 @@ Then move 2FA to your new phone:
 4. Enter the six digits the app shows, then press **Turn on**
 5. Save the new recovery codes. They're only shown once
 
-A lost phone that was signed in to Macronaut stays signed in. In Settings, press **Sign out of all devices**, then sign in again.
-
-Signing out doesn't end connections. Once you've signed in again, open **Connections** in Settings and end anything you don't recognise: press **End** next to it, then **End** again to confirm.
+If the lost phone was signed in to Macronaut, [sign it out](#lost-a-phone-that-was-signed-in-to-macronaut) too.
 
 ## Lost your recovery codes
 
