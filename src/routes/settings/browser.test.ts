@@ -57,6 +57,7 @@ const CODE = /[A-Z0-9]{4}(?:-[A-Z0-9]{4}){3}/g;
 /** Starts setup on the page. Returns the key. */
 async function startSetup() {
 	await open('/settings/two-factor');
+	await page.type('input[name="password"]', PASSWORD);
 	await press('main form button');
 	await see('Scan this with your authenticator app');
 	return db.select().from(authenticators).get()!.key;
