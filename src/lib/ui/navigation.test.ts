@@ -102,6 +102,7 @@ test('Settings has the bottom bar, and the screens with their own way back do no
 			'/weight/[id]',
 			'/settings/connections',
 			'/settings/food-data',
+			'/settings/password',
 			'/settings/people',
 			'/settings/people/[id]/remove',
 			'/settings/two-factor',

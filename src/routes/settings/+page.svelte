@@ -160,6 +160,7 @@
 
 		<div class="pages">
 			<Card as="ul" rows aria-label="More settings">
+				<li><ListRow title="Password" href="/settings/password" /></li>
 				<li>
 					<ListRow
 						title="Two-factor sign-in"

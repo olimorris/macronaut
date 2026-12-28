@@ -61,6 +61,12 @@ export function signedInUser(db: Db, cookies: Cookies): App.Locals['user'] {
 	return found.user;
 }
 
+/** How this device's session is stored, or undefined if it has none. */
+export function sessionHash(cookies: Cookies) {
+	const token = readCookie(cookies, 'session');
+	return token ? sha256(token) : undefined;
+}
+
 /** Signs this device out. */
 export function endSession(db: Db, cookies: Cookies) {
 	const token = readCookie(cookies, 'session');

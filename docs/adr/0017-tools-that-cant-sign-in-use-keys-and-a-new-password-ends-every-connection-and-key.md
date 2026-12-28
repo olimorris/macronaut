@@ -11,7 +11,7 @@ paths:
   - 'src/routes/settings/connections/**'
   - 'scripts/reset-password.ts'
 amends: [14]
-amended_by: [22, 31]
+amended_by: [22, 31, 57]
 ---
 
 # Tools that can't sign in use keys, and a new password ends every connection and key

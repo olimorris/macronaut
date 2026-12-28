@@ -4,6 +4,21 @@ There's no "forgot password" link, because the only email Macronaut can send is 
 
 Run the commands below in the folder Macronaut was cloned into, while it's running. Give each the person's email or username.
 
+## Change your password
+
+If you know your password, you can change it yourself:
+
+1. In Settings, press **Password**
+2. Enter your current password
+3. If you have two-factor sign-in (2FA) on, enter a code from your authenticator app, or press **Use a recovery code** and enter one of those
+4. Enter the new password, which needs at least 15 characters, then press **Change password**
+
+The device you're using stays signed in, and 2FA stays on. Every other device is signed out, and all your connections, keys and weight codes end, so you have to [connect Claude](connect-claude.md) again, [make new keys](connect-claude-code-and-codex.md#make-a-key) and [make new weight codes](scale.md#make-a-weight-code).
+
+If you've forgotten your password, whoever runs the server can [set a new one](#forgotten-password).
+
+Some things aren't possible in the app yet. You can't change your email address, the admin role can't be handed to someone else, and the admin can't remove their own account.
+
 ## Forgotten password
 
 ```sh
