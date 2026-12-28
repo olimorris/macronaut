@@ -2,18 +2,19 @@
 	The search box and what it finds. Matches show as the person types. While the box is empty, it
 	shows `children`.
 
-	Open Food Facts is only searched when its button or Enter is pressed, as it forbids searching while
-	someone types.
+	Open Food Facts is searched when its button or Enter is pressed. It's also searched by itself when
+	Macronaut has no match and the words have stopped changing, but never while someone types, which it
+	forbids.
 -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { connection } from '#lib/offline/connection.svelte.ts';
 	import type { FoundFood } from '#lib/server/log/often.ts';
 	import AddResult from './AddResult.svelte';
 	import Card from './Card.svelte';
 	import { latestOnly } from './latest.ts';
 	import { post } from './log.svelte.ts';
-	import OffSearch from './OffSearch.svelte';
+	import OffSearch, { askedOff, searchOff } from './OffSearch.svelte';
 	import TextField from './TextField.svelte';
 	import WarningBox from './WarningBox.svelte';
 
@@ -57,19 +58,52 @@
 
 	$effect(() => search(query));
 
-	let off = $state<ReturnType<typeof OffSearch>>();
+	let words = $derived(query.trim());
+	let off = $derived(askedOff(words));
 	/** The words Enter was last pressed on, which show what it's doing before there are matches. */
 	let entered = $state('');
-	/** Not once it has answered, and not without a connection. */
-	let suggestOff = $derived(!connection.offline && !off?.answered());
+
+	/** How long the words stay the same before Open Food Facts is searched by itself. */
+	const STILL_AFTER = 1000;
+	/** Shorter words are only searched with a press. */
+	const SHORTEST = 3;
+
+	let still = $state(false);
+	/** Words typed without a connection are never searched by themselves. */
+	let typedOffline = $state(false);
+	$effect(() => {
+		// Any change counts, a space too, as the person is still typing.
+		void query;
+		still = false;
+		typedOffline = untrack(() => connection.offline);
+		const timer = setTimeout(() => {
+			still = true;
+			typedOffline ||= connection.offline;
+		}, STILL_AFTER);
+		return () => clearTimeout(timer);
+	});
+
+	/** Macronaut's latest answer had no matches. For a moment it can be for earlier words. */
+	let none = $derived(!!answer && answer.result !== 'failed' && answer.result.length === 0);
+	/** True from Macronaut finding nothing until Open Food Facts is sent the words. */
+	let coming = $derived(
+		none && !off && words.length >= SHORTEST && !connection.offline && !typedOffline
+	);
+	$effect(() => {
+		if (coming && still && answer?.query === query) untrack(() => searchOff(words));
+	});
+
+	/** Not while Open Food Facts may still have it, or when it couldn't say. */
+	let saysNone = $derived(!coming && (!off || off.matches !== null));
+	let nowhere = $derived(off?.matches?.length === 0 && answer?.query.trim() === words);
 
 	function enter(event: KeyboardEvent) {
 		// An Enter that only finishes a word on some keyboards isn't a search.
 		if (event.key !== 'Enter' || event.isComposing) return;
 		event.preventDefault();
 		if (connection.offline || instead || !query.trim()) return;
-		entered = query.trim();
-		off?.search();
+		entered = words;
+		searchOff(words);
 	}
 </script>
 
@@ -90,19 +124,26 @@
 {#if !query.trim()}
 	{#if !instead}{@render children?.()}{/if}
 {:else}
-	<div class="found" hidden={instead !== undefined || (!answer && entered !== query.trim())}>
+	<div class="found" hidden={instead !== undefined || (!answer && entered !== words)}>
 		{#if answer}
 			<div aria-label="Matching foods" role="region">
 				{#if answer.result === 'failed'}
 					<WarningBox role="alert" title="Search didn't work.">Check your connection.</WarningBox>
 				{:else if answer.result.length === 0}
-					<div class="none" role="status">
-						<h2>No foods in Macronaut match "{answer.query.trim()}"</h2>
-						{#if suggestOff || advice}
-							<p>
-								{suggestOff ? "Shops' and brands' foods are in Open Food Facts." : ''}
-								{advice}
-							</p>
+					<!-- Always here while there's no match, so that screen readers hear what appears in it. -->
+					<div role="status">
+						{#if saysNone}
+							<div class="none">
+								<h2>No foods {nowhere ? '' : 'in Macronaut '}match "{answer.query.trim()}"</h2>
+								{#if (!off && !connection.offline) || advice}
+									<p>
+										{!off && !connection.offline
+											? "Shops' and brands' foods are in Open Food Facts."
+											: ''}
+										{advice}
+									</p>
+								{/if}
+							</div>
 						{/if}
 					</div>
 				{:else}
@@ -114,17 +155,15 @@
 				{/if}
 			</div>
 		{/if}
-		<!-- Keyed, so that other words start with nothing found and nothing asked. -->
-		{#key query.trim()}
-			<OffSearch
-				bind:this={off}
-				words={query.trim()}
-				credit={!!answer &&
-					answer.result !== 'failed' &&
-					answer.result.some((food) => food.source === 'off')}
-				{onpick}
-			/>
-		{/key}
+		<OffSearch
+			{words}
+			{coming}
+			noneAbove={none}
+			credit={!!answer &&
+				answer.result !== 'failed' &&
+				answer.result.some((food) => food.source === 'off')}
+			{onpick}
+		/>
 	</div>
 {/if}
 

@@ -296,7 +296,7 @@ On your own computer, set `ORIGIN=http://localhost:8080` too. Run `docker compos
 
 ## Open Food Facts
 
-When someone scans a barcode that your install hasn't seen, or presses "Search Open Food Facts", your server asks [Open Food Facts](https://world.openfoodfacts.org). An AI that someone has connected can cause a request too, if it's allowed to add to their log. It works without any setup.
+When someone scans a barcode that your install hasn't seen, or presses Enter or "Search Open Food Facts" in a food search, your server asks [Open Food Facts](https://world.openfoodfacts.org). It also asks when nothing in Macronaut matches what someone has typed, about a second after they stop. An AI that someone has connected can cause a request too, if it's allowed to add to their log. It works without any setup.
 
 Open Food Facts asks apps to say how to reach whoever runs them. If you're happy to, set an email address or a web page in `.env`:
 

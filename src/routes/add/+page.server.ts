@@ -126,7 +126,10 @@ export const actions: Actions = {
 		);
 	},
 
-	/** Searches Open Food Facts itself, which only happens when someone asks for it. */
+	/**
+	 * Searches Open Food Facts itself. The search box asks for it when someone presses Enter or its
+	 * button, and by itself once words that Macronaut has no match for have stopped changing.
+	 */
 	async searchOff({ request }) {
 		const words = reader(await request.formData())('q').slice(0, 100);
 		if (!words) return refuse('Type what to search for.');
