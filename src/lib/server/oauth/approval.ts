@@ -3,7 +3,9 @@
  * time, so nothing is stored until someone presses Allow.
  */
 import { passwordHashOf } from '../auth/accounts.ts';
+import type { Visitor } from '../auth/guesses.ts';
 import { getDb } from '../db/index.ts';
+import { withOwnProof, type Proof, type ProofProblems } from '../two-factor/manage.ts';
 import type { Addresses } from './address.ts';
 import { endConnection, startConnection } from './connections.ts';
 import { askProvider, AUTHORIZE_PATH, decide, Exchange, type AppRequest } from './provider.ts';
@@ -26,15 +28,16 @@ export async function openApproval(addresses: Addresses, query: URLSearchParams)
 
 /**
  * Carries out what the person pressed. `scope` is the permission they picked. It has to be one they
- * were offered.
+ * were offered. Allowing needs `proof` that it's them, and `problems` says what was wrong with it.
  */
 export async function answerApproval(
 	addresses: Addresses,
 	query: URLSearchParams,
-	userId: number,
-	answer: { allow: { scope: string } } | 'refuse'
-): Promise<Outcome> {
+	person: { id: number; username: string },
+	answer: { allow: { scope: string; proof: Proof; visitor: Visitor } } | 'refuse'
+): Promise<Outcome | { problems: ProofProblems }> {
 	const db = getDb();
+	const userId = person.id;
 	const passwordHash = passwordHashOf(db, userId);
 	const { approval, exchange } = await start(addresses, query);
 	if (!('request' in approval)) return approval;
@@ -47,19 +50,20 @@ export async function answerApproval(
 	}
 
 	const { appId, appName } = approval.request;
-	const { scope } = answer.allow;
+	const { scope, proof, visitor } = answer.allow;
 	if (!permissionsWithin(approval.request.scope).some((offered) => offered.scope === scope)) {
 		return { problem: 'That permission was not one of the choices. Go back and try again.' };
 	}
-	// Checking the request can mean waiting for the app's server. A password reset in the meantime ends
-	// every connection, so it has to stop this one too.
-	const connection = db.transaction(
-		() =>
-			passwordHashOf(db, userId) === passwordHash
-				? startConnection(db, { userId, appId, appName, scope })
-				: undefined,
-		{ behavior: 'immediate' }
+	// Only now, so that a request that can't be allowed doesn't use up a 2FA code.
+	const checked = await withOwnProof(db, visitor, person, proof, () =>
+		// Checking the request can mean waiting for the app's server. A password reset in the meantime
+		// ends every connection, so it has to stop this one too.
+		passwordHashOf(db, userId) === passwordHash
+			? startConnection(db, { userId, appId, appName, scope })
+			: undefined
 	);
+	if ('problems' in checked) return checked;
+	const connection = checked.done;
 	if (!connection) return { problem: 'Your password has just changed. Sign in and try again.' };
 	const { id } = connection;
 	let hasCode = false;

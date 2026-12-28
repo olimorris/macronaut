@@ -185,6 +185,31 @@ test.each([
 	}
 );
 
+test('a wrong password on the approval page is shown in view, and keeps the choice', async () => {
+	await page.setViewport({ width: 390, height: 500, isMobile: true, hasTouch: true });
+	await open(approval());
+	await press('input[value="log:read log:add"]');
+	await page.type('input[name="password"]', 'wrong');
+	await press('.foot button[form="allow"]');
+	await page.waitForSelector('input[name="password"][aria-invalid]');
+	await see("That isn't your password.");
+
+	await vi.waitFor(async () => {
+		const { top, bottom, foot } = await page.evaluate(() => {
+			const error = document.querySelector('.error:has(svg)')!.getBoundingClientRect();
+			const foot = document.querySelector('.screen > .foot')!.getBoundingClientRect().top;
+			return { top: error.top, bottom: error.bottom, foot };
+		});
+		expect(top).toBeGreaterThanOrEqual(0);
+		expect(bottom).toBeLessThanOrEqual(foot);
+	});
+	const values = await page.$$eval('input[name="password"], input:checked', (all) =>
+		all.map((input) => (input as HTMLInputElement).value)
+	);
+	expect(values).toEqual(['log:read log:add', '']);
+	expect(db.select().from(connections).all()).toEqual([]);
+});
+
 test('Refuse and Allow stay in view, and no page crosses the fold or is cut off', async () => {
 	addAll();
 	const session = await page.createCDPSession();

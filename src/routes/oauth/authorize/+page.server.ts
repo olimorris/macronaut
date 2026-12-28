@@ -1,7 +1,9 @@
-import { error, redirect } from '@sveltejs/kit';
+import { error, fail, redirect } from '@sveltejs/kit';
+import { getDb } from '#lib/server/db/index.ts';
 import { appAddresses } from '#lib/server/oauth/address.ts';
 import { answerApproval, openApproval } from '#lib/server/oauth/approval.ts';
 import { PERMISSIONS, permissionsWithin } from '#lib/server/oauth/scopes.ts';
+import { hasTwoFactor } from '#lib/server/two-factor/store.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
 
 export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
@@ -23,21 +25,32 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
 		returnsTo: new URL(redirectUri).host,
 		username: locals.user!.username,
 		permissions: permissionsWithin(scope),
+		twoFactor: hasTwoFactor(getDb(), locals.user!.id),
 		query: query.toString()
 	};
 };
 
 export const actions: Actions = {
 	async allow(event) {
+		const form = await event.request.formData();
+		const read = (name: string) => String(form.get(name) ?? '');
 		// With no choice sent, it's the one that allows least.
-		const picked = (await event.request.formData()).get('scope') ?? PERMISSIONS[0].scope;
-		return answer(event, { allow: { scope: String(picked) } });
+		const scope = String(form.get('scope') ?? PERMISSIONS[0].scope);
+		const proof = { password: read('password'), code: read('code') };
+
+		const result = await answer(event, { allow: { scope, proof, visitor: event } });
+		// The page is shown again, with the permission still picked.
+		return fail(400, { scope, problems: result.problems });
 	},
-	refuse: (event) => answer(event, 'refuse')
+	refuse: async (event) => {
+		await answer(event, 'refuse');
+	}
 };
 
+/** Sends the person on, unless their password or code was wrong. */
 async function answer({ url, locals }: RequestEvent, choice: Parameters<typeof answerApproval>[3]) {
-	const result = await answerApproval(addresses(), appQuery(url), locals.user!.id, choice);
+	const result = await answerApproval(addresses(), appQuery(url), locals.user!, choice);
+	if ('problems' in result) return result;
 	if ('problem' in result) error(400, result.problem);
 	// The library has checked that this is one of the app's published addresses.
 	redirect(303, result.redirect, { external: true });

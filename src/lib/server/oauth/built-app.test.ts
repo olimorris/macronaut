@@ -139,7 +139,13 @@ test('Claude can connect and read a day', async () => {
 	expect(page.headers.get('x-frame-options')).toBe('DENY');
 	const action = /action="(\?\/allow[^"]+)"/.exec(await page.text())![1].replaceAll('&amp;', '&');
 
-	const allowed = await post(`/oauth/authorize${action}`, {}, fromPage);
+	const mistaken = await post(`/oauth/authorize${action}`, { password: 'wrong' }, fromPage);
+	expect(mistaken.status).toBe(400);
+	const again = await mistaken.text();
+	expect(again).toContain("That isn't your password.");
+	expect(again).toContain(`action="${action.replaceAll('&', '&amp;')}"`);
+
+	const allowed = await post(`/oauth/authorize${action}`, { password: PASSWORD }, fromPage);
 	const back = new URL(allowed.headers.get('location')!);
 	expect(back.origin + back.pathname).toBe(CALLBACK);
 
