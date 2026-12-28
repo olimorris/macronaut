@@ -109,7 +109,7 @@ To log food:
 
 If the label doesn't show calories, protein, carbs or fat, the food it creates has that value as unknown, not zero.
 
-You can also send a photo of a meal and say "add this to my food log". You get a line for each food, such as turkey, potatoes and gravy. The amounts are guesses, even when the food came from Macronaut, so check them. The photo goes to the company that runs its model and not to Macronaut.
+You can also send a photo of a meal and say "add this to my food log". You get a line for each food, such as turkey, potatoes and gravy. The amounts are guesses, even when the food came from Macronaut, so check them. The photo goes to the company that runs the tool's model and not to Macronaut.
 
 To say you've finished logging a day:
 
