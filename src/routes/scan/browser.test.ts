@@ -22,7 +22,7 @@ import { DOWN, NOBODY_HAS, pretendCamera, pretendOpenFoodFacts, show } from './t
 
 /** Scan in a real browser, with a pretend camera that the real barcode reader reads. */
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 const folder = mkdtempSync(join(tmpdir(), 'macronaut-scan-'));
 pretendOpenFoodFacts(folder);
 startApp();

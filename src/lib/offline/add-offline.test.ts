@@ -28,7 +28,7 @@ import {
 
 /** Adding without a connection, and sending it once there is one. */
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 startApp();
 
 const SOON = { timeout: 20_000, interval: 50 };

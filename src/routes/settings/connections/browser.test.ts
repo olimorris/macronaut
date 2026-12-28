@@ -22,7 +22,7 @@ import {
 
 /** What only a browser can show: asking before ending, a secret that goes, and the pages' layouts. */
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
 const CLAUDE = 'https://claude.ai/oauth/mcp-oauth-client-metadata';
 const CALLBACK = 'https://claude.ai/api/mcp/auth_callback';

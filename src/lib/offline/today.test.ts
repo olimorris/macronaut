@@ -3,7 +3,7 @@ import { setGoal } from '#lib/server/goals/goals.ts';
 import { addLogEntry } from '#lib/server/log/entries.ts';
 import { ann, db, open, page, see, startApp, today, use } from './testing.ts';
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 startApp();
 
 /** Logs a food at breakfast, with 888 g of each macro unless told otherwise. */

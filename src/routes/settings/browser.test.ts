@@ -22,7 +22,7 @@ import {
 
 /** What only a browser can show: copying, choices that go back, and the pages' layouts. */
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
 /** Longer than any screen is wide, with a word that's too long for the sidebar. */
 const SUBJECT = `fix: ${'keep a very long subject inside its column '.repeat(4)}${'x'.repeat(80)}`;

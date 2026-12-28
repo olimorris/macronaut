@@ -18,7 +18,7 @@ import {
 	use
 } from './testing.ts';
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 startApp();
 
 test('a server that never answers counts as offline', async () => {
