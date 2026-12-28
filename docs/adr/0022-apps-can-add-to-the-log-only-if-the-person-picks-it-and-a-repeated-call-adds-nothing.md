@@ -8,7 +8,7 @@ paths:
   - 'src/routes/oauth/**'
   - 'src/routes/settings/connections/**'
 amends: [14, 15, 17]
-amended_by: [30, 34]
+amended_by: [30, 34, 48]
 ---
 
 # Apps can add to the log only if the person picks it, and a repeated call adds nothing

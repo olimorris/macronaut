@@ -10,6 +10,7 @@ import { isMarkedComplete, setMarkedComplete } from '../log/complete.ts';
 import { addLogEntry, entriesBetween, entriesForDay, findEntry } from '../log/entries.ts';
 import { deleteMeal, findMeal, saveMeal } from '../meals/index.ts';
 import { appFetch, ORIGIN } from '../oauth/testing.ts';
+import { BEANS, standIn } from '../open-food-facts/testing.ts';
 import { saveRecipe } from '../recipes/index.ts';
 import { addWeight } from '../weight/weights.ts';
 
@@ -40,6 +41,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.useRealTimers();
+	vi.unstubAllGlobals();
 	vi.restoreAllMocks();
 	db.$client.close();
 });
@@ -88,6 +90,9 @@ const estimateCall = (values = {}) => ({
 	meal: 'dinner',
 	...values
 });
+
+/** What create_food needs even when the label shows none of them. */
+const noLabel = { calories: 'unknown', protein: 'unknown', carbs: 'unknown', fat: 'unknown' };
 
 const nothing = {
 	calories: null,
@@ -146,16 +151,22 @@ describe('permission', () => {
 			log_food: riceCall(),
 			log_estimate: estimateCall(),
 			mark_day_complete: { complete: true },
-			create_food: { name: 'Oat bar', unit: 'g' },
+			create_food: { name: 'Oat bar', unit: 'g', ...noLabel },
+			search_open_food_facts: { query: 'heinz beanz' },
+			look_up_barcode: { barcode: BEANS },
 			edit_entry: { entryId, meal: 'dinner' },
 			remove_entry: { entryId }
 		};
 		const managing = ['set_goals', 'create_meal', 'create_recipe', 'edit_food'];
-		const adding = tools.filter(({ annotations }) => !annotations?.readOnlyHint);
+		// Searching Open Food Facts saves nothing, but it's refused too.
+		const adding = tools.filter(
+			({ annotations }) => !annotations?.readOnlyHint || annotations.openWorldHint
+		);
 		expect(adding.map(({ name }) => name).sort()).toEqual(
 			[...Object.keys(calls), ...managing].sort()
 		);
 		const before = everything();
+		const requests = standIn();
 
 		for (const [name, args] of Object.entries(calls)) {
 			await expect(
@@ -167,6 +178,8 @@ describe('permission', () => {
 		expect(everything()).toEqual(before);
 		expect(isMarkedComplete(db, ann, TODAY)).toBe(false);
 		expect(db.select().from(createdFoods).all()).toEqual([]);
+		expect(requests).toEqual([]);
+		expect(db.select().from(offFoods).all()).toEqual([]);
 		expect(client.getInstructions()).toContain('can only read');
 		// The same calls work with the other permission, so that was why they were refused.
 		for (const [name, args] of Object.entries(calls)) {
@@ -194,7 +207,12 @@ describe('permission', () => {
 		const { tools } = await (await connect()).listTools();
 		const hints = tools.map(({ name, annotations: a }) => [
 			name,
-			[a?.readOnlyHint && 'read', a?.destructiveHint && 'destroys', a?.idempotentHint && 'repeats']
+			[
+				a?.readOnlyHint && 'read',
+				a?.destructiveHint && 'destroys',
+				a?.idempotentHint && 'repeats',
+				a?.openWorldHint && 'outside'
+			]
 				.filter(Boolean)
 				.join()
 		]);
@@ -204,6 +222,8 @@ describe('permission', () => {
 			read_summary: 'read,repeats',
 			read_weight: 'read,repeats',
 			search_foods: 'read,repeats',
+			search_open_food_facts: 'read,repeats,outside',
+			look_up_barcode: 'repeats,outside',
 			log_food: 'repeats',
 			log_estimate: 'repeats',
 			mark_day_complete: 'repeats',
@@ -572,12 +592,15 @@ test('create_food turns values for a serving into ones per 100, and the food can
 		unit: 'g',
 		valuesAreFor: 40,
 		calories: 180,
+		protein: 4,
+		carbs: 'unknown',
+		fat: 'unknown',
 		salt: 0,
 		portions: [{ name: '1 bar', amount: 40 }]
 	});
 
 	expect(data.food).toMatchObject({
-		per100: { calories: 450, salt: 0, fat: 'unknown' },
+		per100: { calories: 450, protein: 10, salt: 0, fat: 'unknown', fibre: 'unknown' },
 		portions: [{ name: '1 bar', amount: 40 }]
 	});
 	expect(db.select().from(createdFoods).all()).toMatchObject([{ createdBy: ann }]);
@@ -586,6 +609,24 @@ test('create_food turns values for a serving into ones per 100, and the food can
 	await call('log_food', riceCall({ id: found.foods[0].id, amount: 40 }), ben);
 	expect(entriesForDay(db, ben, TODAY)).toMatchObject([{ calories: 180, fat: null }]);
 });
+
+test.each(['calories', 'protein', 'carbs', 'fat'])(
+	'create_food is refused without %s, and stores it as null when it is "unknown"',
+	async (nutrient) => {
+		const values = { name: 'Oat bar', unit: 'g', calories: 1, protein: 1, carbs: 1, fat: 1 };
+
+		const refused = await call('create_food', { ...values, [nutrient]: undefined });
+		expect(refused.isError).toBe(true);
+		expect(db.select().from(createdFoods).all()).toEqual([]);
+
+		await call('create_food', { ...values, [nutrient]: 'unknown' });
+		const { name, calories, protein, carbs, fat } = db.select().from(createdFoods).get()!;
+		expect({ name, unit: 'g', calories, protein, carbs, fat }).toEqual({
+			...values,
+			[nutrient]: null
+		});
+	}
+);
 
 describe('edit_entry and remove_entry', () => {
 	test('change only the entry they name', async () => {
@@ -670,6 +711,7 @@ describe('a name that reads like an instruction', () => {
 		const made = await call('create_food', {
 			name: NAME,
 			unit: 'g',
+			...noLabel,
 			calories: 100,
 			portions: [{ name: NAME, amount: 10 }]
 		});
@@ -727,6 +769,7 @@ describe('a name that reads like an instruction', () => {
 test('alcohol and caffeine can be given, searched for and changed', async () => {
 	const { data: made } = await call('create_food', {
 		...{ name: 'Hard coffee', unit: 'ml', valuesAreFor: 250 },
+		...noLabel,
 		...{ alcohol: 10, caffeine: 80 }
 	});
 	const { data: found } = await call('search_foods', { query: 'hard coffee' });

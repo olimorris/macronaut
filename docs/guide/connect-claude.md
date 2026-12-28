@@ -13,14 +13,14 @@ Tell Claude "I had two eggs and toast" and it's in your log. Ask "how am I doing
 
   Without it, connecting apps is off, and `docker compose logs app` says so. The rest of Macronaut still works
 
-- What Claude reads is sent to Anthropic. That's the days you ask about, with what you ate, the totals and your goals. If you ask about your weight, it's your weights and their dates too. When it searches, it's also the foods, recipes and saved meals it finds. Anthropic sees what Claude logs too
+- What Claude reads is sent to Anthropic. That's the days you ask about, with what you ate, the totals and your goals. If you ask about your weight, it's your weights and their dates too. When it searches, it's also the foods, recipes and saved meals it finds, and any matches from Open Food Facts. Anthropic sees what Claude logs too
 
 ## What you can allow
 
 You pick one when you connect:
 
 - **Read only**: Claude can read your log, goals, saved meals and weight, and search the foods in Macronaut. It can't add, change or remove anything
-- **Read and add**: Claude can also add to your log, change and remove entries, mark days complete or undo that, and create foods. That includes entries you added yourself. Everyone on your Macronaut can find the foods it creates
+- **Read and add**: Claude can also add to your log, change and remove entries, mark days complete or undo that, create foods, and look products up in Open Food Facts. That includes entries you added yourself. Everyone on your Macronaut can find the foods it creates and the products it picks
 - **Read, add and manage**: Claude can also set your daily goals, create saved meals and recipes, and correct foods. Everyone on your Macronaut sees the recipes it creates. They see its changes to foods you created too. If it corrects a food from Open Food Facts, only you see the change
 
 It can't add or change your weight, delete foods, saved meals or recipes, or touch your account with any of them.
@@ -69,9 +69,13 @@ To log food:
 - "I had two eggs and toast for breakfast"
 - "Log my usual lunch", if you have a saved meal called that
 - "I ate out last night. Burger and chips, log your best guess"
-- "Here's the packet. Create this food and log 40 g of it"
+- "Add 50 g of Sainsbury's houmous"
+- "Here's the packet. Log 40 g of it"
+- "Nobody has this one. Create it from the label"
 - "That was 200 g of rice, not 150 g"
 - "I had a double espresso, about 120 mg of caffeine"
+
+If the label doesn't show calories, protein, carbs or fat, the food it creates has that value as unknown, not zero.
 
 You can also send a photo of a meal and say "add this to my food log". You get a line for each food, such as turkey, potatoes and gravy. The amounts are guesses, even when the food came from Macronaut, so check them. The photo goes to Anthropic and not to Macronaut.
 
@@ -100,7 +104,17 @@ To look back:
 - "How is my weight going this month?"
 - "Is what I'm eating showing in my weight?"
 
-Claude looks for what you ate in Macronaut first, and Macronaut works out the numbers. If nothing there is what you ate, it can log its own estimate.
+Claude is told to look for what you ate in three steps:
+
+1. In Macronaut
+2. In [Open Food Facts](https://world.openfoodfacts.org), by barcode or by brand and name
+3. If neither has it, it logs its own estimate
+
+When it finds the food, Macronaut works out the numbers.
+
+Looking in Open Food Facts needs **Read and add** or **Read, add and manage**. Your server sends them the barcode or the words Claude searches for, and nothing about you. The product it picks is saved for everyone on your Macronaut. The other matches aren't saved.
+
+Anyone can edit Open Food Facts, so check a product's numbers against the packet. If Open Food Facts is down or has had too many requests, Claude should tell you and ask before it estimates.
 
 Sometimes the name matches something that isn't what you ate. Macronaut shows Claude the matches first, and saves nothing. Claude can only log the estimate once it has seen them and says none fit.
 

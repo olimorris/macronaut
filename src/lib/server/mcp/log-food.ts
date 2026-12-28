@@ -23,7 +23,9 @@ import {
 // Strict, so that values sent with a known food are refused. Dropping them would look like success.
 export const logFoodInput = z.strictObject({
 	...logging,
-	id: z.string().describe('The ID of a food, recipe or saved meal, from search_foods'),
+	id: z
+		.string()
+		.describe('The ID of a food, recipe or saved meal, from search_foods or look_up_barcode'),
 	amount: amount
 		.optional()
 		.describe(

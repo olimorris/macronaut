@@ -5,6 +5,7 @@ paths:
   - 'src/lib/server/mcp/**'
   - 'src/lib/server/oauth/scopes.ts'
 amends: [14, 22, 26]
+amended_by: [48]
 ---
 
 # An estimate can be logged over a match once the matches have been returned
