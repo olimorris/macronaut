@@ -164,7 +164,10 @@ describe('swiping', () => {
 	test('up and down scrolls, a hold drags, and neither shows the button', async () => {
 		for (let count = 1; count <= 12; count++) food(`Food ${count}`);
 		await use();
-		await swipe('Food 5', -30, { down: -200 });
+		const scroller = await slide('Food 5', -30, { down: -200 });
+		// Resting before letting go leaves no momentum, which could carry `Toast` off the screen later.
+		await wait(200);
+		await scroller.end();
 		await soon(async () => expect(await page.evaluate(() => scrollY)).toBeGreaterThan(50));
 		expect(await button()).toBeNull();
 
