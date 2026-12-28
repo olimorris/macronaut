@@ -97,7 +97,7 @@ If you make a decision that's expensive to reverse, or replace an earlier one, r
 bash docker/smoke-test.sh
 ```
 
-It needs Docker with Compose, ports 80, 443 and 6227 free, and the Docker socket at `/var/run/docker.sock`, which Traefik reads. It checks that the image builds and the app gets healthy, keeps its data when the container is recreated, and can be reached through Caddy over HTTPS, with `compose.no-caddy.yaml` and with `compose.proxy-network.yaml`, and that it works behind Traefik set up as the [install guide](guide/install.md) says. It also creates an account on the last release and upgrades it to your code, then signs in.
+It needs Docker with Compose, port 6227 free, and the Docker socket at `/var/run/docker.sock`, which Traefik reads. It checks that the image builds and the app gets healthy, keeps its data when the container is recreated, and can be reached through Caddy over HTTPS, with `compose.no-caddy.yaml` and with `compose.proxy-network.yaml`, and that it works behind Traefik set up as the [install guide](guide/install.md) says. It also creates an account on the last release and upgrades it to your code, then signs in.
 
 It downloads Caddy, Traefik and the last release, so Docker Hub and ghcr.io have to be reachable. It ignores `.env` and uses volumes of its own, which it deletes when it ends. CI runs it on every pull request, and the Release workflow runs it before publishing an image.
 

@@ -8,7 +8,7 @@
 #     bash docker/smoke-test.sh
 #
 # It uses a compose project and a network of its own, ignores .env, and deletes both, with their
-# volumes, when it ends. It needs ports 80, 443 and 6227 free, and the Docker socket at
+# volumes, when it ends. It needs port 6227 free, and the Docker socket at
 # /var/run/docker.sock, which Traefik reads.
 #
 # It downloads caddy:2-alpine, Traefik and the last release, ghcr.io/olimorris/macronaut:latest, and
@@ -49,6 +49,13 @@ no_caddy() {
 }
 proxy_network() {
 	compose -f compose.yaml -f compose.proxy-network.yaml "$@"
+}
+# Something else on the machine may hold ports 80 or 443, so Caddy's HTTPS port goes on one that
+# Docker picks. Without !override, Compose would add it to the ports in compose.yaml.
+caddy_on_free_port() {
+	printf '%s\n' 'services:' '  caddy:' '    ports: !override' "      - '127.0.0.1::443'" \
+		>"$scratch/compose.caddy-port.yaml"
+	compose -f compose.yaml -f "$scratch/compose.caddy-port.yaml" "$@"
 }
 
 # Starts the app, and any other services named, with one of the functions above. Waits until the
@@ -212,11 +219,13 @@ health_from "${COMPOSE_PROJECT_NAME}_default" http://app:6227
 echo '--- With Caddy: /health answers on https://localhost'
 plain pull caddy
 # For localhost, Caddy signs a certificate itself instead of asking Let's Encrypt for one.
-DOMAIN=localhost start plain caddy
+DOMAIN=localhost start caddy_on_free_port caddy
+published=$(caddy_on_free_port port caddy 443)
 # curl doesn't trust that certificate, hence --insecure. Caddy may not be listening yet, so retry.
 # The body is checked because Caddy answers 200 with nothing if it has nowhere to send a request.
+# The URL says localhost, as Caddy picks the site and certificate by name. The port is IPv4 only.
 expect '/health through Caddy' "$(curl --fail --silent --show-error --insecure --max-time 10 \
-	--retry 30 --retry-delay 1 --retry-all-errors https://localhost/health)" ok
+	--retry 30 --retry-delay 1 --retry-all-errors --ipv4 "https://localhost:${published##*:}/health")" ok
 # Only compose.yaml counts Caddy as a service, so remove it before using the other files.
 plain down
 
