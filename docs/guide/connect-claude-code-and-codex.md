@@ -22,6 +22,8 @@ You pick one when you make a key:
 
 It can't add or change your weight, delete foods, saved meals or recipes, or touch your account with any of them.
 
+When the tool removes an entry, it can't be undone. When you delete one in the app, you can press **Undo**.
+
 ## Make a key
 
 1. In Macronaut, open Settings and press **Connections**
@@ -150,6 +152,8 @@ Anyone can edit Open Food Facts, so check a product's numbers against the packet
 Sometimes the name matches something that isn't what you ate. Macronaut shows the tool the matches first, and saves nothing. The tool can only log the estimate once it has seen them and says none fit.
 
 Everything it adds has a star beside it on Today, and an estimate says it's one. Check what it logged, because it can pick the wrong food or amount. You can change or remove any of it in Macronaut.
+
+The tool can read and log alcohol, in grams, and caffeine, in milligrams. Most foods don't list them, so a total can be lower than what you really had. The tool should mention that only when you ask about one of them.
 
 New goals start today, and past days keep the ones they had. Correcting a food doesn't change what you've already logged. The tool is told to give you the old and new values before it changes a goal or a food, so check them. It can only change foods you created and foods from Open Food Facts.
 

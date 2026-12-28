@@ -25,6 +25,8 @@ You pick one when you connect:
 
 It can't add or change your weight, delete foods, saved meals or recipes, or touch your account with any of them.
 
+When Claude removes an entry, it can't be undone. When you delete one in the app, you can press **Undo**.
+
 ## Add it on the web
 
 These steps are for the Free, Pro, Max and Ultra plans. On Team and Enterprise, an Owner adds the connector for everyone first, then each person connects their own account.

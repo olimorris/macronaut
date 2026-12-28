@@ -33,14 +33,14 @@ If Macronaut is already there, keep its `.env`: don't copy over it.
 
 Then pick one of these six and follow it:
 
-| Setup                                                           | Use it when                                                |
-| --------------------------------------------------------------- | ---------------------------------------------------------- |
-| [Caddy with Let's Encrypt](#caddy-with-lets-encrypt)            | Ports 80 and 443 on your box are open to the internet      |
-| [Cloudflare Origin Certificate](#cloudflare-origin-certificate) | Your domain is proxied through Cloudflare                  |
-| [Cloudflare Tunnel](#cloudflare-tunnel)                         | You don't want to open any ports                           |
-| [Your own proxy](#your-own-proxy)                               | You already run nginx, Traefik or another proxy on the box |
-| [Your own proxy in Docker](#your-own-proxy-in-docker)           | You already run Caddy or another proxy in a container      |
-| [On your own computer](#try-it-on-your-own-computer)            | You want to try it, without a domain                       |
+| Setup                                                           | Use it when                                                    |
+| --------------------------------------------------------------- | -------------------------------------------------------------- |
+| [Caddy with Let's Encrypt](#caddy-with-lets-encrypt)            | Ports 80 and 443 on your box are open to the internet          |
+| [Cloudflare Origin Certificate](#cloudflare-origin-certificate) | Your domain is proxied through Cloudflare                      |
+| [Cloudflare Tunnel](#cloudflare-tunnel)                         | You don't want to open any ports                               |
+| [Your own proxy](#your-own-proxy)                               | You already run nginx, Traefik or another proxy on the box     |
+| [Your own proxy in Docker](#your-own-proxy-in-docker)           | You already run Caddy, Traefik or another proxy in a container |
+| [On your own computer](#try-it-on-your-own-computer)            | You want to try it, without a domain                           |
 
 Once it's running, [create the admin account](#create-the-admin-account).
 
@@ -290,7 +290,7 @@ While there are no accounts, Macronaut prints a setup code in its log each time 
 3. Enter the code, a username and a password of at least 15 characters. The email is optional. It's only another way to sign in
 4. Press **Create account**
 
-You're signed in as the admin, and sign-up closes. To let others in, [invite them](people.md). Macronaut can email the invites if you [set up a mail service](people.md#set-up-email).
+You're signed in as the admin, and sign-up closes. It's a good idea to [turn on two-factor sign-in](everyday-use.md#turn-on-two-factor-sign-in), also called 2FA. To let others in, [invite them](people.md). Macronaut can email the invites if you [set up a mail service](people.md#set-up-email).
 
 ## Log your first food
 
@@ -361,7 +361,11 @@ All of these go in `.env`. After changing it, run `docker compose up -d` again. 
 
 ## Upgrade
 
-In the folder you cloned into:
+Macronaut doesn't tell you about new versions. To see which one you're running, look at the bottom of the sidebar on a wide screen, or at the bottom of Settings on any screen. The version there links to its release notes on GitHub.
+
+Before you upgrade, read the notes for the newer versions on the [releases page](https://github.com/olimorris/macronaut/releases).
+
+Then, in the folder you cloned into:
 
 ```sh
 git pull
@@ -425,6 +429,8 @@ It lists the releases that include your code. If it lists none, keep building fr
 
 `docker compose ps` shows the app as `healthy` once it's answering. `docker compose logs app` shows what it's doing.
 
+Each container keeps about 30 MB of logs: 3 files of 10 MB. `compose.yaml` sets the `json-file` log driver to do this, which replaces any default log driver you've set in Docker.
+
 `/health` returns `ok`. It shows the server is answering, but doesn't query the database. Open `https://macronaut.example.com/health`, with your domain.
 
 With [Cloudflare Tunnel](#cloudflare-tunnel), [Your own proxy](#your-own-proxy) or [on your own computer](#try-it-on-your-own-computer), you can also ask the app directly, on the machine it runs on. If you set `PUBLISHED_PORT`, use that port instead of 6227:
@@ -446,3 +452,26 @@ The [guide index](README.md#when-something-isnt-working) covers the other parts.
 ## Back up
 
 The app backs itself up every night, to the same box. [Back up and restore Macronaut](backups.md) covers restoring one and copying them somewhere else.
+
+## Uninstall
+
+1. If you want to keep your backups, [copy them off the box](backups.md#copy-backups-off-the-box) first
+2. In the folder you cloned into, run one of these.
+
+   To remove the containers, and keep your data and backups:
+
+   ```sh
+   docker compose down
+   ```
+
+   The database stays on a Docker volume. So do the backups, unless `BACKUPS_PATH` puts them in a folder of your own.
+
+   To delete the database for good:
+
+   ```sh
+   docker compose down -v
+   ```
+
+   This deletes the backups too, unless `BACKUPS_PATH` puts them in a folder of your own. That folder stays until you delete it.
+
+3. You can then delete the folder you cloned into. Don't delete it before step 2, because the command needs it
