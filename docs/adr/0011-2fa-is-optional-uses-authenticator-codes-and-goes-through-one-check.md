@@ -7,7 +7,7 @@ paths:
   - 'src/routes/(auth)/**'
   - 'src/routes/settings/two-factor/**'
   - 'scripts/turn-off-2fa.ts'
-amended_by: [55]
+amended_by: [56]
 ---
 
 # 2FA is optional, uses authenticator codes, and goes through one shared check
