@@ -1,0 +1,105 @@
+# release-please keeps a release PR open. Merging that PR is what makes a release: this then tags it,
+# creates the GitHub release and publishes the Docker image. See docs/development.md#release.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+# There's no concurrency group for the whole workflow, so a later push can't cancel an image that's
+# being published. The groups below only stop two runs of release-please overlapping.
+jobs:
+  # Creates the tag and the GitHub release when the push is a merged release PR. It's apart from
+  # `release-pr` so that a problem updating the next PR can't stop this release's image.
+  release:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      sha: ${{ steps.release.outputs.sha }}
+      version: ${{ steps.release.outputs.version }}
+      major: ${{ steps.release.outputs.major }}
+      minor: ${{ steps.release.outputs.minor }}
+    steps:
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        id: release
+        with:
+          skip-github-pull-request: true
+
+  # Opens the next release PR, or updates the one that's open.
+  release-pr:
+    needs: release
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-pr
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          skip-github-release: true
+
+  # Tests the image on each kind of machine, then pushes the one it tested under a tag of its own,
+  # such as 1.2.3-arm64.
+  image:
+    needs: release
+    if: needs.release.outputs.created == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.sha }}
+          persist-credentials: false
+      # It builds the image as macronaut-smoke-test-app and leaves it behind.
+      - run: bash docker/smoke-test.sh
+      - name: Push the tested image
+        env:
+          TOKEN: ${{ github.token }}
+          IMAGE: ghcr.io/olimorris/macronaut:${{ needs.release.outputs.version }}-${{ matrix.arch }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker tag macronaut-smoke-test-app "$IMAGE"
+          docker push "$IMAGE"
+
+  # Joins the two tested images under the tags people use. It needs both to have passed.
+  publish:
+    needs: [release, image]
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - name: Publish the tags
+        env:
+          TOKEN: ${{ github.token }}
+          IMAGE: ghcr.io/olimorris/macronaut
+          VERSION: ${{ needs.release.outputs.version }}
+          MAJOR: ${{ needs.release.outputs.major }}
+          MINOR: ${{ needs.release.outputs.minor }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create \
+            --tag "$IMAGE:$VERSION" \
+            --tag "$IMAGE:$MAJOR.$MINOR" \
+            --tag "$IMAGE:$MAJOR" \
+            --tag "$IMAGE:latest" \
+            "$IMAGE:$VERSION-amd64" "$IMAGE:$VERSION-arm64"

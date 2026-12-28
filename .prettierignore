@@ -9,3 +9,6 @@ docs/duo-test/
 docs/ROADMAP.md
 data/cofid/foods.json
 docs/adr/
+# release-please writes these in its own format.
+CHANGELOG.md
+.release-please-manifest.json

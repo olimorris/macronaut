@@ -53,3 +53,30 @@ bun run build
 ```
 
 Some tests run the built app in Google Chrome, in a separate headless copy with its own profile. If Chrome isn't in the usual place, set `CHROME_PATH`.
+
+## Release
+
+Merging to `main` doesn't release anything. [release-please](https://github.com/googleapis/release-please) keeps a PR open called `chore(main): release 1.2.3`, with the next version and its changelog. Merging that PR is the release.
+
+A `fix` raises the last number, a `feat` the middle one and a breaking change (`feat!`) the first. Only changes that people using Macronaut would notice are listed, so `docs`, `test`, `ci` and `refactor` PRs aren't. If only those have merged since the last release, there's no release PR.
+
+1. Try what's on `main`.
+2. Get CI to run on the release PR. GitHub holds it back because a workflow opened the PR, so select **Approve workflows to run** in the merge box. If that isn't there, close the PR and reopen it. Do this again if the PR changes, which it does when more work merges.
+3. Merge the PR. Don't change its title or remove its labels, because release-please finds it by them.
+
+The [Release workflow](../.github/workflows/release.yml) then creates the `v1.2.3` tag and the GitHub release. It tests the Docker image on x64 and arm64 and publishes it as `ghcr.io/olimorris/macronaut`, tagged `1.2.3`, `1.2`, `1` and `latest`. You'll also see `1.2.3-amd64` and `1.2.3-arm64`, which are the two images behind those tags.
+
+### After the first release
+
+GitHub makes a new image private, so nobody else can pull it. Open the `macronaut` package from your GitHub profile's **Packages** tab, then **Package settings** > **Change visibility** > **Public**. You only do this once, and it can't be undone.
+
+### If the image isn't published
+
+The tag and the GitHub release already exist by then, so open the failed run of the Release workflow and select **Re-run jobs** > **Re-run failed jobs**.
+
+- Don't use **Re-run all jobs**. It finds nothing left to release and skips the image.
+- GitHub allows a re-run for 30 days.
+- Don't re-run an old release once a newer one is out, because it moves `latest` back to the old one.
+- If it fails because of a bug in the released code, a re-run can't help. Fix the bug on `main` and release the next version.
+
+If the `release` job itself failed after making the tag, a re-run won't publish the image either. Delete the GitHub release and its tag, make sure the merged release PR is labelled `autorelease: pending` and not `autorelease: tagged`, then use **Re-run all jobs**.
