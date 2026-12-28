@@ -2,6 +2,10 @@
 
 Macronaut is a nutrition and calorie tracker you host yourself. These guides cover installing it, looking after it and using it.
 
+**Were you invited?** Start with [Put it on your phone](https://github.com/olimorris/macronaut/blob/main/docs/guide/phone.md), [Everyday use](https://github.com/olimorris/macronaut/blob/main/docs/guide/everyday-use.md) and [Connect Claude](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude.md).
+
+These guides describe the newest code, so a feature may not be in the latest release yet.
+
 ## If you're an AI agent
 
 These apply to every job:
@@ -81,7 +85,7 @@ Start with [Check it's running](https://github.com/olimorris/macronaut/blob/main
 
 ### Use it
 
-- [Everyday use](https://github.com/olimorris/macronaut/blob/main/docs/guide/everyday-use.md): read it for moving and deleting food, completing a day, weight, alcohol and caffeine, and Open Food Facts
+- [Everyday use](https://github.com/olimorris/macronaut/blob/main/docs/guide/everyday-use.md): read it for moving, changing, copying and deleting food, typing in calories, creating foods, saved meals, recipes, fixing scanned foods, completing a day, weight, alcohol and caffeine, changing your username, turning on 2FA and Open Food Facts
 - [Put it on your phone](https://github.com/olimorris/macronaut/blob/main/docs/guide/phone.md): read it to add it to a home screen or scan barcodes
 - [Log food without a connection](https://github.com/olimorris/macronaut/blob/main/docs/guide/offline.md): read it to see what works offline
 - [Take weights from a scale](https://github.com/olimorris/macronaut/blob/main/docs/guide/scale.md): read it to set up a Withings scale through IFTTT, or anything that can send JSON

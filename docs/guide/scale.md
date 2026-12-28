@@ -90,7 +90,7 @@ Then delete the test weight:
 
 1. In Macronaut, press your weight on Today
 2. Under **History**, press the test weight. This one is from July 2020, so it's near the bottom
-3. Press **Delete weight**
+3. Press **Delete**
 
 This tests Macronaut and your address, but not IFTTT. For that, step on the scale and wait.
 
