@@ -197,13 +197,16 @@ export const ago = (days: number) => dayAfter(today, -days)!;
 /** What Today calls a day. `now` is for a test that changes the page's clock. */
 export const title = (day: string, now = today) => dayLabel(day, now);
 
-/** Gives each test a new browser profile, and an install with Ann and Bob where nothing is logged. */
-export function startApp() {
+/**
+ * Gives each test a new browser profile, and an install with Ann and Bob where nothing is logged.
+ * `changes` are made to the app before it's built, as in `buildCopy`.
+ */
+export function startApp(changes?: Parameters<typeof buildCopy>[0]) {
 	let folder: string;
 
 	beforeAll(async () => {
 		data = mkdtempSync(join(tmpdir(), 'macronaut-data-'));
-		folder = buildCopy();
+		folder = buildCopy(changes);
 		const database = join(data, 'test.db');
 		db = openDatabase(database);
 		ann = (await addAccount(db, 'Ann')).id;

@@ -1,11 +1,18 @@
 /// <reference types="vitest/config" />
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import adapter from '@sveltejs/adapter-node';
 import type { Adapter } from '@sveltejs/kit';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
+const { version } = JSON.parse(readFileSync(new URL('package.json', import.meta.url), 'utf8'));
+
 export default defineConfig(({ command }) => ({
+	define: {
+		__VERSION__: JSON.stringify(version),
+		__COMMIT__: JSON.stringify(readCommit())
+	},
 	plugins: [
 		sveltekit({
 			compilerOptions: {
@@ -30,6 +37,23 @@ export default defineConfig(({ command }) => ({
 		setupFiles: ['src/lib/server/open-food-facts/no-live-calls.ts']
 	}
 }));
+
+/**
+ * The commit that's checked out, or null if it can't be read, as in a zip download. It only looks in
+ * this folder's `.git`, never in a repository that the folder happens to be inside.
+ */
+function readCommit() {
+	try {
+		const [hash, subject] = execFileSync(
+			'git',
+			['--git-dir=.git', 'log', '-1', '--no-show-signature', '--format=%H%n%s'],
+			{ cwd: import.meta.dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }
+		).split('\n');
+		return { hash, subject };
+	} catch {
+		return null;
+	}
+}
 
 /**
  * Has `/service-worker.js` served with `no-cache`. Cloudflare keeps `.js` files for hours

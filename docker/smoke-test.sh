@@ -83,6 +83,13 @@ trap clean_up EXIT
 echo '--- Build the image'
 plain build app
 
+echo "--- The image has no .git, and the app has the commit's hash"
+docker run --rm --pull never "$image" sh -c 'test ! -e /app/.git'
+# In a worktree or a zip download there's no commit the build can read.
+if [ -d .git ]; then
+	docker run --rm --pull never "$image" grep -rqF "$(git rev-parse HEAD)" /app/build
+fi
+
 echo '--- Start it: the container gets healthy and answers on port 6227'
 start plain
 health_from "${COMPOSE_PROJECT_NAME}_default" http://app:6227

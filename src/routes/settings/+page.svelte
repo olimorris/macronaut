@@ -11,6 +11,7 @@
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
 	import TimeZone from '#lib/ui/TimeZone.svelte';
+	import Version from '#lib/ui/Version.svelte';
 	import Targets from './Targets.svelte';
 
 	let { data, form } = $props();
@@ -186,6 +187,8 @@
 			<SignOut account={data.account} username={data.username} />
 		</div>
 	</div>
+
+	<div class="foot"><Version /></div>
 </div>
 
 <Notice />
@@ -209,6 +212,10 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--gap-sections);
+	}
+
+	.foot {
+		margin-top: var(--gap-sections);
 	}
 
 	section {

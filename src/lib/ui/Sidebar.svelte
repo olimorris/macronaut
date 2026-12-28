@@ -2,6 +2,7 @@
 <script lang="ts">
 	import Logo from './Logo.svelte';
 	import NavLinks from './NavLinks.svelte';
+	import Version from './Version.svelte';
 
 	let { current }: { current: string | null } = $props();
 </script>
@@ -9,6 +10,10 @@
 <nav class="sidebar wide-only" aria-label="Main">
 	<div class="brand"><Logo /></div>
 	<NavLinks place="sidebar" {current} />
+	<!-- Anyone can open the offline page, so it doesn't say which version this is. -->
+	{#if current !== '/offline'}
+		<div class="foot"><Version oneLine /></div>
+	{/if}
 </nav>
 
 <style>
@@ -32,8 +37,16 @@
 		padding: 0 10px var(--space-5);
 	}
 
+	/* At the bottom, or after the links if the window is too short for that. */
+	.foot {
+		flex: none;
+		margin-top: auto;
+		padding: var(--space-3) var(--space-3) 0;
+	}
+
+	/* The navigation links only, which are the direct children. */
 	.sidebar :global {
-		a {
+		> a {
 			display: flex;
 			flex: none;
 			align-items: center;
@@ -46,7 +59,7 @@
 			text-decoration: none;
 		}
 
-		a:hover {
+		> a:hover {
 			color: var(--color-text);
 		}
 
@@ -54,13 +67,13 @@
 			display: grid;
 		}
 
-		a[aria-current='page'] {
+		> a[aria-current='page'] {
 			background: var(--color-tint);
 			color: var(--color-main);
 			font-weight: 700;
 		}
 
-		a.prominent {
+		> a.prominent {
 			justify-content: center;
 			margin-bottom: var(--space-3-5);
 			background: var(--color-add);

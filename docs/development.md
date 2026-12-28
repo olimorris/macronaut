@@ -31,6 +31,12 @@ bun run screenshots
 
 It builds the app, fills a temporary database with a made-up week and saves the images in `docs/screenshots/`. It needs Google Chrome, as some tests do (see [Checks](#checks)).
 
+## Version and commit
+
+The sidebar and Settings show the version and the commit the app was built from. The version is the one in `package.json`, which only release-please changes. `vite.config.ts` reads the commit with `git` when it builds, or when `bun run dev` starts, so restart it to see a newer one.
+
+The Docker build reads it from `.git`, which is never copied into the final image. Where no commit can be read, such as a zip download or a Docker build in a git worktree, only the version shows.
+
 ## Change the database
 
 Edit `src/lib/server/db/schema.ts`, then generate a migration:
