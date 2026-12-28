@@ -18,6 +18,7 @@ import { join } from 'node:path';
 import puppeteer, { type Browser, type Page } from 'puppeteer-core';
 import { pretendCamera, show } from '../../src/routes/scan/testing.ts';
 import { BARCODE, PASSWORD, seed, USERNAME } from './data.ts';
+import { drawCloseUp } from './packet.ts';
 
 const ROOT = join(import.meta.dirname, '../..');
 const OUT = join(ROOT, 'docs/screenshots');
@@ -37,8 +38,17 @@ interface Shot {
 	/** Written under the screen, in the image, so that it stays with it when the row wraps. */
 	caption?: string;
 	safeArea?: { right: number; bottom: number };
+	/** Has the camera see a drawn food packet, in place of a plain one. */
+	packet?: boolean;
+	/** A phone to put over the bottom left corner. */
+	phone?: Omit<Shot, 'name'>;
 	/** Gets the screen ready, once it has opened. */
 	ready?: (page: Page) => Promise<unknown>;
+}
+
+async function findFood(page: Page) {
+	await show(page, BARCODE);
+	await page.waitForSelector('.sheet .stepper');
 }
 
 const SHOTS: Shot[] = [
@@ -59,9 +69,21 @@ const SHOTS: Shot[] = [
 		scale: 1.5,
 		radius: 44,
 		caption: 'Scan with a food found',
-		async ready(page) {
-			await show(page, BARCODE);
-			await page.waitForSelector('.sheet .stepper');
+		ready: findFood
+	},
+	{
+		name: 'today-scan',
+		path: '/',
+		viewport: DESKTOP,
+		scale: 1.5,
+		radius: 14,
+		phone: {
+			path: '/scan?meal=snacks',
+			viewport: PHONE,
+			scale: 1.5,
+			radius: 44,
+			packet: true,
+			ready: findFood
 		}
 	},
 	{
@@ -172,7 +194,7 @@ async function signIn(page: Page, origin: string) {
 }
 
 /** Takes one screen, as a PNG in base64. */
-async function take(chrome: Browser, origin: string, shot: Shot, theme: string) {
+async function take(chrome: Browser, origin: string, shot: Omit<Shot, 'name'>, theme: string) {
 	const context = await chrome.createBrowserContext();
 	const page = await context.newPage();
 	await page.setViewport(PHONE);
@@ -184,7 +206,9 @@ async function take(chrome: Browser, origin: string, shot: Shot, theme: string) 
 		await session.send('Emulation.setSafeAreaInsetsOverride', { insets: shot.safeArea });
 	}
 	await page.setViewport({ ...shot.viewport, deviceScaleFactor: shot.scale });
-	await pretendCamera(page);
+	await pretendCamera(page, {
+		picture: shot.packet ? await drawCloseUp(chrome) : undefined
+	});
 	await page.goto(origin + shot.path);
 	// SvelteKit adds this once the page has started.
 	await page.waitForSelector('#svelte-announcer');
@@ -199,7 +223,7 @@ async function take(chrome: Browser, origin: string, shot: Shot, theme: string) 
 }
 
 /** Rounds a screen's corners and gives it an edge, so that it stands out on either theme. */
-async function frame(chrome: Browser, image: string, shot: Shot, theme: string) {
+async function frame(chrome: Browser, image: string, shot: Omit<Shot, 'name'>, theme: string) {
 	const page = await chrome.newPage();
 	const { width, height } = shot.viewport;
 	// A captioned screen has space at its sides too, to keep it apart from the next one.
@@ -218,6 +242,28 @@ async function frame(chrome: Browser, image: string, shot: Shot, theme: string) 
 	const framed = await page.screenshot({ type: 'webp', quality: 82, omitBackground: true });
 	await page.close();
 	return framed;
+}
+
+/** Puts a phone over a framed desktop screen's bottom left corner. Both are framed already. */
+async function overlap(chrome: Browser, desktop: Uint8Array, phone: Uint8Array, shot: Shot) {
+	const page = await chrome.newPage();
+	// Where only the empty foot of the sidebar is behind the phone.
+	const [left, below, width, top] = [80, 126, 264, 334];
+	const size = { width: shot.viewport.width + 2 + left, height: shot.viewport.height + 2 + below };
+	await page.setViewport({ ...size, deviceScaleFactor: shot.scale });
+	const address = (image: Uint8Array) =>
+		`data:image/webp;base64,${Buffer.from(image).toString('base64')}`;
+	await page.setContent(
+		`<body style="margin: 0">
+			<img src="${address(desktop)}" style="position: absolute; left: ${left}px; top: 0;
+				width: ${shot.viewport.width + 2}px">
+			<img src="${address(phone)}" style="position: absolute; left: 20px; top: ${top}px;
+				width: ${width}px; border-radius: 30px; box-shadow: 0 4px 16px #0004">
+		</body>`
+	);
+	const both = await page.screenshot({ type: 'webp', quality: 82, omitBackground: true });
+	await page.close();
+	return both;
 }
 
 if (!CHROME) throw new Error('This needs Google Chrome. Set CHROME_PATH to where it is.');
@@ -245,8 +291,12 @@ try {
 		for (const theme of ['light', 'dark']) {
 			const file = `${shot.name}-${theme}.webp`;
 			console.log(`Taking ${file}`);
-			const image = await take(chrome, server.origin, shot, theme);
-			images.set(file, await frame(chrome, image, shot, theme));
+			let image = await frame(chrome, await take(chrome, server.origin, shot, theme), shot, theme);
+			if (shot.phone) {
+				const screen = await take(chrome, server.origin, shot.phone, theme);
+				image = await overlap(chrome, image, await frame(chrome, screen, shot.phone, theme), shot);
+			}
+			images.set(file, image);
 		}
 	}
 	if (server.asked()) throw new Error('The app tried to ask Open Food Facts');
