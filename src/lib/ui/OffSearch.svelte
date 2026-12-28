@@ -1,5 +1,5 @@
 <!--
-	Looks for the same words in Open Food Facts, once its button is pressed. Picking a match saves the
+	Looks for the same words in Open Food Facts, once its button or Enter is pressed. Picking a match saves the
 	food on the install, as scanning it would.
 -->
 <script lang="ts">
@@ -30,7 +30,12 @@
 	let here = true;
 	onDestroy(() => (here = false));
 
-	async function search() {
+	/** True once it has given matches, or had none. */
+	export const answered = () => matches !== null;
+
+	/** Does nothing while it's busy, or once these words have been answered. */
+	export async function search() {
+		if (busy || matches !== null) return;
 		busy = 'searching';
 		problem = '';
 		const answer = await ask('searchOff', { q: words });
