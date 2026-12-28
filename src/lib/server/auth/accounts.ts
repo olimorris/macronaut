@@ -13,6 +13,8 @@ export interface NewAccount {
 	role: User['role'];
 }
 
+const USERNAME_TAKEN = 'That username is taken.';
+
 export type AccountProblems = Partial<Record<'username' | 'email' | 'password', string>>;
 
 /** The form of a username or email that's stored and looked up, so that case doesn't matter. */
@@ -58,7 +60,7 @@ export async function createAccount(
 	return db.transaction(
 		() => {
 			const taken: AccountProblems = {};
-			if (findUser(db, values.usernameKey)) taken.username = 'That username is taken.';
+			if (findUser(db, values.usernameKey)) taken.username = USERNAME_TAKEN;
 			if (values.email && findUser(db, values.email)) taken.email = 'That email is taken.';
 			if (Object.keys(taken).length > 0) return { problems: taken };
 
@@ -75,17 +77,44 @@ export async function createAccount(
 	);
 }
 
+/**
+ * Changes someone's username. Returns what's wrong with the new one, or undefined once it's saved.
+ *
+ * Everything else goes by the account's ID, so nothing else changes. Scales send a username, so
+ * their codes keep the one they were made with (ADR 0051).
+ */
+export function changeUsername(db: Db, userId: number, typed: string): string | undefined {
+	const username = typed.trim();
+	const usernameKey = loginKey(typed);
+	const problem = usernameProblem(usernameKey);
+	if (problem) return problem;
+
+	return db.transaction(
+		() => {
+			const holder = findUser(db, usernameKey);
+			// Their own name, in other capitals, isn't taken.
+			if (holder && holder.id !== userId) return USERNAME_TAKEN;
+			db.update(users).set({ username, usernameKey }).where(eq(users.id, userId)).run();
+		},
+		{ behavior: 'immediate' }
+	);
+}
+
+function usernameProblem(usernameKey: string): string | undefined {
+	if (!usernameKey) return 'Enter a username.';
+	if (usernameKey.includes('@')) return "A username can't contain @.";
+	if (usernameKey.length > 50) return 'Use at most 50 characters.';
+	if (/\p{Cc}/u.test(usernameKey)) return 'Use only letters, numbers and symbols.';
+}
+
 function findProblems(
 	{ usernameKey, email }: { usernameKey: string; email: string | null },
 	password: string
 ): AccountProblems {
 	const problems: AccountProblems = {};
 
-	if (!usernameKey) problems.username = 'Enter a username.';
-	else if (usernameKey.includes('@')) problems.username = "A username can't contain @.";
-	else if (usernameKey.length > 50) problems.username = 'Use at most 50 characters.';
-	else if (/\p{Cc}/u.test(usernameKey))
-		problems.username = 'Use only letters, numbers and symbols.';
+	const username = usernameProblem(usernameKey);
+	if (username) problems.username = username;
 
 	if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+$/.test(email))) {
 		problems.email = 'Enter an email like ann@example.com, or leave it empty.';

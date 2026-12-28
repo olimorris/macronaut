@@ -1,9 +1,10 @@
 /**
  * Weight codes: secrets a person makes so that a scale's service, such as IFTTT, can send weights to
  * `/api/weight`. A code can only add weights. They're apart from the keys in `keys.ts`, so neither
- * opens what the other does. They last until they're ended. See ADR 0031.
+ * opens what the other does. They last until they're ended. See ADRs 0031 and
+ * 0051.
  */
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { loginKey } from '../auth/accounts.ts';
 import { newToken, sha256 } from '../auth/tokens.ts';
 import type { Db } from '../db/index.ts';
@@ -15,9 +16,10 @@ import { PREFIX } from './keys.ts';
 /** Makes a code. It checks nothing, so ask for proof first. Show `token` now: it isn't stored. */
 export function createWeightCode(db: Db, userId: number, name: string) {
 	const token = `${PREFIX}weight_${newToken()}`;
+	const usernameKey = sql`(select ${users.usernameKey} from ${users} where ${users.id} = ${userId})`;
 	const { id } = db
 		.insert(weightCodes)
-		.values({ userId, name, tokenHash: sha256(token) })
+		.values({ userId, name, tokenHash: sha256(token), usernameKey })
 		.returning()
 		.get();
 	return { id, token };
@@ -50,17 +52,23 @@ export function endAllWeightCodes(db: Db, userId: number) {
 }
 
 /**
- * The ID of the person with this username, if the code is theirs. An email isn't a username, so it
- * never matches. Counts as using the code.
+ * The ID of the code's owner, if this is their username or the one they had when they made the code.
+ * An email isn't a username, so it never matches. Counts as using the code.
  */
 export function openWithWeightCode(db: Db, username: string, token: string): number | undefined {
 	const code = db
-		.select({ id: weightCodes.id, userId: users.id, usernameKey: users.usernameKey })
+		.select({
+			id: weightCodes.id,
+			userId: users.id,
+			current: users.usernameKey,
+			madeWith: weightCodes.usernameKey
+		})
 		.from(weightCodes)
 		.innerJoin(users, eq(users.id, weightCodes.userId))
 		.where(eq(weightCodes.tokenHash, sha256(token)))
 		.get();
-	if (code?.usernameKey !== loginKey(username)) return;
+	const sent = loginKey(username);
+	if (!code || (sent !== code.current && sent !== code.madeWith)) return;
 
 	db.update(weightCodes).set({ lastUsedAt: new Date() }).where(eq(weightCodes.id, code.id)).run();
 	return code.userId;

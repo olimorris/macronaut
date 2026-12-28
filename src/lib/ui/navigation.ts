@@ -60,6 +60,7 @@ export const pagesWithoutBottomBar: PageRouteId[] = [
 	'/settings/two-factor',
 	'/settings/two-factor/recovery-codes',
 	'/settings/two-factor/turn-off',
+	'/settings/username',
 	'/today/entry/[id]',
 	'/today/waiting/[id]',
 	'/weight/[id]'

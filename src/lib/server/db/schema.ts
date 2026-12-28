@@ -259,6 +259,12 @@ export const weightCodes = sqliteTable(
 		name: text('name').notNull(),
 		/** The code itself is shown once and never stored, so a copy of the database opens nothing. */
 		tokenHash: text('token_hash').notNull().unique(),
+		/**
+		 * The owner's `usernameKey` when it was made, which the scale goes on sending after a rename
+		 * (ADR 0051). Always set: it's nullable only because SQLite can't add a required column to
+		 * existing rows without a made-up default.
+		 */
+		usernameKey: text('username_key'),
 		createdAt: createdAt(),
 		/** Null until it's used. */
 		lastUsedAt: integer('last_used_at', { mode: 'timestamp_ms' })

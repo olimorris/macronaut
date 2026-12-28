@@ -1,4 +1,4 @@
-<!-- Who's signed in, and the ways to sign out. If this person has entries waiting here, it asks before losing them. -->
+<!-- Who's signed in, a link to change their username, and the ways to sign out. If this person has entries waiting here, it asks before losing them. -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import Button from '#lib/ui/Button.svelte';
@@ -55,7 +55,7 @@
 </script>
 
 <Card rows>
-	<ListRow title={username} detail="Signed in on this device">
+	<ListRow title={username} detail="Change username" href="/settings/username">
 		{#snippet end()}
 			<form method="POST" action="?/signOut" {@attach signOut}>
 				<Button type="submit" variant="outlined">Sign out</Button>

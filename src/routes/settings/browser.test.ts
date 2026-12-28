@@ -2,6 +2,7 @@ import { eq, notInArray } from 'drizzle-orm';
 import { Secret, TOTP } from 'otpauth';
 import type { CDPSession } from 'puppeteer-core';
 import { beforeEach, expect, test, vi } from 'vitest';
+import { changeUsername } from '#lib/server/auth/accounts.ts';
 import { PASSWORD } from '#lib/server/auth/testing.ts';
 import { authenticators, invites, recoveryCodes, users } from '#lib/server/db/schema.ts';
 import { createInvite } from '#lib/server/invites/index.ts';
@@ -35,6 +36,7 @@ startApp([
 
 beforeEach(async () => {
 	for (const table of [authenticators, recoveryCodes, invites]) db.delete(table).run();
+	changeUsername(db, ann, 'Ann');
 	db.update(users).set({ role: 'admin', weightUnit: 'kg', mainNumber: 'left' }).run();
 	await signIn('Ann');
 });
@@ -159,6 +161,34 @@ test('the weight unit saves when tapped, and goes back if the server cannot be r
 	await see("That wasn't saved.");
 	await page.waitForSelector('input[value="st"]:checked');
 	expect(saved()).toBe('st');
+});
+
+test('a new username shows in Settings and People without a reload, once it is accepted', async () => {
+	const field = 'input[name="username"]';
+	const typed = () => page.$eval(field, (input) => (input as HTMLInputElement).value);
+	const type = async (name: string) => {
+		await page.$eval(field, (input) => (input as HTMLInputElement).select());
+		await page.type(field, name);
+		await press('main form button[type="submit"]');
+	};
+	await open('/settings');
+	await page.evaluate(() => ((window as unknown as { same: boolean }).same = true));
+	await press('a[href="/settings/username"]');
+	await page.waitForSelector(field);
+	expect(await typed()).toBe('Ann');
+
+	await type('BOB');
+	await see('That username is taken.');
+	expect(await typed()).toBe('BOB');
+
+	await type('Beth');
+	await vi.waitFor(() => expect(new URL(page.url()).pathname).toBe('/settings'));
+	await see('Beth');
+	await press('a[href="/settings/people"]');
+	await see('Unused invite links');
+	expect(await text()).toContain('Beth');
+	expect(await text()).not.toContain('Ann');
+	expect(await page.evaluate(() => (window as unknown as { same?: boolean }).same)).toBe(true);
 });
 
 test.each([
