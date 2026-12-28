@@ -65,6 +65,29 @@ export function entriesForMeal(db: Db, userId: number, meal: Meal): LogEntry[] {
 export type FoodColumn = 'cofidFoodId' | 'offFoodId' | 'createdFoodId' | 'recipeId';
 
 /**
+ * The food links in a person's entries, at any meal and on any day, each once. The most recently
+ * added comes first. Entries with no food give a row of nulls.
+ */
+export function foodLinks(db: Db, userId: number): Pick<LogEntry, FoodColumn>[] {
+	const links = {
+		cofidFoodId: logEntries.cofidFoodId,
+		offFoodId: logEntries.offFoodId,
+		createdFoodId: logEntries.createdFoodId,
+		recipeId: logEntries.recipeId
+	};
+	return (
+		db
+			.select(links)
+			.from(logEntries)
+			.where(eq(logEntries.userId, userId))
+			.groupBy(...Object.values(links))
+			// Two can be added in the same millisecond, so the row's own order breaks the tie.
+			.orderBy(sql`max(${logEntries.createdAt}) desc`, sql`max(rowid) desc`)
+			.all()
+	);
+}
+
+/**
  * The amount in a person's most recently added entry for a food, at any meal and on any day. Entries
  * in another unit aren't counted.
  */

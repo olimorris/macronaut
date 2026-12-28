@@ -1,9 +1,9 @@
-/** Which food an entry came from, and the foods a person logs most. */
+/** Which food an entry came from, and the foods a person has logged. */
 import type { Meal } from '../../ui/meals.ts';
 import { portionOf } from '../../ui/portion.ts';
 import type { Db } from '../db/index.ts';
 import type { FoodResult } from '../foods/search.ts';
-import { entriesForMeal, latestAmount, type LogEntry } from './entries.ts';
+import { entriesForMeal, foodLinks, latestAmount, type LogEntry } from './entries.ts';
 
 /** A food's ID is only unique within its source. */
 export interface FoodRef {
@@ -49,6 +49,10 @@ export const lastAmount = (db: Db, userId: number, food: FoodResult) =>
 		foodId: food.id,
 		unit: food.per
 	});
+
+/** Every food a person has logged, most recently added first. */
+export const loggedFoods = (db: Db, userId: number): FoodRef[] =>
+	foodLinks(db, userId).flatMap((links) => foodOf(links) ?? []);
 
 export interface OftenLogged extends FoodRef {
 	/** The amount logged most often at this meal, or the latest of those tied. */

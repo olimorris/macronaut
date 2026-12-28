@@ -370,6 +370,79 @@ test('search finds foods with their portions', async () => {
 	});
 });
 
+describe('searching for foods logged before', () => {
+	const addYoghurt = (name: string) =>
+		db.insert(createdFoods).values({ name, per: 'g', calories: 60 }).returning().get().id;
+	const ofCreated = { source: 'created' } as const;
+
+	const found = async (q = 'yog', userId = ann) => {
+		const result = (await send('search', [['q', q]], userId)) as { foods: { name: string }[] };
+		return result.foods.map(({ name }) => name);
+	};
+
+	test('puts them first, the most recently logged at the top, and the rest as before', async () => {
+		const [, banana, , plain] = ['Apple', 'Banana', 'Cherry', 'Plain'].map((flavour) =>
+			addYoghurt(`Yoghurt, ${flavour.toLowerCase()}`)
+		);
+		await log(plain, 100, ofCreated);
+		// Added later, though for an earlier day.
+		await log(banana, 100, { ...ofCreated, day: YESTERDAY, meal: 'breakfast' });
+
+		expect(await found()).toEqual([
+			'Yoghurt, banana',
+			'Yoghurt, plain',
+			'Yoghurt, apple',
+			'Yoghurt, cherry'
+		]);
+
+		await log(plain, 100, ofCreated);
+		expect((await found())[0]).toBe('Yoghurt, plain');
+	});
+
+	test('returns one that would be cut off by name, and still no more than 20', async () => {
+		const ids = Array.from({ length: 25 }, (_, i) => addYoghurt(`Yoghurt ${i + 10}`));
+		expect(await found()).not.toContain('Yoghurt 34');
+
+		await log(ids[24], 100, ofCreated);
+
+		const names = await found();
+		expect(names).toHaveLength(20);
+		expect(names.slice(0, 2)).toEqual(['Yoghurt 34', 'Yoghurt 10']);
+	});
+
+	test("another person's log doesn't change the order", async () => {
+		const ben = addUser(db);
+		addYoghurt('Yoghurt, apple');
+		await log(addYoghurt('Yoghurt, plain'), 100, ofCreated, ben);
+
+		expect(await found()).toEqual(['Yoghurt, apple', 'Yoghurt, plain']);
+		expect(await found('yog', ben)).toEqual(['Yoghurt, plain', 'Yoghurt, apple']);
+	});
+
+	test("leaves out a logged food that doesn't match the words", async () => {
+		addYoghurt('Yoghurt, apple');
+		await log(milk, 200, ofCreated);
+
+		expect(await found()).toEqual(['Yoghurt, apple']);
+	});
+
+	test('tells apart foods with the same ID from different sources', async () => {
+		// Each is the first of its source's table.
+		const id = db
+			.insert(offFoods)
+			.values({ barcode: '1', name: 'Rice pudding', per: 'g' })
+			.returning()
+			.get().id;
+		expect(id).toBe(rice);
+		await log(id, 100, { source: 'off' });
+
+		expect(await found('rice')).toEqual(['Rice pudding', 'Rice, boiled']);
+
+		await log(rice, 100);
+		expect(await found('rice')).toEqual(['Rice, boiled', 'Rice pudding']);
+	});
+});
+
 describe('creating a food', () => {
 	const label: Form = Object.entries({
 		name: 'Sourdough',
