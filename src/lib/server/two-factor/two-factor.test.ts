@@ -112,8 +112,8 @@ const enterPassword = (device: Device, login = 'ann', password = PASSWORD) =>
 	post(signInActions.password, device, '/sign-in?/password', { login, password });
 const enterCode = (device: Device, code: string) =>
 	post(signInActions.code, device, '/sign-in?/code', { code });
-const start = (device: Device) =>
-	post(twoFactorActions.start, device, '/settings/two-factor?/start');
+const start = (device: Device, password = PASSWORD) =>
+	post(twoFactorActions.start, device, '/settings/two-factor?/start', { password });
 const turnOn = (device: Device, code: string) =>
 	post(twoFactorActions.turnOn, device, '/settings/two-factor?/turnOn', { code });
 const turnOff = (device: Device, code: string, password = PASSWORD) =>
@@ -165,6 +165,31 @@ describe('turning it on', () => {
 		expect(await enterPassword(new Device())).toEqual(ASKED_FOR_CODE);
 	});
 
+	test.each([
+		['no password', {}],
+		['a wrong password', { password: 'wrong' }]
+	])('%s starts no setup', async (_, form) => {
+		const reply = await post(twoFactorActions.start, device, '/settings/two-factor?/start', form);
+
+		expect(reply.status).toBe(400);
+		expect(JSON.parse(reply.problem!)).toEqual({
+			problems: { password: "That isn't your password." }
+		});
+		expect(db.select().from(authenticators).all()).toEqual([]);
+		expect((await openTwoFactor(device)).setup).toBeUndefined();
+	});
+
+	test('wrong passwords make even the right one wait', async () => {
+		for (let i = 0; i < 5; i++) await start(device, 'wrong');
+
+		expect(await start(device)).toMatchObject({ status: 400, problem: waiting('30 seconds') });
+		expect((await openTwoFactor(device)).setup).toBeUndefined();
+
+		after(30 * SECOND);
+		await start(device);
+		expect((await openTwoFactor(device)).setup).toBeDefined();
+	});
+
 	test('starting again makes a new key, and the first one no longer works', async () => {
 		await start(device);
 		const first = (await openTwoFactor(device)).setup!.key;
@@ -188,9 +213,11 @@ describe('turning it on', () => {
 
 	test('starting setup while it is on changes nothing', async () => {
 		const { device: owner, key } = await withTwoFactor();
+		const before = db.select().from(authenticators).all();
 
-		await start(owner);
+		expect(await start(owner)).toEqual({ to: '/settings/two-factor' });
 
+		expect(db.select().from(authenticators).all()).toEqual(before);
 		expect(await openTwoFactor(owner)).toMatchObject({ on: true, setup: undefined });
 		const other = new Device();
 		await enterPassword(other);

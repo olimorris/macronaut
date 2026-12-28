@@ -26,7 +26,7 @@ Then move 2FA to your new phone:
 
 1. In Settings, press **Two-factor sign-in**, then **Turn it off**
 2. Enter your password, press **Use a recovery code** and enter another of your codes. Press **Turn off**
-3. Press **Set up**, and scan the QR code with the authenticator app on your new phone
+3. Enter your password and press **Set up**, then scan the QR code with the authenticator app on your new phone
 4. Enter the six digits the app shows, then press **Turn on**
 5. Save the new recovery codes. They're only shown once
 

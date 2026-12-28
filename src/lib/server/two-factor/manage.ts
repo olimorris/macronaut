@@ -74,8 +74,8 @@ export const renewRecoveryCodes = (db: Db, visitor: Visitor, person: Person, pro
 	withProof(db, visitor, person, proof, () => replaceRecoveryCodes(db, person.id));
 
 /**
- * Makes a change that isn't about 2FA, if the password is right and, for someone with 2FA on, the
- * code is too.
+ * Makes a change if the password is right and, for someone with 2FA on, the code is too. It's for
+ * starting 2FA setup, and for changes that aren't about 2FA.
  */
 export const withOwnProof = <T>(
 	db: Db,

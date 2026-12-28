@@ -1,7 +1,8 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { getDb } from '#lib/server/db/index.ts';
-import { currentSetup, startSetup, turnOn } from '#lib/server/two-factor/manage.ts';
+import { currentSetup, startSetup, turnOn, withOwnProof } from '#lib/server/two-factor/manage.ts';
 import { hasTwoFactor, recoveryCodesLeft } from '#lib/server/two-factor/store.ts';
+import { readProof } from './proof.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = ({ locals, setHeaders }) => {
@@ -18,8 +19,15 @@ export const load: PageServerLoad = ({ locals, setHeaders }) => {
 };
 
 export const actions: Actions = {
-	start({ locals }) {
-		startSetup(getDb(), locals.user!.id);
+	async start(event) {
+		const db = getDb();
+		const user = event.locals.user!;
+		// The form is from before it was turned on. Checking it would count its missing code as wrong.
+		if (hasTwoFactor(db, user.id)) redirect(303, '/settings/two-factor');
+
+		const proof = await readProof(event.request);
+		const result = await withOwnProof(db, event, user, proof, () => startSetup(db, user.id));
+		if ('problems' in result) return fail(400, { problems: result.problems });
 		redirect(303, '/settings/two-factor');
 	},
 

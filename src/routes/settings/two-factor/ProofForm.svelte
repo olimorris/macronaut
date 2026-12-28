@@ -9,14 +9,18 @@
 		submit: string;
 		/** How the button looks. */
 		variant?: 'filled' | 'delete';
+		/** Where the form posts to, if not the page's default action. */
+		action?: string;
+		/** False for setup, which has no code to ask for yet. */
+		withCode?: boolean;
 		problems?: { password?: string; code?: string };
 	}
 
-	let { submit, variant = 'filled', problems }: Props = $props();
+	let { submit, variant = 'filled', action, withCode = true, problems }: Props = $props();
 </script>
 
-<!-- Asks for the password and a code before a change to 2FA. -->
-<form method="POST" {@attach sendForm()}>
+<!-- Asks for the password, and usually a code, before a change to 2FA. -->
+<form method="POST" {action} {@attach sendForm()}>
 	<TextField
 		variant="form"
 		label="Password"
@@ -26,7 +30,9 @@
 		error={problems?.password}
 		required
 	/>
-	<CodeField error={problems?.code} />
+	{#if withCode}
+		<CodeField error={problems?.code} />
+	{/if}
 	<Button type="submit" {variant} size="large">{submit}</Button>
 </form>
 

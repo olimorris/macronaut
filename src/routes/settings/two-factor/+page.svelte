@@ -3,6 +3,7 @@
 	import { sendForm } from '#lib/ui/forms.ts';
 	import TextField from '#lib/ui/TextField.svelte';
 	import Screen from '../connections/Screen.svelte';
+	import ProofForm from './ProofForm.svelte';
 	import QrCode from './QrCode.svelte';
 	import RecoveryCodes from './RecoveryCodes.svelte';
 	import SetupKey from './SetupKey.svelte';
@@ -80,9 +81,7 @@
 			Someone who learns your password can't get in with it alone.
 		</p>
 		<p class="quiet">Devices already signed in stay signed in.</p>
-		<form method="POST" action="?/start" {@attach sendForm()}>
-			<Button type="submit" size="large">Set up</Button>
-		</form>
+		<ProofForm submit="Set up" action="?/start" withCode={false} problems={form?.problems} />
 	{/if}
 </Screen>
 
