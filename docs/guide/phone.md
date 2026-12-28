@@ -27,7 +27,7 @@ The layout changes as you open, turn and close the phone, and what you've typed 
 
 1. Tap **Scan** at the bottom of the screen, or on Add food. The meal is picked from the time of day. Tap it at the top to change it
 2. Point the camera at the barcode
-3. Check the amount and the meal, then tap **Add**. If you've logged the food before, the amount starts at what you last had. Nothing is logged until you do
+3. Check the amount and the meal, then tap the button that names the meal, such as **Add to snacks**. If you've logged the food before, the amount starts at what you last had. Nothing is logged until you do
 4. Point at the next packet, or tap **Done** to go back to the day
 
 The meal you pick stays picked for the next packet. Everything you've added is listed with its total calories, and each food has its own **Undo**.

@@ -10,6 +10,68 @@ On a phone, swipe a food to the left and tap **Delete**, or carry on swiping. It
 
 Moving or deleting food that's been sent to the server needs a connection. See [what works offline](offline.md#what-works-offline).
 
+## Change an entry
+
+Press the food on Today. Change its meal, amount or values, then press **Save**. Changing the amount scales the values with it. This changes that entry only, not the food itself. An entry with typed-in calories may have no amount.
+
+## Copy yesterday's meal
+
+**Copy yesterday** shows on a meal while it's empty, if the day before has food in that meal. Press it to add the same food. On a past day, it copies from the day before that one. You can undo it.
+
+## Type in calories
+
+Use this when you know the numbers and don't need to find a food.
+
+1. On Add food, press **Type in calories** at the bottom
+2. Enter the calories. The name, protein, carbs, fat, alcohol and caffeine are optional
+3. Press the button that names the meal, such as **Add to lunch**
+
+## Create a food
+
+1. On Add food, press **Create a food** at the bottom. On the Foods page, pick **Foods** and press **Create**
+2. Enter its name and copy the values from the label. Pick whether they're **Per 100 g**, **Per 100 ml** or **Per serving**. A value you leave empty is saved as unknown, not 0. The barcode and portions are optional
+3. Press **Save food**
+
+Everyone on your install can find and log it. Only you can edit or delete it. To delete it, open it from Foods, press **Delete food**, then **Yes, delete it**. That deletes it for everyone and can't be undone. Entries already logged stay.
+
+## Saved meals
+
+A saved meal is a group of foods you log together. To make one from a meal you've logged, press **Save as a meal** under it on Today, give it a name and press **Save meal**.
+
+To start with an empty one:
+
+1. On Add food, open the **Saved meals** tab and press **New saved meal**. Or on the Foods page, pick **Saved meals** and press **Create**
+2. Give it a name, then add items with **Add a food** or **Type in calories**
+3. Press **Save meal**
+
+To log the whole meal, press the `+` beside it on Add food. Your saved meals are private: only you see them. **Delete meal** doesn't ask first, but **Undo** puts it back.
+
+## Recipes
+
+1. On Add food, open the **Recipes** tab and press **New recipe**. Or on the Foods page, pick **Recipes** and press **Create**
+2. Fill in **Recipe name**, **Portions it makes** and, if you like, **Cooked weight (g), optional**
+3. Press **Add an ingredient** for each ingredient
+4. Press **Save recipe**
+
+One portion is the total weight divided by the number of portions. Without a cooked weight, the ingredients' weights are added up, and 1 ml counts as 1 g. Cooking changes the weight, so weigh the cooked food and enter it if you want to log in grams accurately. You can log a recipe in **Portions** or **Grams**.
+
+Everyone on your install can see and log your recipes. Only you can change or delete them. **Delete recipe**, then **Yes, delete it**, deletes one for everyone and can't be undone. Entries already logged, and saved meals that include it, stay.
+
+## Fix a scanned food
+
+If the values for a food from Open Food Facts are wrong, you can fix them.
+
+1. After a scan, press **Something wrong? Fix this food**. Or on Add food, open the food and press **Fix these values**
+2. Change what's wrong and press **Save fix**
+
+Only you see your fix on the food. But a recipe you created uses your fix, so the recipe's totals change for everyone.
+
+Your fixed foods are listed under **Fixed by you** on the Foods page. To remove a fix, open the food and press **Go back to the original values**. It goes straight away, with no **Undo**.
+
+## Who can see your log
+
+Each person has their own log, so your log entries aren't shared with other people on your install. See [Add and remove people](people.md).
+
 ## Mark a day complete
 
 Once you've logged everything you ate, press **Mark day complete** on Today. It works for past days too, and you can undo it. It's only a mark: you can still add, change or remove food, and the day stays complete.
@@ -22,7 +84,9 @@ They're under **More nutrients** on Today: alcohol in grams and caffeine in mill
 
 ## Track your weight
 
-Type in your weight and Today shows the latest one. Press it for a chart of the last month, 3 months, year or everything, and a history of every weight. Adding one starts from your last weight. Press a weight in the history to correct or delete it. Deleting doesn't ask first, but you can undo it from the message that shows.
+On a phone, press the **Weight** card on Today, then **Add weight**. On a wide screen, **Weight** is in the sidebar and the form to add one is on that page.
+
+Today shows your latest weight. Press it for a chart of the last month, 3 months, year or everything, and a history of every weight. Adding one starts from your last weight. Press a weight in the history to correct or delete it. Deleting doesn't ask first, but you can undo it from the message that shows.
 
 Each person picks kg, pounds, or stone and pounds in Settings. Changing the unit doesn't change what's saved. [Removing someone's account](people.md#remove-someone) deletes their weights.
 
@@ -36,6 +100,18 @@ A [Withings scale](scale.md) can send your weight for you.
 Sign in with the new username from then on. The old one stops working, and someone else can take it. Your email still works, if you gave one.
 
 You stay signed in on all your devices. Connected apps, keys and [scales](scale.md#if-you-change-your-username) keep working. Nobody else can change your username, not even the admin.
+
+## Turn on two-factor sign-in
+
+Signing in then needs a six-digit code from an authenticator app, as well as your password.
+
+1. In Settings, press **Two-factor sign-in**
+2. Enter your password and press **Set up**
+3. Scan the QR code with your authenticator app, or type in the key
+4. Enter the six digits the app shows and press **Turn on**
+5. Save the 10 recovery codes. **Copy all** copies them. They're only shown once, and each one signs you in once, so keep them somewhere other than your phone
+
+Devices already signed in stay signed in. If you lose your phone or your codes, see [Locked out](locked-out.md).
 
 ## Foods from Open Food Facts
 

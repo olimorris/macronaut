@@ -17,6 +17,12 @@ A link works once and expires after 3 days. Until then you can cancel it on the 
 
 The person needs to be able to reach your Macronaut address.
 
+With the invite, you could send them the guide index, which shows where to start:
+
+```
+https://github.com/olimorris/macronaut/blob/main/docs/guide/README.md
+```
+
 ## Set up email
 
 This is optional. With a mail service set up, Macronaut can email invites for you. It sends no other email. Any service that takes mail over SMTP with a username and password works, as long as the connection is encrypted.
