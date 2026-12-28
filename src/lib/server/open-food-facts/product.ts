@@ -133,8 +133,8 @@ const LEAST_MACROS = 10;
 
 /**
  * People sometimes type kilojoules as calories. That shows when the calories are about 4.184 times
- * what the macros come to. `alcoholPercent` is as Open Food Facts gives it, because alcohol has
- * calories the macros don't show.
+ * what the macros come to. `alcoholPercent` has no upper limit, because alcohol has calories the
+ * macros don't show.
  */
 function fromKilojoules(
 	calories: number | null,
@@ -174,7 +174,14 @@ export function readProduct(product: RawProduct, per = readPer(product)): Produc
 		fibre: value('fiber')
 	};
 	// Corrected before the limit, which would otherwise drop the kilojoules in a biscuit.
-	const calories = fromKilojoules(raw('energy-kcal'), macros, raw('alcohol'), per);
+	// A negative alcohol value says nothing, but one over 100 still says there's some.
+	const percent = raw('alcohol');
+	const calories = fromKilojoules(
+		raw('energy-kcal'),
+		macros,
+		percent !== null && percent < 0 ? null : percent,
+		per
+	);
 
 	// Open Food Facts gives this in grams, as it does everything that's weighed.
 	const caffeine = value('caffeine');

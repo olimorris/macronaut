@@ -227,7 +227,8 @@ describe('kilojoules typed in as calories', () => {
 	test.each([
 		['alcohol in ml', 4.5, '100ml'],
 		['alcohol in grams', 4.5, '100g'],
-		['alcohol not given in ml', undefined, '100ml']
+		['alcohol not given in ml', undefined, '100ml'],
+		['a negative alcohol value in ml', -1, '100ml']
 	])('nothing is converted with %s', (_, alcohol_100g, per) => {
 		expect(calories({ ...yoghurt, alcohol_100g }, per)).toBe(229);
 	});
