@@ -180,6 +180,25 @@ test('shows what the macros add up to, leaving a different calorie goal as typed
 	expect(body.replace(/<!--.*?-->/g, '')).toContain('Your macros add up to 2,400 kcal.');
 });
 
+test('credits the author under the version, with links that open in a new tab', async () => {
+	const body = page(await open());
+	const foot = body.slice(body.indexOf('class="version'));
+	const credit = foot.match(/<p\s[^>]*>(.*?)<\/p>/s)?.[1] ?? '';
+	const words = credit.replace(/<!--.*?-->|<[^>]*>/gs, '').replace(/\s+/g, ' ');
+
+	expect(words.trim()).toBe('Built by Oli Morris · Buy me a coffee');
+	expect(
+		[...credit.matchAll(/<a ([^>]*)>(.*?)<\/a>/gs)].map(([, attributes, name]) => [
+			name.trim(),
+			attributes.match(/href="([^"]*)"/)?.[1],
+			attributes.includes('target="_blank"') && attributes.includes('rel="noreferrer"')
+		])
+	).toEqual([
+		['Oli Morris', 'https://go.olimorris.dev/me', true],
+		['Buy me a coffee', 'https://buymeacoffee.com/olimorris', true]
+	]);
+});
+
 test('a blank target is no goal, and the others still save', async () => {
 	await actions.targets(event({ calories: '', protein: '150', carbs: '', fat: '80' }));
 

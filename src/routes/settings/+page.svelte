@@ -188,7 +188,18 @@
 		</div>
 	</div>
 
-	<div class="foot"><Version /></div>
+	<div class="foot">
+		<Version />
+		<!-- eslint-disable svelte/no-navigation-without-resolve -->
+		<p class="credit">
+			Built by <a href="https://go.olimorris.dev/me" target="_blank" rel="noreferrer">Oli Morris</a>
+			·
+			<a href="https://buymeacoffee.com/olimorris" target="_blank" rel="noreferrer">
+				Buy me a coffee
+			</a>
+		</p>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+	</div>
 </div>
 
 <Notice />
@@ -228,6 +239,19 @@
 		margin: 0;
 		color: var(--color-quiet);
 		font-size: var(--text-second);
+	}
+
+	.credit {
+		margin-top: var(--space-2);
+		font-size: var(--text-tiny);
+	}
+
+	.credit a {
+		color: inherit;
+	}
+
+	.credit a:hover {
+		color: var(--color-text);
 	}
 
 	:global(:root[data-layout]) .screen {
