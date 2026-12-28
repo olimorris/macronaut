@@ -101,6 +101,14 @@ describe('portions', () => {
 		expect(serving(size, quantity, unit)).toEqual([{ name, multiplier: Number(quantity) / 100 }]);
 	});
 
+	test('only the first 200 characters of a serving size are read', () => {
+		// The "ml" starts after them. Read, it would rule out grams and add "soup" to the name.
+		const size = `1 cup${' '.repeat(195)}(240 ml) soup`;
+		expect(read({ serving_size: size, serving_quantity: 240 }).portions).toEqual([
+			{ name: '1 cup', multiplier: 2.4 }
+		]);
+	});
+
 	test('a pack can be eaten whole or by half', () => {
 		expect(read({ product_quantity: 415, product_quantity_unit: 'g' }).portions).toEqual([
 			{ name: 'Half pack', multiplier: 2.075 },
