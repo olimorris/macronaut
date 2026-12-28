@@ -59,7 +59,11 @@
 	.space :global {
 		.logo {
 			justify-content: center;
-			margin-top: var(--space-2);
+			/*
+			 * 240px from the top of the page, well below the clock. When a closed iPhone Duo's Dynamic
+			 * Island is in use it pushes the clock and ring down to 229px, and a page can't tell.
+			 */
+			margin-top: calc(240px - var(--side-column-top));
 		}
 
 		svg {
@@ -68,8 +72,8 @@
 		}
 	}
 
-	/* The icon, with the same gap above and below it. */
-	@container (height < 4rem) {
+	/* Hidden unless it fits with 8px below it. 58px is its margin above, 240px less the 182px top. */
+	@container (height < calc(58px + 3rem + 8px)) {
 		.space :global(.logo) {
 			display: none;
 		}

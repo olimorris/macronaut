@@ -129,9 +129,10 @@ test('the side strip shows the app icon between the clock and the buttons, if it
 		const { width, height, right } = LAYOUTS[layout];
 		const [icon] = await boxes('.side-column .logo svg');
 		const links = await boxes('.side-column a');
-		expect(icon.top, layout).toBeGreaterThanOrEqual(182);
-		expect(icon.top, layout).toBeLessThanOrEqual(182 + 16);
-		expect(icon.bottom, layout).toBeLessThan(links[0].top);
+		// Below the clock, even where the Dynamic Island has pushed it down to 229px.
+		expect(icon.top, layout).toBeGreaterThanOrEqual(240);
+		expect(icon.top, layout).toBeLessThanOrEqual(256);
+		expect(icon.bottom, layout).toBeLessThanOrEqual(links[0].top - 8);
 		// The strip has a line down its left.
 		expect((icon.left + icon.right) / 2, layout).toBeCloseTo(width - (right - 1) / 2, 0);
 		expect(links.at(-1)!.bottom, layout).toBe(height - 42);
@@ -143,6 +144,17 @@ test('the side strip shows the app icon between the clock and the buttons, if it
 			]),
 			layout
 		).toEqual(['', 'true', null]);
+
+		// The shortest page with room for it and the gap below, then one a pixel shorter.
+		const shortest = height - links[0].top + icon.bottom + 8;
+		await page.setViewport({ width, height: shortest, isMobile: true, hasTouch: true });
+		await vi.waitFor(async () => {
+			const [button] = await boxes('.side-column a');
+			const [fitted] = await boxes('.side-column .logo svg');
+			expect(button.top - fitted.bottom, layout).toBe(8);
+		});
+		await page.setViewport({ width, height: shortest - 1, isMobile: true, hasTouch: true });
+		await vi.waitFor(async () => expect(await boxes('.side-column .logo'), layout).toEqual([]));
 
 		// Larger text makes the buttons taller, which leaves no room on a short screen.
 		await page.setViewport({ width, height: 500, isMobile: true, hasTouch: true });
@@ -464,6 +476,8 @@ test('the two halves of an open phone have the same strip, on the outer edge', a
 		const [icon] = await boxes('.side-column .logo svg');
 		const [main] = await boxes('main');
 		const links = await boxes('.side-column a');
+		expect(icon.top, half).toBeGreaterThanOrEqual(240);
+		expect(icon.top, half).toBeLessThanOrEqual(256);
 		const middle = (box: { left: number; right: number }) => (box.left + box.right) / 2;
 		return {
 			strip,
