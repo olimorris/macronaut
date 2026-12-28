@@ -106,7 +106,8 @@ test('Settings has the bottom bar, and the screens with their own way back do no
 			'/settings/people/[id]/remove',
 			'/settings/two-factor',
 			'/settings/two-factor/recovery-codes',
-			'/settings/two-factor/turn-off'
+			'/settings/two-factor/turn-off',
+			'/settings/username'
 		])
 	);
 });
