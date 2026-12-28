@@ -2,7 +2,7 @@
 
 One Macronaut install can have several people on it. Each has their own log and targets. Foods and recipes they create are shared with everyone.
 
-Only the admin, the person who [set it up](install.md#create-the-admin-account), can invite or remove people. Nobody can sign up without an invite.
+Only the admin, the person who [set it up](install.md#create-the-admin-account), can invite or remove people. Nobody can sign up without an invite. Every page needs you to sign in, apart from a short list such as sign-in itself and the health check.
 
 ## Invite someone
 

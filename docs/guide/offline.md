@@ -30,7 +30,7 @@ These need a connection, and the app says so:
 
 Entries only send while Macronaut is open and online. That's when you open it, when you come back to it, or when the connection returns while it's open. It doesn't send anything while it's closed, so open it once you have a signal.
 
-An entry keeps the day you logged it for, and the last meal you put it in, even if it sends days later or in another time zone. The label goes once it's sent.
+An entry keeps the day you logged it for, and the last meal you put it in, even if it sends days later or in another time zone. The label goes once it's sent. If your phone sends the same entry twice, it's stored once.
 
 The server works out the nutrition when the entry arrives. If someone has changed the food since, the numbers can differ slightly from what you saw while it waited.
 
