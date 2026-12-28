@@ -25,9 +25,7 @@ import {
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
-/** Longer than any screen is wide, with a word that's too long for the sidebar. */
-const SUBJECT = `fix: ${'keep a very long subject inside its column '.repeat(4)}${'x'.repeat(80)}`;
-const COMMIT = { hash: 'a7e03b1c9d2f4e6a8b0c1d3e5f7a9b1c3d5e7f90', subject: SUBJECT };
+const COMMIT = 'a7e03b1c9d2f4e6a8b0c1d3e5f7a9b1c3d5e7f90';
 
 // The copy that's built has no `.git`, so it's given a commit.
 startApp([
@@ -361,42 +359,44 @@ test('Settings is one column on a phone and folded, and two on desktop', async (
 	}
 });
 
-test('the version and commit are at the foot of Settings on every layout, and in the sidebar', async () => {
+test('the version and commit are one line at the foot of Settings on every layout, and in the sidebar', async () => {
 	const session = await page.createCDPSession();
 	await open('/settings');
 	for (const layout of LAYOUTS) {
 		await fold(session, layout);
 		const at = `at ${layout.width}`;
-		const { wide, lines, below, sidebar } = await page.evaluate(() => {
-			const commit = (within: string) =>
-				document.querySelector<HTMLElement>(`${within} a[href*="/commit/"]`)!;
-			const linesOf = (element: HTMLElement) =>
-				Math.round(element.offsetHeight / parseFloat(getComputedStyle(element).lineHeight));
-			const subject = commit('main');
-			const cut = commit('.sidebar');
-			const nav = cut.closest('.sidebar')!.getBoundingClientRect();
+		const { wide, below, settings, sidebar } = await page.evaluate(() => {
+			/** The icon, version and hash, as they're laid out. */
+			const footOf = (within: string) => {
+				const links = [...document.querySelectorAll(`${within} .version a`)];
+				const boxes = links.map((link) => link.getBoundingClientRect());
+				const middles = boxes.map((box) => Math.round(box.top + box.height / 2));
+				return {
+					shown: links.map((link) => link.textContent!.trim()),
+					oneLine: Math.max(...middles) - Math.min(...middles) <= 1,
+					top: Math.min(...boxes.map((box) => box.top)),
+					right: Math.max(...boxes.map((box) => box.right)),
+					bottom: Math.max(...boxes.map((box) => box.bottom))
+				};
+			};
+			const nav = document.querySelector('.sidebar')!.getBoundingClientRect();
+			const foot = footOf('.sidebar');
+			const settings = footOf('main');
 			return {
 				wide: document.documentElement.scrollWidth,
-				lines: linesOf(subject),
-				below:
-					subject.getBoundingClientRect().top -
-					document.querySelector('.groups')!.getBoundingClientRect().bottom,
+				below: settings.top - document.querySelector('.groups')!.getBoundingClientRect().bottom,
+				settings,
 				sidebar: nav.width
-					? {
-							lines: linesOf(cut),
-							cutOff: cut.scrollWidth > cut.clientWidth,
-							inside: cut.getBoundingClientRect().right <= nav.right,
-							fromFoot: nav.bottom - cut.getBoundingClientRect().bottom,
-							title: cut.title
-						}
+					? { ...foot, inside: foot.right <= nav.right, fromFoot: nav.bottom - foot.bottom }
 					: null
 			};
 		});
+		const expected = { shown: ['', expect.stringMatching(/^v/), 'a7e03b1'], oneLine: true };
 		expect(wide, at).toBeLessThanOrEqual(layout.width);
-		expect(lines, at).toBeGreaterThan(1);
+		expect(settings, at).toMatchObject(expected);
 		expect(below, at).toBeGreaterThan(0);
 		if (layout.width < 1280) continue;
-		expect(sidebar).toMatchObject({ lines: 1, cutOff: true, inside: true, title: SUBJECT });
+		expect(sidebar).toMatchObject({ ...expected, inside: true });
 		expect(sidebar!.fromFoot).toBeLessThan(40);
 	}
 });

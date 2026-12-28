@@ -12,7 +12,7 @@
 	<NavLinks place="sidebar" {current} />
 	<!-- Anyone can open the offline page, so it doesn't say which version this is. -->
 	{#if current !== '/offline'}
-		<div class="foot"><Version oneLine /></div>
+		<div class="foot"><Version /></div>
 	{/if}
 </nav>
 
