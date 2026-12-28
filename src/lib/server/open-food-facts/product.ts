@@ -125,6 +125,33 @@ function alcoholFrom(percent: number | null, per: 'g' | 'ml') {
 	return per === 'ml' ? tidy(percent * ALCOHOL_DENSITY) : null;
 }
 
+const KJ_PER_KCAL = 4.184;
+/** How far from `KJ_PER_KCAL` the calories can be, as a share of it, and still pass for kilojoules. */
+const KJ_TOLERANCE = 0.1;
+/** In kcal per 100. Below this, rounding the macros alone could make calories look like kilojoules. */
+const LEAST_MACROS = 10;
+
+/**
+ * People sometimes type kilojoules as calories. That shows when the calories are about 4.184 times
+ * what the macros come to. `alcoholPercent` is as Open Food Facts gives it, because alcohol has
+ * calories the macros don't show.
+ */
+function fromKilojoules(
+	calories: number | null,
+	{ protein, carbs, fat, fibre }: Pick<Nutrition, 'protein' | 'carbs' | 'fat' | 'fibre'>,
+	alcoholPercent: number | null,
+	per: 'g' | 'ml'
+) {
+	if (calories === null || protein === null || carbs === null || fat === null) return calories;
+	// A drink that doesn't say may well have some.
+	if (alcoholPercent === null ? per === 'ml' : alcoholPercent > 0) return calories;
+	const macros = protein * 4 + carbs * 4 + fat * 9 + (fibre ?? 0) * 2;
+	const fits =
+		macros >= LEAST_MACROS &&
+		Math.abs(calories / macros - KJ_PER_KCAL) <= KJ_PER_KCAL * KJ_TOLERANCE;
+	return fits ? tidy(calories / KJ_PER_KCAL) : calories;
+}
+
 /**
  * Null if the product has no name, because there'd be nothing to show or search for. `per` is for a
  * food that already has a unit, which Open Food Facts may have changed since.
@@ -134,11 +161,20 @@ export function readProduct(product: RawProduct, per = readPer(product)): Produc
 	if (!name) return null;
 
 	const nutriments = (product.nutriments ?? {}) as Record<string, unknown>;
+	const raw = (key: string) => number(nutriments[`${key}_100g`]);
 	/** A value that can't be true is as good as missing. Neither is ever zero. */
-	const value = (key: string, most = 100) => {
-		const given = number(nutriments[`${key}_100g`]);
-		return given === null || given < 0 || given > most ? null : given;
+	const possible = (given: number | null, most: number) =>
+		given === null || given < 0 || given > most ? null : given;
+	const value = (key: string) => possible(raw(key), 100);
+
+	const macros = {
+		protein: value('proteins'),
+		carbs: value('carbohydrates'),
+		fat: value('fat'),
+		fibre: value('fiber')
 	};
+	// Corrected before the limit, which would otherwise drop the kilojoules in a biscuit.
+	const calories = fromKilojoules(raw('energy-kcal'), macros, raw('alcohol'), per);
 
 	// Open Food Facts gives this in grams, as it does everything that's weighed.
 	const caffeine = value('caffeine');
@@ -147,13 +183,13 @@ export function readProduct(product: RawProduct, per = readPer(product)): Produc
 		// Such as "Heinz, Kraft". The first is the one people know it by.
 		brand: text(product.brands).split(',')[0].trim(),
 		per,
-		calories: value('energy-kcal', 900),
-		protein: value('proteins'),
-		carbs: value('carbohydrates'),
-		fat: value('fat'),
+		calories: possible(calories, 900),
+		protein: macros.protein,
+		carbs: macros.carbs,
+		fat: macros.fat,
 		saturatedFat: value('saturated-fat'),
 		sugar: value('sugars'),
-		fibre: value('fiber'),
+		fibre: macros.fibre,
 		salt: value('salt'),
 		alcohol: alcoholFrom(value('alcohol'), per),
 		caffeine: caffeine === null ? null : tidy(caffeine * 1000),
