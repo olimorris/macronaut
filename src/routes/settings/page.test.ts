@@ -75,6 +75,7 @@ test('Settings has its groups in order, then the rows, then the account', async 
 		'>Weight unit</h2>',
 		'>Appearance</h2>',
 		'>Main number on Today</h2>',
+		'>Password<',
 		'>Two-factor sign-in<',
 		'>Connections<',
 		'>Food data and licences<',
@@ -91,6 +92,7 @@ test('Settings has its groups in order, then the rows, then the account', async 
 
 test('each row opens its page, and a member has none for People', async () => {
 	expect(rows(await open())).toEqual([
+		['Password', '/settings/password'],
 		['Two-factor sign-in', 'Off', '/settings/two-factor'],
 		['Connections', 'Nothing is connected', '/settings/connections'],
 		['Food data and licences', 'CoFID and Open Food Facts', '/settings/food-data']
@@ -104,10 +106,10 @@ test('the account row links to the username page, with only the name on it', asy
 
 test('the two-factor row says On only once setup is finished', async () => {
 	db.insert(authenticators).values({ userId: ann, key: 'KEY' }).run();
-	expect(rows(await open())[0]).toContain('Off');
+	expect(rows(await open())[1]).toContain('Off');
 
 	db.update(authenticators).set({ enabledAt: new Date() }).run();
-	expect(rows(await open())[0]).toContain('On');
+	expect(rows(await open())[1]).toContain('On');
 });
 
 test('only the admin sees how many people and unused invites there are', async () => {
@@ -119,7 +121,7 @@ test('only the admin sees how many people and unused invites there are', async (
 	createInvite(db);
 	expect(await people()).toBe('2 people, 2 unused invites');
 	cancelInvite(db, id);
-	expect(rows(await open({ role: 'admin' }))[1]).toEqual([
+	expect(rows(await open({ role: 'admin' }))[2]).toEqual([
 		'People',
 		'2 people, 1 unused invite',
 		'/settings/people'

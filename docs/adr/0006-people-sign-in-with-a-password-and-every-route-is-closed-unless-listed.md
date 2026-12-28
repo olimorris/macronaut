@@ -7,7 +7,7 @@ paths:
   - 'src/routes/(auth)/**'
   - 'src/routes/settings/**'
   - 'scripts/reset-password.ts'
-amended_by: [9, 14, 20, 31]
+amended_by: [9, 14, 20, 31, 58]
 ---
 
 # People sign in with a password, and every route is closed unless listed

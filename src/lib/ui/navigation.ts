@@ -55,6 +55,7 @@ export const pagesWithoutBottomBar: PageRouteId[] = [
 	'/settings/connections/new-key',
 	'/settings/connections/new-scale',
 	'/settings/food-data',
+	'/settings/password',
 	'/settings/people',
 	'/settings/people/[id]/remove',
 	'/settings/two-factor',
