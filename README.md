@@ -82,10 +82,10 @@ In the folder you cloned into, run:
 
 ```sh
 git pull
-docker compose up -d --build
+docker compose up -d --pull always
 ```
 
-If the new version changes the database, the app saves a backup first. The guide covers [checking it's running](docs/guide/install.md#check-its-running) and [going back to the old version](docs/guide/backups.md#undo-an-upgrade).
+If you build from source, [upgrade that way](docs/guide/install.md#build-from-source) instead. If the new version changes the database, the app saves a backup first. The guide covers [checking it's running](docs/guide/install.md#check-its-running) and [going back to the old version](docs/guide/backups.md#undo-an-upgrade).
 
 ## :rocket: Usage
 
@@ -104,28 +104,29 @@ The [guide index](docs/guide/README.md) lists every guide, including [upgrading]
 
 ## :gear: Configuration
 
-Settings go in `.env`, in the folder you cloned into. After a change, run `docker compose up -d` again. Every setting is optional, and which ones you need depends on [how you run it](docs/guide/install.md#get-it).
+Settings go in `.env`, in the folder you cloned into. After a change, run `docker compose up -d` again. If you changed `MACRONAUT_VERSION`, run `docker compose up -d --pull always` instead. Every setting is optional, and which ones you need depends on [how you run it](docs/guide/install.md#get-it).
 
-| Setting                                                                 | Default                      | What it does                                                        |
-| ----------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------- |
-| `DOMAIN`                                                                | None                         | Names the domain Caddy serves                                       |
-| `COMPOSE_FILE`                                                          | Caddy with Let's Encrypt     | Picks which compose files to use                                    |
-| `PUBLISHED_PORT`                                                        | `6227`                       | Sets the app's port on the box, without Macronaut's Caddy           |
-| `PROXY_NETWORK`                                                         | None                         | Names your proxy container's Docker network                         |
-| `ADDRESS_HEADER`                                                        | None                         | Names the header your proxy puts the visitor's address in           |
-| `XFF_DEPTH`                                                             | `1`                          | Counts the proxies you trust, with `x-forwarded-for`                |
-| `ORIGIN`                                                                | Worked out from each request | Sets the address people open. Claude and local use need it          |
-| `OPEN_FOOD_FACTS_CONTACT`                                               | None                         | Tells Open Food Facts how to reach you                              |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | None                         | Email invites, once you set all five                                |
-| `BACKUPS_PATH`                                                          | A Docker volume              | Keeps backups in a folder of your own                               |
-| `TZ`                                                                    | `UTC`                        | Sets the time zone for the nightly backup                           |
-| `DATABASE_PATH`                                                         | None                         | Names the database file when you run from source. Docker ignores it |
+| Setting                                                                 | Default                      | What it does                                                            |
+| ----------------------------------------------------------------------- | ---------------------------- | ----------------------------------------------------------------------- |
+| `DOMAIN`                                                                | None                         | Names the domain Caddy serves                                           |
+| `COMPOSE_FILE`                                                          | Caddy with Let's Encrypt     | Picks which compose files to use                                        |
+| `MACRONAUT_VERSION`                                                     | `1`                          | Picks the version. `1` is the newest 1.x, and `1.0.0` stays on that one |
+| `PUBLISHED_PORT`                                                        | `6227`                       | Sets the app's port on the box, without Macronaut's Caddy               |
+| `PROXY_NETWORK`                                                         | None                         | Names your proxy container's Docker network                             |
+| `ADDRESS_HEADER`                                                        | None                         | Names the header your proxy puts the visitor's address in               |
+| `XFF_DEPTH`                                                             | `1`                          | Counts the proxies you trust, with `x-forwarded-for`                    |
+| `ORIGIN`                                                                | Worked out from each request | Sets the address people open. Claude and local use need it              |
+| `OPEN_FOOD_FACTS_CONTACT`                                               | None                         | Tells Open Food Facts how to reach you                                  |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | None                         | Email invites, once you set all five                                    |
+| `BACKUPS_PATH`                                                          | A Docker volume              | Keeps backups in a folder of your own                                   |
+| `TZ`                                                                    | `UTC`                        | Sets the time zone for the nightly backup                               |
+| `DATABASE_PATH`                                                         | None                         | Names the database file when you run from source. Docker ignores it     |
 
 The [install guide](docs/guide/install.md#settings) says more about each.
 
 ## :mag: How it works
 
-Macronaut is one SvelteKit app, written in TypeScript, built with Bun, and run on Node. Docker Compose runs it on your box, and builds it there because there's no published image. Caddy gets the certificate and serves the app over HTTPS, or you can use a Cloudflare Tunnel or your own proxy.
+Macronaut is one SvelteKit app, written in TypeScript, built with Bun, and run on Node. Docker Compose runs it on your box, from a published image. Caddy gets the certificate and serves the app over HTTPS, or you can use a Cloudflare Tunnel or your own proxy.
 
 Everything is in one SQLite database. The app saves a full copy every night and keeps the last 14. It also saves one before an upgrade changes the database, and doesn't upgrade if that copy fails. Every page needs you to sign in, apart from a short list such as sign-in itself and the health check.
 

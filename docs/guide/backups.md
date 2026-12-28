@@ -119,11 +119,56 @@ This replaces everything in the database with what's in the backup. Anything log
 
 ### Undo an upgrade
 
-A `pre-upgrade` backup is from before the database changed. If you restore it and start the new version, the app upgrades it again. To go back to the old version as well, do steps 1 to 4 above, then:
+Going back to an older version doesn't undo the changes an upgrade made to the database. You also have to restore the `pre-upgrade` backup, which is from before the database changed. If you restore it and start the new version, the app upgrades it again.
 
-1. Run `git reflog` to find the commit you were on before `git pull`
-2. Run `git checkout <commit>`
-3. Run `docker compose up -d --build`
+If you built the old version from source, or it's from before 1.0.0, [go back to a commit](#if-you-built-it-from-source) instead.
+
+1. Find the version you were on. If `MACRONAUT_VERSION` was set to a full version before the upgrade, it's that. If not, run:
+
+   ```sh
+   git reflog --date=iso
+   ```
+
+   Find the `pull` line from when you upgraded. The line below it starts with the commit you were on before. Use that commit here:
+
+   ```sh
+   git show <commit>:package.json | grep '"version"'
+   ```
+
+   This prints the newest release at that commit, such as `1.0.0`. If it's lower than `1.0.0`, [go back to a commit](#if-you-built-it-from-source)
+
+2. Do steps 1 to 4 of [Restore a backup](#restore-a-backup), and pick the `pre-upgrade` backup from that upgrade. If the upgrade didn't make one, it didn't change the database, so only do step 1
+3. In `.env`, set the old version:
+
+   ```sh
+   MACRONAUT_VERSION=1.0.0
+   ```
+
+4. Download it:
+
+   ```sh
+   docker compose pull app
+   ```
+
+   If this fails, stop here and don't start the app. Docker could build the newer code in the folder under the old version's name, and that would upgrade the database again. Check the version is on the [releases page](https://github.com/olimorris/macronaut/releases), then repeat this step
+
+5. Start it, then [check it's running](install.md#check-its-running):
+
+   ```sh
+   docker compose up -d
+   ```
+
+6. Open Macronaut and check your data is there. If you restored a backup, delete the copy you made, as in step 6 of [Restore a backup](#restore-a-backup)
+
+You stay on that version until you change it. When you're ready to upgrade again, remove `MACRONAUT_VERSION` from `.env` or change it to a newer version, then [upgrade](install.md#upgrade).
+
+#### If you built it from source
+
+1. Do step 2 above
+2. Run `git reflog --date=iso` and find the `pull` line from when you upgraded. The line below it starts with the commit you were on before
+3. Run `git checkout <commit>`
+4. Run `docker compose up -d --build`
+5. Do step 6 above
 
 When you're ready to upgrade again, run `git checkout main` first.
 
