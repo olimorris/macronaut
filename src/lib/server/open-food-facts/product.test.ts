@@ -171,3 +171,74 @@ describe('alcohol and caffeine', () => {
 		});
 	});
 });
+
+describe('kilojoules typed in as calories', () => {
+	// A yoghurt whose 229 "kcal" is really kilojoules.
+	const yoghurt = {
+		'energy-kcal_100g': 229,
+		proteins_100g: 9.4,
+		carbohydrates_100g: 3.75,
+		fat_100g: 0
+	};
+	/** Macros that come to 100 kcal. */
+	const hundred = { proteins_100g: 10, carbohydrates_100g: 15, fat_100g: 0 };
+	const calories = (nutriments: object, per = '100g') =>
+		read({ nutriments, nutrition_data_per: per }).calories;
+
+	test('are converted, and the other values are kept', () => {
+		const food = values(yoghurt);
+		expect(food).toMatchObject({ protein: 9.4, carbs: 3.75, fat: 0, fibre: null });
+		expect(food.calories).toBeCloseTo(54.7, 1);
+	});
+
+	test('are recognised with fibre counted in the macros', () => {
+		// Without the 20 kcal of fibre, 251 would be over 6 times the sum.
+		const food = {
+			'energy-kcal_100g': 251,
+			proteins_100g: 5,
+			carbohydrates_100g: 5,
+			fat_100g: 0,
+			fiber_100g: 10
+		};
+		expect(calories(food)).toBeCloseTo(60, 0);
+	});
+
+	test.each([377, 460])('%s for macros of 100 is within the tolerance', (given) => {
+		expect(calories({ ...hundred, 'energy-kcal_100g': given })).toBeCloseTo(given / 4.184);
+	});
+
+	test.each([100, 200, 300, 376, 461])('%s for macros of 100 is left as given', (given) => {
+		expect(calories({ ...hundred, 'energy-kcal_100g': given })).toBe(given);
+	});
+
+	test.each(['proteins_100g', 'carbohydrates_100g', 'fat_100g'])(
+		'nothing is converted without %s',
+		(missing) => {
+			expect(calories({ ...yoghurt, [missing]: undefined })).toBe(229);
+		}
+	);
+
+	test('nothing is converted when the macros come to less than 10 kcal', () => {
+		const small = { carbohydrates_100g: 0, fat_100g: 0 };
+		expect(calories({ ...small, proteins_100g: 2.4, 'energy-kcal_100g': 40 })).toBe(40);
+		expect(calories({ ...small, proteins_100g: 2.5, 'energy-kcal_100g': 42 })).toBeCloseTo(10, 0);
+	});
+
+	test.each([
+		['alcohol in ml', 4.5, '100ml'],
+		['alcohol in grams', 4.5, '100g'],
+		['alcohol not given in ml', undefined, '100ml']
+	])('nothing is converted with %s', (_, alcohol_100g, per) => {
+		expect(calories({ ...yoghurt, alcohol_100g }, per)).toBe(229);
+	});
+
+	test('a drink with no alcohol is converted', () => {
+		expect(calories({ ...yoghurt, alcohol_100g: 0 }, '100ml')).toBeCloseTo(54.7, 1);
+	});
+
+	test('a figure over 900 is converted if it fits, and unknown if it does not', () => {
+		const biscuit = { proteins_100g: 7, carbohydrates_100g: 60, fat_100g: 23 };
+		expect(calories({ ...biscuit, 'energy-kcal_100g': 2000 })).toBeCloseTo(478, 0);
+		expect(calories({ ...biscuit, 'energy-kcal_100g': 3000 })).toBeNull();
+	});
+});

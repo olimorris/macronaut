@@ -8,7 +8,7 @@ paths:
   - 'src/lib/ui/OffSearch.svelte'
   - 'src/routes/scan/**'
   - 'src/routes/add/**'
-amended_by: [28, 32, 48]
+amended_by: [28, 32, 48, 54]
 ---
 
 # Barcodes are looked up on the server, and Open Food Facts foods are kept in their own tables
