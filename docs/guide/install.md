@@ -138,7 +138,7 @@ Set `ADDRESS_HEADER` only when visitors can't reach the app except through your 
 
 ## Your own proxy in Docker
 
-This is for Caddy, or another proxy, running in a container on the same box. Macronaut joins your proxy's Docker network and answers there as `macronaut:6227`. Macronaut's own Caddy doesn't start, and no port is published on the box. The steps use Caddy.
+This is for Caddy, or another proxy, running in a container on the same box. Macronaut joins your proxy's Docker network and answers there as `macronaut:6227`. Macronaut's own Caddy doesn't start, and no port is published on the box. The steps use Caddy. For Traefik, do steps 1 to 3, then go to [With Traefik](#with-traefik).
 
 1. Find your proxy's container name with `docker ps`, then list the networks it's on:
 
@@ -182,11 +182,39 @@ This is for Caddy, or another proxy, running in a container on the same box. Mac
 
 6. Open your domain, then [create the admin account](#create-the-admin-account)
 
-Another proxy has to do what [Your own proxy](#your-own-proxy) lists, pointed at `http://macronaut:6227`.
+A proxy other than Caddy or Traefik has to do what [Your own proxy](#your-own-proxy) lists, pointed at `http://macronaut:6227`.
 
 Every container on that network can reach Macronaut, and could fake a visitor's address. Share it only with containers you trust. Macronaut also answers to `app` there, its name in `compose.yaml`. If your proxy already reaches something else as `app`, give Macronaut a different network.
 
 `XFF_DEPTH` is the number of proxies a request goes through: 2 if there's a load balancer in front of yours. You don't need `DOMAIN`.
+
+### With Traefik
+
+Do steps 1 to 3 above, with Traefik's container and network. Traefik needs its Docker provider on, an HTTPS entrypoint and a certificate resolver. This was tested with Traefik v3.8.3.
+
+1. In the repo on your box, create `compose.traefik.yaml`, with your domain:
+
+   ```yaml
+   services:
+     app:
+       labels:
+         - 'traefik.enable=true'
+         - 'traefik.http.routers.macronaut.rule=Host(`macronaut.example.com`)'
+         - 'traefik.http.routers.macronaut.entrypoints=websecure'
+         - 'traefik.http.routers.macronaut.tls.certresolver=letsencrypt'
+         - 'traefik.http.services.macronaut.loadbalancer.server.port=6227'
+   ```
+
+   `websecure` and `letsencrypt` are sample names. Change them to the names of your Traefik's HTTPS entrypoint and certificate resolver
+
+2. In `.env`, add the file to the end of `COMPOSE_FILE`:
+
+   ```sh
+   COMPOSE_FILE=compose.yaml:compose.proxy-network.yaml:compose.traefik.yaml
+   ```
+
+3. Run `docker compose up -d`
+4. Open your domain, then [create the admin account](#create-the-admin-account)
 
 ### With Cloudflare in front
 
