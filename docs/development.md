@@ -33,9 +33,9 @@ It builds the app, fills a temporary database with a made-up week and saves the 
 
 ## Version and commit
 
-The sidebar and Settings show the version and the commit the app was built from. The version is the one in `package.json`, which only release-please changes. `vite.config.ts` reads the commit with `git` when it builds, or when `bun run dev` starts, so restart it to see a newer one.
+The sidebar and Settings show the version and the short hash of the commit the app was built from, after a GitHub icon that links to the repository. The version is the one in `package.json`, which only release-please changes. `vite.config.ts` reads the commit with `git` when it builds, or when `bun run dev` starts, so restart it to see a newer one.
 
-The Docker build reads it from `.git`, which is never copied into the final image. Where no commit can be read, such as a zip download or a Docker build in a git worktree, only the version shows.
+The Docker build reads it from `.git`, which is never copied into the final image. Where no commit can be read, such as a zip download or a Docker build in a git worktree, only the icon and version show.
 
 ## Change the database
 

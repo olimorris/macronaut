@@ -12,9 +12,9 @@ People want to see which version and commit their server runs. They update with 
 
 ## Decision
 
-- `vite.config.ts` reads the commit's hash and subject with `git`, from this folder's `.git`, and puts them in the built files with the version from `package.json`
+- `vite.config.ts` reads the commit's hash with `git`, from this folder's `.git`, and puts them in the built files with the version from `package.json`
 - `.git` is in the Docker build context. Only the build stage gets it, and installs `git` to read it. It is never copied into the final image, which `docker/smoke-test.sh` checks
-- A build that can't read a commit still succeeds, and shows only the version. That covers a zip download, and a Docker build in a git worktree, whose `.git` points outside the folder
+- A build that can't read a commit still succeeds, and shows no hash. That covers a zip download, and a Docker build in a git worktree, whose `.git` points outside the folder
 
 ## Alternatives rejected
 
