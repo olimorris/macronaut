@@ -79,6 +79,7 @@ test('Settings has its groups in order, then the rows, then the account', async 
 		'>Two-factor sign-in<',
 		'>Connections<',
 		'>Food data and licences<',
+		'>Help<',
 		'>Ann<',
 		'action="?/signOut"',
 		'action="?/signOutEverywhere"'
@@ -90,12 +91,26 @@ test('Settings has its groups in order, then the rows, then the account', async 
 	expect(body).not.toContain('Close settings');
 });
 
+const HELP = 'https://github.com/olimorris/macronaut/blob/main/docs/guide/README.md';
+
+test.each(['admin', 'member'] as const)(
+	'the last row for the %s opens the guides in a new tab',
+	async (role) => {
+		const data = await open({ role });
+		expect(rows(data).at(-1)).toEqual(['Help', HELP]);
+		const link = page(data).match(new RegExp(`<a[^>]*href="${HELP}"[^>]*>`))?.[0];
+		expect(link).toContain('target="_blank"');
+		expect(link).toContain('rel="noreferrer"');
+	}
+);
+
 test('each row opens its page, and a member has none for People', async () => {
 	expect(rows(await open())).toEqual([
 		['Password', '/settings/password'],
 		['Two-factor sign-in', 'Off', '/settings/two-factor'],
 		['Connections', 'Nothing is connected', '/settings/connections'],
-		['Food data and licences', 'CoFID and Open Food Facts', '/settings/food-data']
+		['Food data and licences', 'CoFID and Open Food Facts', '/settings/food-data'],
+		['Help', HELP]
 	]);
 });
 

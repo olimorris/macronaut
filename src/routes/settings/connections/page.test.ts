@@ -113,6 +113,16 @@ const showScalePage = async (form: unknown = null) =>
 		form
 	});
 
+const GUIDES = 'https://github.com/olimorris/macronaut/blob/main/docs/guide/';
+
+/** The links to other sites, as [words, address, whether it opens in a new tab]. */
+const guideLinks = (body: string) =>
+	[...body.matchAll(/<a ([^>]*href="https:[^>]*)>(.*?)<\/a>/gs)].map(([, attributes, words]) => [
+		words.trim(),
+		/href="([^"]*)"/.exec(attributes)![1],
+		attributes.includes('target="_blank"') && attributes.includes('rel="noreferrer"')
+	]);
+
 const connect = (user: User, appName: string) =>
 	startConnection(db, { userId: user.id, appId: 'app', appName, scope: 'log:read' });
 
@@ -182,6 +192,41 @@ test('with nothing connected, it offers the guide, a key and a scale', async () 
 		'/settings/connections/new-key',
 		'/settings/connections/new-scale'
 	]);
+});
+
+test('with nothing connected, the guide opens in a new tab', async () => {
+	expect(guideLinks(await show())).toEqual([
+		['How to connect Claude', `${GUIDES}connect-claude.md`, true]
+	]);
+});
+
+test.each([
+	['an app', () => connect(ann, 'Claude')],
+	['a key', () => createKey(db, { userId: ann.id, name: 'Laptop', scope: 'log:read' })],
+	['a scale', () => createWeightCode(db, ann.id, 'Scale')]
+])('with %s connected, the Apps section still links to the guide', async (_, add) => {
+	add();
+
+	const apps = (await show()).match(/<section[^>]*>(.*?)<\/section>/s)![1];
+
+	expect(apps).toContain('>Apps</h2>');
+	expect(guideLinks(apps)).toEqual([['How to connect Claude', `${GUIDES}connect-claude.md`, true]]);
+	// Make a key is the main button now, so this isn't styled as one.
+	expect(apps).not.toMatch(/class="[^"]*\bguide\b/);
+});
+
+test.each([
+	[
+		'Make a key',
+		showKeyPage,
+		'How to connect Claude Code or Codex',
+		'connect-claude-code-and-codex.md'
+	],
+	['Add a scale', showScalePage, 'How to connect a scale', 'scale.md']
+])('the %s form links to its guide above the fields', async (_, showForm, words, file) => {
+	const body = await showForm();
+
+	expect(guideLinks(body.slice(0, body.indexOf('<form')))).toEqual([[words, GUIDES + file, true]]);
 });
 
 test.each([

@@ -117,7 +117,7 @@
 			<p class="quiet">
 				Tell Claude what you ate and it logs it for you, or make a key for Claude Code or Codex.
 			</p>
-			<a class="guide" href={GUIDE}>How to connect Claude</a>
+			<a class="guide" href={GUIDE} target="_blank" rel="noreferrer">How to connect Claude</a>
 			<Button variant="soft" size="large" href="/settings/connections/new-key">Make a key</Button>
 			<Button variant="soft" size="large" href="/settings/connections/new-scale">
 				Add a scale
@@ -130,6 +130,7 @@
 		</p>
 		<section>
 			{@render list('app', 'Apps', data.connections, 'No apps are connected.')}
+			<a class="more" href={GUIDE} target="_blank" rel="noreferrer">How to connect Claude</a>
 		</section>
 		<section>
 			{@render list('key', 'Keys', data.keys, 'You have no keys.')}
@@ -198,6 +199,11 @@
 		font-size: var(--text-button);
 		font-weight: 700;
 		text-decoration: none;
+	}
+
+	/* Only as wide as its words, so the space beside them isn't a link. */
+	.more {
+		align-self: flex-start;
 	}
 
 	form {

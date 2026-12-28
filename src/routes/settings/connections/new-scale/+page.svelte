@@ -8,6 +8,8 @@
 
 	let { data, form } = $props();
 
+	const GUIDE = 'https://github.com/olimorris/macronaut/blob/main/docs/guide/scale.md';
+
 	/** The one shown when the page was left. Browsers can bring a page back as it was. */
 	let left = $state<string>();
 	let made = $derived(form?.made?.id === left ? undefined : form?.made);
@@ -68,5 +70,6 @@
 			A weight code lets a scale send your weight to Macronaut, through a service such as IFTTT. It
 			can only add weights. It can't see or change anything. It lasts until you end it.
 		</p>
+		<p><a href={GUIDE} target="_blank" rel="noreferrer">How to connect a scale</a></p>
 	</MakeForm>
 {/if}
