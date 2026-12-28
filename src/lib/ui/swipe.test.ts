@@ -164,13 +164,19 @@ describe('swiping', () => {
 	test('up and down scrolls, a hold drags, and neither shows the button', async () => {
 		for (let count = 1; count <= 12; count++) food(`Food ${count}`);
 		await use();
-		const scroller = await slide('Food 5', -30, { down: -200 });
-		// Resting before letting go leaves no momentum, which could carry `Toast` off the screen later.
+		// The page coasts on after a finger lets go, and `scrollTo` doesn't stop it, which could carry
+		// `Toast` off the screen. Resting before letting go leaves no momentum, and `scrollend` says the
+		// page has stopped. `Food 3` is clear of the bottom bar, so the swipe is over a food.
+		const stopped = page.evaluate(
+			() => new Promise<void>((done) => addEventListener('scrollend', () => done(), { once: true }))
+		);
+		const scroller = await slide('Food 3', -30, { down: -200 });
 		await wait(200);
 		await scroller.end();
 		await soon(async () => expect(await page.evaluate(() => scrollY)).toBeGreaterThan(50));
 		expect(await button()).toBeNull();
 
+		await stopped;
 		await page.evaluate(() => scrollTo(0, 0));
 		const { right, y } = await row('Toast');
 		const finger = await page.touchscreen.touchStart(right - 40, y);
