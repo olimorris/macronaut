@@ -9,6 +9,7 @@ These apply to every job:
 - **Look first.** Check the machine and what's already running: the operating system, Docker, any proxy, ports in use and any Macronaut already installed
 - **Ask only what you can't find out**, such as the domain and whether Cloudflare is in front. Then pick the matching [setup](https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md#get-it), which includes [trying it on the person's own computer](https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md#try-it-on-your-own-computer)
 - **Get a yes** before you install software, delete or overwrite data, restart the app, or change anything that was already there, including another site's proxy config and firewall rules
+- **Before an upgrade, find out if the app was [downloaded or built from source](https://github.com/olimorris/macronaut/blob/main/docs/guide/README.md#downloaded-or-built-from-source).** Keep to that way unless the person asks to switch
 - **Finish by checking** that the app is [healthy](#check-its-healthy). After an install, also say which address to open and [how to get the setup code](https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md#create-the-admin-account)
 - **Never ask for a password or a 2FA code.** The person creates the admin account themselves
 
@@ -26,6 +27,24 @@ With Docker, run the `docker compose` commands from the folder Macronaut was clo
 | Log      | `docker compose logs app`, and `docker compose logs caddy` if Macronaut's Caddy is running                                   |
 
 To find a Macronaut that's already installed, run `docker compose ls -a`, which shows each project's folder. Also run `docker volume ls`, because the data stays after the containers have gone. Docker names volumes after the folder, such as `macronaut_data`, so a new copy in a folder with the same name picks up the old data.
+
+## Downloaded or built from source
+
+Run this in the folder Macronaut was cloned into, before you upgrade:
+
+```sh
+docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' $(docker inspect -f '{{.Image}}' $(docker compose ps -aq app))
+```
+
+It prints the name of the Compose project that built the image:
+
+- `macronaut-smoke-test` means it was downloaded, because releases are built under that name. Follow [Upgrade](https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md#upgrade)
+- This install's own project name, usually the name of its folder, means it was built from source. Follow [Build from source](https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md#build-from-source)
+- For anything else, ask the person
+
+Don't go by the image's name, because a build from source can have the same name as a download.
+
+If the person asks to switch from source to the download, first check that [a release includes what they're running](https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md#switch-to-the-downloaded-image).
 
 ## Check it's healthy
 

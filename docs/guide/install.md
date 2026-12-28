@@ -1,6 +1,6 @@
 # Install Macronaut
 
-Macronaut runs on your own Linux box with Docker. You can also [try it on your own computer](#try-it-on-your-own-computer) first. There's no published image, so you clone the repo and Docker builds it.
+Macronaut runs on your own Linux box with Docker. You can also [try it on your own computer](#try-it-on-your-own-computer) first. You clone the repo, and Docker downloads the released image. You can also [build it from source](#build-from-source).
 
 Macronaut is a calorie and nutrition tracker. You log what you eat and see each day's meals and totals against your targets. Add food by searching or scanning a barcode, create your own foods and recipes, save meals, and invite other people.
 
@@ -308,12 +308,13 @@ It's sent to Open Food Facts with every request, so use one you don't mind them 
 
 ## Settings
 
-All of these go in `.env`. After changing it, run `docker compose up -d` again.
+All of these go in `.env`. After changing it, run `docker compose up -d` again. If you changed `MACRONAUT_VERSION`, run `docker compose up -d --pull always` instead.
 
 | Setting                   | What it does                                                                                                                                        |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DOMAIN`                  | The domain Caddy serves                                                                                                                             |
 | `COMPOSE_FILE`            | Which compose files to use. Unset means Caddy with Let's Encrypt                                                                                    |
+| `MACRONAUT_VERSION`       | The version to download. Unset means `1`, the newest 1.x when you upgrade. `1.0.0` stays on that one. See [Choose a version](#choose-a-version)     |
 | `PUBLISHED_PORT`          | The port on the box the app is published on, without Macronaut's Caddy. Unset means 6227                                                            |
 | `PROXY_NETWORK`           | The Docker network your proxy's container is on                                                                                                     |
 | `ADDRESS_HEADER`          | The header your proxy puts the visitor's address in. Unset, the app ignores these headers                                                           |
@@ -335,12 +336,59 @@ In the folder you cloned into:
 
 ```sh
 git pull
-docker compose up -d --build
+docker compose up -d --pull always
 ```
+
+If you build from source, [upgrade that way](#build-from-source) instead.
 
 The app updates the database itself when it starts. It [saves a backup](backups.md) first, and if that fails it stops without changing anything. `docker compose logs app` says why.
 
-Your data and backups are on volumes, so they survive the rebuild. `docker compose down -v` deletes the database, and the backups too unless you [keep them in your own folder](backups.md#keep-backups-in-another-folder), so leave off the `-v`. Then [check it's running](#check-its-running). To go back to the old version, see [Undo an upgrade](backups.md#undo-an-upgrade).
+Your data and backups are on volumes, so they survive the upgrade. `docker compose down -v` deletes the database, and the backups too unless you [keep them in your own folder](backups.md#keep-backups-in-another-folder), so leave off the `-v`. Then [check it's running](#check-its-running). To go back to the old version, see [Undo an upgrade](backups.md#undo-an-upgrade).
+
+### Choose a version
+
+Upgrading gets the newest 1.x. To stay on one version, set it in `.env`:
+
+```sh
+MACRONAUT_VERSION=1.0.0
+```
+
+The [releases page](https://github.com/olimorris/macronaut/releases) lists the versions. Leave off the `v`. To go to an older version than the one you're running, stop here and follow [Undo an upgrade](backups.md#undo-an-upgrade), because it may not work with your database.
+
+Otherwise, run:
+
+```sh
+docker compose pull app
+docker compose up -d --pull always
+```
+
+If the first command fails, check the version is right and don't run the second. When Docker can't download a version, `docker compose up` can build the code in the folder instead and give it that version's name.
+
+To get upgrades again, remove `MACRONAUT_VERSION` or change it, then [upgrade](#upgrade).
+
+### Build from source
+
+To run the code in the folder instead of a release, run this to install or upgrade:
+
+```sh
+git pull
+docker compose up -d --build
+```
+
+You don't need to change `.env`. Use `--build` each time you upgrade, because `--pull always` replaces your build with the released image.
+
+#### Switch to the downloaded image
+
+`main` can be newer than the latest release, so your copy can be too. Switching would then take you back to an older version, which may not work with your database. Switch only once a release includes what you're running.
+
+To check, run this before `git pull`, while the folder still has the code you built:
+
+```sh
+git fetch --tags
+git tag --contains HEAD
+```
+
+It lists the releases that include your code. If it lists none, keep building from source. If it lists any, [upgrade](#upgrade) with `--pull always`. If you've set `MACRONAUT_VERSION`, it has to be one of those listed.
 
 ## Check it's running
 
