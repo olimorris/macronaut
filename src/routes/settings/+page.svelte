@@ -16,6 +16,8 @@
 
 	let { data, form } = $props();
 
+	const GUIDE = 'https://github.com/olimorris/macronaut/blob/main/docs/guide/README.md';
+
 	let mainNumberForm: HTMLFormElement;
 	let mainNumber = $derived(data.mainNumber);
 	/** What the server has. The reply to a save says so before the page's data has loaded again. */
@@ -181,6 +183,7 @@
 						href="/settings/food-data"
 					/>
 				</li>
+				<li><ListRow title="Help" href={GUIDE} /></li>
 			</Card>
 		</div>
 

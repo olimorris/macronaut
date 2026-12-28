@@ -9,6 +9,9 @@
 
 	let { data, form } = $props();
 
+	const GUIDE =
+		'https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude-code-and-codex.md';
+
 	/** The one shown when the page was left. Browsers can bring a page back as it was. */
 	let left = $state<string>();
 	let made = $derived(form?.made?.id === left ? undefined : form?.made);
@@ -87,6 +90,9 @@
 		<p class="quiet">
 			What a tool reads, your weight included, is sent to the company that runs its AI, such as
 			Anthropic or OpenAI. That company sees anything it adds too.
+		</p>
+		<p>
+			<a href={GUIDE} target="_blank" rel="noreferrer">How to connect Claude Code or Codex</a>
 		</p>
 	</MakeForm>
 {/if}

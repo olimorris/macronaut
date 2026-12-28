@@ -13,13 +13,15 @@
 		end?: Snippet;
 		/** Makes the words a button. */
 		onclick?: () => void;
-		/** Makes the row a link, with a chevron at its end. */
-		href?: PageRouteId;
+		/** Makes the row a link, with a chevron at its end. An outside address opens in a new tab. */
+		href?: PageRouteId | `https://${string}`;
 		/** Put after the link's address, such as `?day=2026-12-26`. */
 		query?: string;
 	}
 
 	let { title, detail, end, onclick, href, query = '' }: Props = $props();
+
+	let outside = $derived(href?.startsWith('https://'));
 </script>
 
 {#snippet words()}
@@ -39,11 +41,17 @@
 
 <div class="row">
 	{#if href !== undefined}
-		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-		<a class="words" href={resolve(href as '/') + query}>
+		<!-- eslint-disable svelte/no-navigation-without-resolve -->
+		<a
+			class="words"
+			href={outside ? href : resolve(href as '/') + query}
+			target={outside ? '_blank' : undefined}
+			rel={outside ? 'noreferrer' : undefined}
+		>
 			{@render words()}
 			<ChevronIcon direction="right" />
 		</a>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	{:else if onclick}
 		<button type="button" class="words" {onclick}>{@render words()}</button>
 	{:else}
