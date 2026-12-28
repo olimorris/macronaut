@@ -120,4 +120,36 @@ describe('a food added by AI', () => {
 		expect(words.text).toBe('Added by AI');
 		expect(words.width).toBeLessThanOrEqual(1);
 	});
+
+	test.each([
+		['under it in the phone list', 375, 'a.food'],
+		['beside it in the table', 1080, 'tr.row'],
+		['beside it in the table', 1440, 'tr.row']
+	])('has "Estimate" after a short name, %s, %i px wide', async (_, width, row) => {
+		log('Rice', { meal: 'lunch', addedBy: 'ai', isEstimate: true });
+		await show(width);
+
+		const { name, icon, tag } = await page.$eval(`[data-meal="lunch"] ${row}`, (food) => {
+			const box = (part: string) => food.querySelector(part)!.getBoundingClientRect().toJSON();
+			return {
+				name: box('.name'),
+				icon: box('.ai'),
+				tag: {
+					...box('.details > *'),
+					words: food.querySelector('.details > *')!.textContent!.trim()
+				}
+			};
+		});
+
+		expect(tag.words).toBe('Estimate');
+		if (row === 'tr.row') {
+			// On the name's line, after the sparkle.
+			expect(tag.left).toBeGreaterThanOrEqual(icon.right);
+			expect(tag.top).toBeLessThan(name.bottom);
+			expect(tag.bottom).toBeGreaterThan(name.top);
+		} else {
+			expect(tag.top).toBeGreaterThanOrEqual(name.bottom);
+			expect(tag.left).toBeCloseTo(name.left, 0);
+		}
+	});
 });

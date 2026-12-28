@@ -97,6 +97,9 @@ beforeAll(() => {
 	);
 	write(DECLARED, '[]');
 	git('init', '--quiet', '--template=', '--initial-branch=main');
+	// A commit would otherwise leave git's maintenance running in the background, and its lock file
+	// can vanish while a test's copy of the template is being made.
+	git('config', 'maintenance.auto', 'false');
 	commit();
 	git('update-ref', 'refs/remotes/origin/main', 'HEAD');
 	git('checkout', '--quiet', '-b', 'branch');
