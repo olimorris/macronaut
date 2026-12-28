@@ -335,3 +335,79 @@ test('a refused food can have its amount and meal changed, and then be sent', as
 		expect(onServer(ann)).toMatchObject([{ meal: 'dinner', amount: 100, calories: 50 }])
 	);
 });
+
+test('a long name is cut to one line, with the AI star right after it, on every layout', async () => {
+	const long = "Sainsbury's all butter pain au chocolat, two from the bakery counter "
+		.repeat(3)
+		.trim();
+	const waiting = `Waiting ${long}`;
+	const food = { userId: ann, day: today, isEstimate: true, calories: 1234 } as const;
+	for (const name of ['Toast', long]) {
+		addLogEntry(db, { ...food, id: crypto.randomUUID(), meal: 'lunch', addedBy: 'ai', name });
+	}
+	eatOften(ann, waiting);
+	await use();
+	await site.set('stopped');
+	await add(waiting);
+
+	/** The rows that show, whether they're in the list or the table. */
+	const rows = () =>
+		page.$$eval('[data-meal] a.food, [data-meal] tr.row', (all) =>
+			all
+				.filter((row) => row.checkVisibility())
+				.map((row) => {
+					const name = row.querySelector<HTMLElement>('.name')!;
+					const star = row.querySelector('.ai')?.getBoundingClientRect();
+					const box = name.getBoundingClientRect();
+					const after = row.querySelector('.kcal, td:nth-of-type(2)')!.getBoundingClientRect();
+					return {
+						name: name.textContent,
+						height: row.getBoundingClientRect().height,
+						lines: Math.round(box.height / parseFloat(getComputedStyle(name).lineHeight)),
+						cut: name.scrollWidth > name.clientWidth,
+						star: star && {
+							gap: star.left - box.right,
+							room: after.left - star.right,
+							inLine: star.top < box.bottom && star.bottom > box.top,
+							width: star.width
+						}
+					};
+				})
+		);
+
+	const session = await page.createCDPSession();
+	const layouts = [
+		{ layout: '', width: 390, height: 844, insets: { top: 47, bottom: 34 } },
+		{ layout: 'column', width: 466, height: 678, insets: { right: 84 } },
+		{ layout: 'split', width: 951, height: 669, insets: { right: 84 } },
+		{ layout: 'upright', width: 669, height: 869, insets: { top: 82, bottom: 34 } },
+		{ layout: '', width: 1280, height: 800, insets: {} }
+	];
+	for (const { layout, width, height, insets } of layouts) {
+		const where = `${layout || 'no layout'} at ${width}`;
+		await page.setViewport({ width, height, isMobile: true, hasTouch: true });
+		await session.send('Emulation.setSafeAreaInsetsOverride', { insets });
+		await page.waitForFunction(
+			(name) => (document.documentElement.dataset.layout ?? '') === name,
+			{},
+			layout
+		);
+
+		await soon(async () => expect(await rows(), where).toHaveLength(3));
+		const all = await rows();
+		const short = all.find((row) => row.name === 'Toast')!;
+		const cut = all.find((row) => row.name === long)!;
+		const queuedRow = all.find((row) => row.name === waiting)!;
+
+		expect(short, where).toMatchObject({ lines: 1, cut: false });
+		for (const row of [cut, queuedRow]) expect(row, where).toMatchObject({ lines: 1, cut: true });
+		expect(cut.height, where).toBe(short.height);
+		for (const { star } of [short, cut]) {
+			expect(star, where).toMatchObject({ inLine: true, width: 16 });
+			expect(star!.gap, where).toBeCloseTo(4, 0);
+			expect(star!.room, where).toBeGreaterThanOrEqual(0);
+		}
+		const wider = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+		expect(wider, where).toBeLessThanOrEqual(0);
+	}
+});

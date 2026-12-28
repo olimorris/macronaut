@@ -40,6 +40,8 @@
 		display: flex;
 		flex-direction: column;
 		min-width: 0;
+		/* The table lines it up at the start, where it would otherwise be as wide as the name. */
+		max-width: 100%;
 	}
 
 	.inline {
@@ -57,14 +59,11 @@
 	}
 
 	.name {
-		display: -webkit-box;
 		min-width: 0;
 		overflow: hidden;
 		font-weight: 500;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		overflow-wrap: anywhere;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	/* As tall as a line of the name, so it makes no row taller. */
