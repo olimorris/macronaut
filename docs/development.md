@@ -60,6 +60,16 @@ bun run build
 
 Some tests run the built app in Google Chrome, in a separate headless copy with its own profile. If Chrome isn't in the usual place, set `CHROME_PATH`.
 
+## Test the Docker install
+
+```sh
+bash docker/smoke-test.sh
+```
+
+It needs Docker with Compose, and ports 80, 443 and 6227 free. It checks that the image builds and the app gets healthy, keeps its data when the container is recreated, and can be reached through Caddy over HTTPS, with `compose.no-caddy.yaml` and with `compose.proxy-network.yaml`. It also creates an account on the last release and upgrades it to your code, then signs in.
+
+It downloads Caddy and the last release, so Docker Hub and ghcr.io have to be reachable. It ignores `.env` and uses volumes of its own, which it deletes when it ends. CI runs it on every pull request, and the Release workflow runs it before publishing an image.
+
 ## Release
 
 Merging to `main` doesn't release anything. [release-please](https://github.com/googleapis/release-please) keeps a PR open called `chore(main): release 1.2.3`, with the next version and its changelog. Merging that PR is the release.
