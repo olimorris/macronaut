@@ -1,6 +1,7 @@
 /// <reference types="vitest/config" />
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import adapter from '@sveltejs/adapter-node';
 import type { Adapter } from '@sveltejs/kit';
 import { sveltekit } from '@sveltejs/kit/vite';
@@ -36,7 +37,10 @@ export default defineConfig(({ command }) => ({
 		// Fails any test whose code tries to reach the real Open Food Facts.
 		setupFiles: ['src/lib/server/open-food-facts/no-live-calls.ts'],
 		// Tests that take well under 5s alone can pass it on a machine busy with other work.
-		testTimeout: 30_000
+		testTimeout: 30_000,
+		// Many test files start their own Chrome and app, so leave half the cores for other work.
+		// CI has the machine to itself.
+		maxWorkers: process.env.CI ? undefined : Math.max(1, Math.floor(availableParallelism() / 2))
 	}
 }));
 
