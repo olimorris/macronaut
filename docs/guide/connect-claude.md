@@ -43,7 +43,9 @@ These steps are for the Free, Pro, Max and Ultra plans. On Team and Enterprise, 
 5. Select **Connect**. Claude opens Macronaut
 6. Sign in with your password, and your 2FA code if you use one. If you're already signed in, you skip this
 7. The page asks "Let Claude use Macronaut?". Check that it names your account and `claude.ai`
-8. Pick **Read only**, **Read and add** or **Read, add and manage**, then press **Allow** at the bottom. Read only is selected to start with
+8. Pick **Read only**, **Read and add** or **Read, add and manage**. Read only is selected to start with
+9. Enter your password, and a 2FA code if you use one. Allow asks for them even if you've just signed in. A code works once, so if you've just signed in with one, wait for the next
+10. Press **Allow** at the bottom
 
 You're sent back to Claude, and it's connected. Each person who uses your Macronaut does this with their own Claude account, and only ever sees their own log and weight.
 
@@ -57,7 +59,7 @@ A connection keeps the permission you picked. One from before there was a choice
 
 1. In Claude, open [Connectors](https://claude.ai/customize/connectors) and disconnect Macronaut
 2. Select **Connect**. Claude opens Macronaut
-3. Pick **Read and add** or **Read, add and manage**, then press **Allow**
+3. Pick **Read and add** or **Read, add and manage**, enter your password, and a 2FA code if you use one, then press **Allow**. You're asked for them even if you've just signed in
 4. In Macronaut, open Settings and press **Connections**. Claude may be listed twice under **Apps**. Press **End** on the one with the old permission, then **End** again to confirm
 
 To let it do less, do the same and pick a smaller one.

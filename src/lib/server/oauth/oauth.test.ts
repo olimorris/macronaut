@@ -2,6 +2,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { TOTP } from 'otpauth';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { actions as signInActions } from '../../../routes/(auth)/sign-in/+page.server.ts';
+import { actions as keyActions } from '../../../routes/settings/connections/new-key/+page.server.ts';
 import { resetPassword } from '../auth/reset.ts';
 import { finishSignIn } from '../auth/sign-in.ts';
 import { addAccount, Device, openTestDatabase, PASSWORD, redirectOf } from '../auth/testing.ts';
@@ -15,6 +16,7 @@ import {
 } from '../db/schema.ts';
 import { isMarkedComplete } from '../log/complete.ts';
 import { addLogEntry, entriesForDay } from '../log/entries.ts';
+import { replaceRecoveryCodes } from '../two-factor/store.ts';
 import { BEANS, standIn } from '../open-food-facts/testing.ts';
 import { addWeight } from '../weight/weights.ts';
 import { eq, sql } from 'drizzle-orm';
@@ -188,8 +190,11 @@ describe('the whole flow', () => {
 
 		expect(new URL(back!, ORIGIN).href).toBe(asked.href);
 		expect((await visit(device, back!)).page).toMatchObject({ username: 'Ann' });
-		await connect(device);
-		expect(await opens(app.saved!.access_token)).toBe(200);
+		// The code that signed in doesn't work again.
+		after(MINUTE);
+		const proof = { password: PASSWORD, code: new TOTP({ secret: key }).generate() };
+		const { to } = await visit(device, asked, 'allow', undefined, proof);
+		expect(new URL(to!).searchParams.has('code')).toBe(true);
 	});
 
 	test('without 2FA, the password alone returns to the request', async () => {
@@ -305,18 +310,24 @@ describe('the approval page', () => {
 		]);
 	});
 
-	test('a password reset while the app is being checked stops the connection', async () => {
-		const { device, user } = await signedIn();
-		const asked = await ask();
-		outside.mockImplementation(async () => {
-			await resetPassword(db, user, 'another long password');
-			return Response.json(app.details);
-		});
+	// With the same password again, the one that's typed is still right. So only the check that it
+	// hasn't been reset since the request came in can stop it.
+	test.each(['another long password', PASSWORD])(
+		'a password reset to "%s" while the app is being checked stops the connection',
+		async (password) => {
+			const { device, user } = await signedIn();
+			const asked = await ask();
+			outside.mockImplementation(async () => {
+				await resetPassword(db, user, password);
+				return Response.json(app.details);
+			});
 
-		expect(await visit(device, asked, 'allow')).toMatchObject({ status: 400 });
+			const shown = await visit(device, asked, 'allow').catch(() => undefined);
 
-		expect(db.select().from(connections).all()).toEqual([]);
-	});
+			expect(shown?.to).toBeUndefined();
+			expect(db.select().from(connections).all()).toEqual([]);
+		}
+	);
 
 	test.each([
 		['an unknown app', { client_id: 'https://other.example/app.json' }],
@@ -356,6 +367,109 @@ describe('the approval page', () => {
 		const { to } = await visit(device, asked, 'allow');
 
 		expect(new URL(to!).searchParams.get('error')).toBe('invalid_target');
+	});
+});
+
+describe('proving who is pressing Allow', () => {
+	const KEY = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+	const WRONG_PASSWORD = "That isn't your password.";
+	const WRONG_CODE = "That code didn't work. Each code works once, so try a new one.";
+	const WAIT = 'Too many wrong guesses. Try again in 30 seconds.';
+	const rightCode = () => new TOTP({ secret: KEY }).generate();
+
+	/** Someone signed in, with 2FA on if asked for. */
+	async function asking({ twoFactor = false } = {}) {
+		const signed = await signedIn();
+		const userId = signed.user.id;
+		if (twoFactor) {
+			db.insert(authenticators).values({ userId, key: KEY, enabledAt: new Date() }).run();
+		}
+		return { ...signed, asked: await ask() };
+	}
+
+	const made = () => db.select().from(connections).all();
+
+	test.each([false, true])('the page wants a code only with 2FA on: %s', async (twoFactor) => {
+		const { device, asked } = await asking({ twoFactor });
+		expect((await visit(device, asked)).page).toMatchObject({ twoFactor });
+	});
+
+	test.each([
+		['no password', false, {}, { password: WRONG_PASSWORD }],
+		['a wrong password', false, { password: 'wrong' }, { password: WRONG_PASSWORD }],
+		['no code', true, { password: PASSWORD }, { code: WRONG_CODE }],
+		['a wrong code', true, { password: PASSWORD, code: '000000' }, { code: WRONG_CODE }]
+	])(
+		'%s connects nothing, keeps the request and choice, and can be put right',
+		async (_, twoFactor, proof, problems) => {
+			const { device, asked } = await asking({ twoFactor });
+
+			const shown = await visit(device, asked, 'allow', 'log:read log:add', proof);
+
+			expect(shown.to).toBeUndefined();
+			expect(shown.failed).toEqual({ scope: 'log:read log:add', problems });
+			expect(shown.page).toMatchObject({
+				appName: 'Test App',
+				query: asked.searchParams.toString()
+			});
+			expect(made()).toEqual([]);
+
+			const right = { password: PASSWORD, code: twoFactor ? rightCode() : '' };
+			const { to } = await visit(device, asked, 'allow', 'log:read log:add', right);
+			expect(new URL(to!).searchParams.has('code')).toBe(true);
+			expect(made()).toMatchObject([{ scope: 'log:read log:add' }]);
+		}
+	);
+
+	test('a recovery code will do', async () => {
+		const { device, user, asked } = await asking({ twoFactor: true });
+		const [code] = replaceRecoveryCodes(db, user.id);
+
+		await visit(device, asked, 'allow', undefined, { password: PASSWORD, code });
+
+		expect(made()).toHaveLength(1);
+	});
+
+	test('a request that cannot be allowed does not use up the code', async () => {
+		const { device, asked } = await asking({ twoFactor: true });
+		const proof = { password: PASSWORD, code: rightCode() };
+
+		const refused = await visit(device, asked, 'allow', 'log:other', proof);
+		expect(refused).toMatchObject({ status: 400 });
+		await visit(device, asked, 'allow', undefined, proof);
+
+		expect(made()).toHaveLength(1);
+	});
+
+	test('wrong guesses count with those for making a key, and both say to wait', async () => {
+		const { device, user, asked } = await asking();
+		const wrong = { password: 'wrong' };
+		const makeKey = async (password: string) => {
+			const form = { name: 'Laptop', scope: 'log:read', password };
+			const event = device.event('/settings/connections/new-key?/makeKey', form);
+			Object.assign(event, { locals: { user }, setHeaders: () => {} });
+			return keyActions.makeKey(event as never);
+		};
+
+		for (let guess = 0; guess < 3; guess++) {
+			await visit(device, asked, 'allow', undefined, wrong);
+		}
+		for (let guess = 0; guess < 2; guess++) await makeKey('wrong');
+
+		// Even the right password now has to wait, in both places.
+		const shown = await visit(device, asked, 'allow');
+		expect(shown.failed!.problems).toEqual({ password: WAIT });
+		expect(await makeKey(PASSWORD)).toMatchObject({ data: { problems: { password: WAIT } } });
+		expect(made()).toEqual([]);
+	});
+
+	test('refusing needs neither, even with 2FA on', async () => {
+		const { device, asked } = await asking({ twoFactor: true });
+
+		const { to } = await visit(device, asked, 'refuse', undefined, {});
+
+		expect(new URL(to!).searchParams.get('error')).toBe('access_denied');
+		expect(made()).toEqual([]);
 	});
 });
 

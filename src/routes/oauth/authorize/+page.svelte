@@ -4,15 +4,26 @@
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import Logo from '#lib/ui/Logo.svelte';
 	import PermissionChoice from '#lib/ui/PermissionChoice.svelte';
+	import TextField from '#lib/ui/TextField.svelte';
+	import CodeField from '../../(auth)/CodeField.svelte';
 	import Screen from '../../settings/connections/Screen.svelte';
 
-	let { data } = $props();
+	/** `form` is what came back when the password or code was wrong. */
+	let { data, form } = $props();
+
+	let proof: HTMLFormElement;
 
 	// A second press would make a second connection.
 	let sent = $state(false);
 	const onsubmit = () => {
 		sent = true;
 	};
+
+	// The page has loaded again from the top, so what's wrong may be out of view.
+	$effect(() => {
+		if (form)
+			proof.querySelector('.field:has([aria-invalid])')?.scrollIntoView({ block: 'nearest' });
+	});
 </script>
 
 <svelte:head>
@@ -29,7 +40,12 @@
 		</p>
 	</header>
 
-	<PermissionChoice legend="What it can do" permissions={data.permissions} form="allow" />
+	<PermissionChoice
+		legend="What it can do"
+		permissions={data.permissions}
+		selected={form?.scope}
+		form="allow"
+	/>
 
 	<Card as="ul" rows>
 		<li><ListRow title={data.username} detail="The account you're signed in to" /></li>
@@ -41,14 +57,37 @@
 		Settings.
 	</p>
 
+	<!-- The Allow button at the foot sends this. -->
+	<form
+		id="allow"
+		class="proof"
+		method="POST"
+		action="?/allow&{data.query}"
+		bind:this={proof}
+		{onsubmit}
+	>
+		<TextField
+			variant="form"
+			label="Your password"
+			name="password"
+			type="password"
+			autocomplete="current-password"
+			error={form?.problems.password}
+			required
+		/>
+		{#if data.twoFactor}
+			<CodeField error={form?.problems.code} />
+		{/if}
+	</form>
+
 	{#snippet foot()}
 		<!-- Not sent by script, because the answer leads to another site. -->
 		<form method="POST" action="?/refuse&{data.query}" {onsubmit}>
 			<Button type="submit" variant="outlined" size="large" disabled={sent}>Refuse</Button>
 		</form>
-		<form id="allow" method="POST" action="?/allow&{data.query}" {onsubmit}>
-			<Button type="submit" size="large" disabled={sent}>Allow</Button>
-		</form>
+		<div>
+			<Button type="submit" size="large" form="allow" disabled={sent}>Allow</Button>
+		</div>
 	{/snippet}
 </Screen>
 
@@ -76,7 +115,13 @@
 		overflow-wrap: anywhere;
 	}
 
-	form {
+	/* The buttons at the foot fill their half. */
+	form,
+	div {
 		display: grid;
+	}
+
+	.proof {
+		gap: var(--gap-sections);
 	}
 </style>

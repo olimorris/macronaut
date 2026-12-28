@@ -7,7 +7,7 @@ import { fallback as mcp } from '../../../routes/mcp/+server.ts';
 import { actions, load } from '../../../routes/oauth/authorize/+page.server.ts';
 import { POST as revoke } from '../../../routes/oauth/revoke/+server.ts';
 import { POST as token } from '../../../routes/oauth/token/+server.ts';
-import type { Device } from '../auth/testing.ts';
+import { PASSWORD, type Device } from '../auth/testing.ts';
 
 /** Set-up shared by the tests of connecting an app. Requests come through the hook, as real ones do. */
 
@@ -42,6 +42,8 @@ const send = async (
 export interface Shown {
 	/** The approval page's data, if it was shown. */
 	page?: Record<string, unknown>;
+	/** What came back when Allow was refused. The page is then shown again, so `page` is set too. */
+	failed?: { scope: string; problems: { password?: string; code?: string } };
 	/** Where the browser was sent. */
 	to?: string;
 	/** The status and message of an error page. */
@@ -56,23 +58,30 @@ export async function visit(
 	address: string | URL,
 	press?: 'allow' | 'refuse',
 	/** The permission picked on the page. */
-	scope?: string
+	scope?: string,
+	/** What's typed in the fields. Only Allow sends it. */
+	proof: { password?: string; code?: string } = { password: PASSWORD }
 ): Promise<Shown> {
 	const { pathname, searchParams } = new URL(address, ORIGIN);
 	const query = `${press ? `/${press}&` : ''}${searchParams}`;
 	const headers: Record<string, string> = {};
 	const event = {
-		...device.event(`${pathname}?${query}`, press && { ...(scope && { scope }) }),
+		...device.event(
+			`${pathname}?${query}`,
+			press && { ...(scope && { scope }), ...(press === 'allow' && proof) }
+		),
 		setHeaders: (values: object) => Object.assign(headers, values)
 	};
 	let page: Shown['page'];
+	let failed: Shown['failed'];
 	try {
 		await send(event, async (event) => {
-			if (press) await actions[press](event);
-			else page = (await load(event)) as Shown['page'];
+			if (press) failed = ((await actions[press](event)) as { data: Shown['failed'] })?.data;
+			// As SvelteKit does, the page is loaded again at the address the button sent to.
+			if (!press || failed) page = (await load(event)) as Shown['page'];
 			return new Response();
 		});
-		return { page, headers };
+		return { page, failed, headers };
 	} catch (thrown) {
 		if (isRedirect(thrown)) return { to: String(thrown.location), headers };
 		if (isHttpError(thrown)) {
