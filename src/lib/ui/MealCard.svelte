@@ -429,6 +429,11 @@
 		text-align: left;
 	}
 
+	/* A cut name has Estimate under it, and the two lines have to fit in a row's height. */
+	tbody th {
+		padding-block: 0;
+	}
+
 	tr > :last-child {
 		padding-right: var(--space-3);
 	}

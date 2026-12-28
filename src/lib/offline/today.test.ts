@@ -110,7 +110,8 @@ describe('a food added by AI', () => {
 		const [toast, eggs, stew] = foods;
 		expect(foods.map((food) => food.icon)).toEqual([undefined, beside, beside]);
 		if (row === 'tr.row') expect(eggs.height).toBe(toast.height);
-		expect(stew.height).toBeGreaterThan(toast.height);
+		// A long name is cut, so it makes its row no taller.
+		expect(stew.height).toBe(toast.height);
 		// The words are only for screen readers.
 		const words = await page.$eval('[data-meal="breakfast"] .ai .visually-hidden', (hidden) => ({
 			text: hidden.textContent,
