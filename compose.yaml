@@ -2,7 +2,7 @@
 #
 # `git pull` can bring these files to someone whose image is older. So this file, every compose.*.yaml
 # and the files they mount must work with every published image of the current major version. A change
-# that can't waits for the next major version. See docs/adr/0048.
+# that can't waits for the next major version. See docs/adr/0049.
 services:
   app:
     # Downloaded, unless there's a local image with this name. `docker compose up -d --build` builds

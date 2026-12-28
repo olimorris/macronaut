@@ -8,7 +8,7 @@ paths:
   - 'Caddyfile'
   - 'docker/**'
   - '.env.example'
-amended_by: [7, 47, 48]
+amended_by: [7, 47, 49]
 ---
 
 # Self-hosters install with Docker Compose, with Caddy by default and proxy headers untrusted
