@@ -27,15 +27,33 @@ export function pretendOpenFoodFacts(folder: string) {
 	process.env.NODE_OPTIONS = `--import ${file}`;
 }
 
+/** The bars of 13 digits, as 1s and 0s. */
+export function bars(digits: string) {
+	const L = '0001101 0011001 0010011 0111101 0100011 0110001 0101111 0111011 0110111 0001011';
+	const left = L.split(' ');
+	const flip = (code: string) => code.replace(/./g, (bit) => (bit === '1' ? '0' : '1'));
+	const right = left.map(flip);
+	const other = right.map((code) => [...code].reverse().join(''));
+	const order = 'LLLLLL LLGLGG LLGGLG LLGGGL LGLLGG LGGLLG LGGGLL LGLGLG LGLGGL LGGLGL'.split(' ');
+	const kinds = order[Number(digits[0])];
+	const first = [...digits.slice(1, 7)].map(
+		(digit, i) => (kinds[i] === 'L' ? left : other)[Number(digit)]
+	);
+	const second = [...digits.slice(7)].map((digit) => right[Number(digit)]);
+	return `101${first.join('')}01010${second.join('')}101`;
+}
+
 export interface CameraOptions {
 	/** The name of the error that asking for the camera gives. */
 	refused?: string;
 	torch?: boolean;
+	/** The address of a picture to see, in place of a plain packet. Its barcode has to be the one shown. */
+	picture?: string;
 }
 
 type Pretend = {
-	/** What's in front of the camera. */
-	digits: string | null;
+	/** The bars in front of the camera. */
+	bars: string | null;
 	refused?: string;
 	/** What the camera's torch is, as the page last set it. */
 	lit: boolean;
@@ -50,10 +68,10 @@ declare global {
 
 /** Gives every page opened after this a camera that sees whatever `show` puts in front of it. */
 export const pretendCamera = (page: Page, options: CameraOptions = {}) =>
-	page.evaluateOnNewDocument(({ refused, torch }: CameraOptions) => {
+	page.evaluateOnNewDocument(({ refused, torch, picture }: CameraOptions) => {
 		const permission = Object.assign(new EventTarget(), { state: refused ? 'denied' : 'granted' });
 		const pretend: Pretend = (window.pretend = {
-			digits: null,
+			bars: null,
 			refused,
 			lit: false,
 			allow() {
@@ -64,39 +82,28 @@ export const pretendCamera = (page: Page, options: CameraOptions = {}) =>
 		});
 		navigator.permissions.query = async () => permission as unknown as PermissionStatus;
 
-		/** The bars of 13 digits, as 1s and 0s. */
-		function bars(digits: string) {
-			const L = '0001101 0011001 0010011 0111101 0100011 0110001 0101111 0111011 0110111 0001011';
-			const left = L.split(' ');
-			const flip = (code: string) => code.replace(/./g, (bit) => (bit === '1' ? '0' : '1'));
-			const right = left.map(flip);
-			const other = right.map((code) => [...code].reverse().join(''));
-			const order = 'LLLLLL LLGLGG LLGGLG LLGGGL LGLLGG LGGLLG LGGGLL LGLGLG LGLGGL LGGLGL'.split(
-				' '
-			);
-			const kinds = order[Number(digits[0])];
-			const first = [...digits.slice(1, 7)].map(
-				(digit, i) => (kinds[i] === 'L' ? left : other)[Number(digit)]
-			);
-			const second = [...digits.slice(7)].map((digit) => right[Number(digit)]);
-			return `101${first.join('')}01010${second.join('')}101`;
-		}
-
 		navigator.mediaDevices.getUserMedia = async () => {
 			if (pretend.refused) throw new DOMException('No', pretend.refused);
 			const canvas = document.createElement('canvas');
-			Object.assign(canvas, { width: 720, height: 960 });
+			const image = new Image();
+			if (picture) {
+				image.src = picture;
+				await image.decode();
+			}
+			const { naturalWidth: width, naturalHeight: height } = image;
+			Object.assign(canvas, picture ? { width, height } : { width: 720, height: 960 });
 			const context = canvas.getContext('2d')!;
 			const draw = () => {
 				context.fillStyle = '#3a3f4c';
-				context.fillRect(0, 0, 720, 960);
-				if (!pretend.digits) return;
+				context.fillRect(0, 0, canvas.width, canvas.height);
+				if (!pretend.bars) return;
+				if (picture) return context.drawImage(image, 0, 0);
 				context.fillStyle = '#5e7d6c';
 				context.fillRect(60, 120, 600, 720);
 				context.fillStyle = '#f7f8fa';
 				context.fillRect(130, 350, 460, 260);
 				context.fillStyle = '#11131b';
-				[...bars(pretend.digits)].forEach((bar, i) => {
+				[...pretend.bars].forEach((bar, i) => {
 					if (bar === '1') context.fillRect(170 + i * 4, 380, 4, 200);
 				});
 			};
@@ -122,10 +129,12 @@ export const pretendCamera = (page: Page, options: CameraOptions = {}) =>
 	}, options);
 
 /** Puts a packet in front of the camera, or takes it away. */
-export const show = (page: Page, barcode: string | null) =>
-	page.evaluate(
-		(digits) => {
-			window.pretend.digits = digits;
+export function show(page: Page, barcode: string | null) {
+	const digits = barcode && readBarcode(barcode);
+	return page.evaluate(
+		(bars) => {
+			window.pretend.bars = bars;
 		},
-		barcode && readBarcode(barcode)
+		digits && bars(digits)
 	);
+}

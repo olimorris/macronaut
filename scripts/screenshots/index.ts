@@ -18,6 +18,7 @@ import { join } from 'node:path';
 import puppeteer, { type Browser, type Page } from 'puppeteer-core';
 import { pretendCamera, show } from '../../src/routes/scan/testing.ts';
 import { BARCODE, PASSWORD, seed, USERNAME } from './data.ts';
+import { closeUp, draw, worktop } from './packet.ts';
 
 const ROOT = join(import.meta.dirname, '../..');
 const OUT = join(ROOT, 'docs/screenshots');
@@ -37,6 +38,10 @@ interface Shot {
 	/** Written under the screen, in the image, so that it stays with it when the row wraps. */
 	caption?: string;
 	safeArea?: { right: number; bottom: number };
+	/** What the camera sees, as a page to take a picture of. */
+	picture?: string;
+	/** A phone to put over the bottom left corner. */
+	phone?: Shot;
 	/** Gets the screen ready, once it has opened. */
 	ready?: (page: Page) => Promise<unknown>;
 }
@@ -83,6 +88,33 @@ const SHOTS: Shot[] = [
 		radius: 36,
 		safeArea: { right: 84, bottom: 34 },
 		ready: (page) => page.waitForSelector('html[data-layout="split"]')
+	}
+];
+
+async function findFood(page: Page) {
+	await show(page, BARCODE);
+	await page.waitForSelector('.sheet .stepper');
+}
+
+const OPTION_A: Shot = {
+	name: 'a-close-up',
+	path: '/scan?meal=snacks',
+	viewport: PHONE,
+	scale: 1.5,
+	radius: 44,
+	picture: closeUp,
+	ready: findFood
+};
+const OPTIONS: Shot[] = [
+	OPTION_A,
+	{ ...OPTION_A, name: 'b-worktop', picture: worktop },
+	{
+		name: 'c-today-and-scan',
+		path: '/',
+		viewport: DESKTOP,
+		scale: 1.5,
+		radius: 14,
+		phone: OPTION_A
 	}
 ];
 
@@ -184,7 +216,7 @@ async function take(chrome: Browser, origin: string, shot: Shot, theme: string) 
 		await session.send('Emulation.setSafeAreaInsetsOverride', { insets: shot.safeArea });
 	}
 	await page.setViewport({ ...shot.viewport, deviceScaleFactor: shot.scale });
-	await pretendCamera(page);
+	await pretendCamera(page, { picture: shot.picture && (await draw(chrome, shot.picture)) });
 	await page.goto(origin + shot.path);
 	// SvelteKit adds this once the page has started.
 	await page.waitForSelector('#svelte-announcer');
@@ -220,6 +252,28 @@ async function frame(chrome: Browser, image: string, shot: Shot, theme: string) 
 	return framed;
 }
 
+/** Puts a phone over a framed desktop screen's bottom left corner. Both are framed already. */
+async function overlap(chrome: Browser, desktop: Uint8Array, phone: Uint8Array, shot: Shot) {
+	const page = await chrome.newPage();
+	// Where only the empty foot of the sidebar is behind the phone.
+	const [left, below, width, top] = [80, 126, 264, 334];
+	const size = { width: shot.viewport.width + 2 + left, height: shot.viewport.height + 2 + below };
+	await page.setViewport({ ...size, deviceScaleFactor: shot.scale });
+	const address = (image: Uint8Array) =>
+		`data:image/webp;base64,${Buffer.from(image).toString('base64')}`;
+	await page.setContent(
+		`<body style="margin: 0">
+			<img src="${address(desktop)}" style="position: absolute; left: ${left}px; top: 0;
+				width: ${shot.viewport.width + 2}px">
+			<img src="${address(phone)}" style="position: absolute; left: 20px; top: ${top}px;
+				width: ${width}px; border-radius: 30px; box-shadow: 0 4px 16px #0004">
+		</body>`
+	);
+	const both = await page.screenshot({ type: 'webp', quality: 82, omitBackground: true });
+	await page.close();
+	return both;
+}
+
 if (!CHROME) throw new Error('This needs Google Chrome. Set CHROME_PATH to where it is.');
 
 const folder = mkdtempSync(join(tmpdir(), 'macronaut-screenshots-'));
@@ -233,28 +287,50 @@ let server: Awaited<ReturnType<typeof start>> | undefined;
 let chrome: Browser | undefined;
 try {
 	console.log('Building the app');
-	build(folder);
+	if (process.env.BUILT) cpSync(process.env.BUILT, folder, { recursive: true });
+	else build(folder);
 	const database = join(folder, 'screenshots.db');
 	await seed(database, join(ROOT, 'drizzle'));
 	server = await start(folder, database);
 	chrome = await puppeteer.launch({ executablePath: CHROME, headless: true });
 
-	// Kept until they've all worked, so that a failure leaves the old set as it was.
-	const images = new Map<string, Uint8Array>();
-	for (const shot of SHOTS) {
-		for (const theme of ['light', 'dark']) {
-			const file = `${shot.name}-${theme}.webp`;
-			console.log(`Taking ${file}`);
-			const image = await take(chrome, server.origin, shot, theme);
-			images.set(file, await frame(chrome, image, shot, theme));
+	// OPTIONS STAGE: goes once the user has chosen.
+	if (process.argv.includes('--options')) {
+		const { origin } = server;
+		const options = join(import.meta.dirname, 'options');
+		mkdirSync(options, { recursive: true });
+		await Promise.all(
+			['light', 'dark'].map(async (theme) => {
+				const browser = await puppeteer.launch({ executablePath: CHROME, headless: true });
+				const done = new Map<Shot, Uint8Array>();
+				for (const shot of OPTIONS) {
+					let image = await frame(browser, await take(browser, origin, shot, theme), shot, theme);
+					if (shot.phone) image = await overlap(browser, image, done.get(shot.phone)!, shot);
+					done.set(shot, image);
+					writeFileSync(join(options, `${shot.name}-${theme}.webp`), image);
+				}
+				await browser.close();
+			})
+		);
+		if (server.asked()) throw new Error('The app tried to ask Open Food Facts');
+	} else {
+		// Kept until they've all worked, so that a failure leaves the old set as it was.
+		const images = new Map<string, Uint8Array>();
+		for (const shot of SHOTS) {
+			for (const theme of ['light', 'dark']) {
+				const file = `${shot.name}-${theme}.webp`;
+				console.log(`Taking ${file}`);
+				const image = await take(chrome, server.origin, shot, theme);
+				images.set(file, await frame(chrome, image, shot, theme));
+			}
 		}
-	}
-	if (server.asked()) throw new Error('The app tried to ask Open Food Facts');
+		if (server.asked()) throw new Error('The app tried to ask Open Food Facts');
 
-	mkdirSync(OUT, { recursive: true });
-	for (const [file, image] of images) writeFileSync(join(OUT, file), image);
-	const bytes = [...images.keys()].reduce((sum, f) => sum + readFileSync(join(OUT, f)).length, 0);
-	console.log(`Saved ${images.size} images, ${Math.round(bytes / 1000)} kB in all`);
+		mkdirSync(OUT, { recursive: true });
+		for (const [file, image] of images) writeFileSync(join(OUT, file), image);
+		const bytes = [...images.keys()].reduce((sum, f) => sum + readFileSync(join(OUT, f)).length, 0);
+		console.log(`Saved ${images.size} images, ${Math.round(bytes / 1000)} kB in all`);
+	}
 } finally {
 	await chrome?.close();
 	server?.app.kill();
