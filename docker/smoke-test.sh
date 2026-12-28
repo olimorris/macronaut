@@ -1,13 +1,17 @@
 #!/bin/bash
 # Checks that the Docker install works: the image builds, the app gets healthy, data outlives its
-# container, and it's reachable the way each compose file promises. CI runs it on every pull request.
+# container, it's reachable the way compose.yaml (through Caddy), compose.no-caddy.yaml and
+# compose.proxy-network.yaml promise, and it upgrades from the last release. CI runs it on every pull
+# request, and the release workflow runs it before publishing.
 #
 #     bash docker/smoke-test.sh
 #
-# It uses a compose project and a network of its own, ignores .env, and deletes both when it ends.
+# It uses a compose project and a network of its own, ignores .env, and deletes both, with their
+# volumes, when it ends. It needs ports 80, 443 and 6227 free.
 #
-# It only tests the image it builds, and never downloads one. When it passes, it leaves that image
-# behind as macronaut-smoke-test-app, which the release workflow publishes.
+# It downloads caddy:2-alpine and the last release, ghcr.io/olimorris/macronaut:latest, and leaves
+# both on the machine. The image it leaves behind as macronaut-smoke-test-app, which the release
+# workflow publishes, is always the one it built, never the downloaded one.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -40,9 +44,12 @@ proxy_network() {
 	compose -f compose.yaml -f compose.proxy-network.yaml "$@"
 }
 
-# Waits until the app's container is healthy, and fails if it doesn't get there.
+# Starts the app, and any other services named, with one of the functions above. Waits until the
+# app's container is healthy, and fails if it doesn't get there.
 start() {
-	"$1" up -d --no-build --pull never --wait --wait-timeout 120 app
+	local files=$1
+	shift
+	"$files" up -d --no-build --pull never --wait --wait-timeout 120 app "$@"
 }
 
 # Asks for /health from a new container on a network.
@@ -67,11 +74,28 @@ expect() {
 	fi
 }
 
+# Creates the first account, with the setup code from the log. Needs compose.no-caddy.yaml.
+create_account() {
+	local code
+	code=$(no_caddy logs app | grep -oE '[0-9A-Z]{6}(-[0-9A-Z]{6}){3}' | tail -n 1)
+	expect 'Creating the account' "$(send /setup \
+		--data-urlencode "code=$code" \
+		--data-urlencode "username=$username" \
+		--data-urlencode "password=$password")" "303 $address/"
+}
+
+# Signs in to that account. Takes what's being checked, for the message if it fails.
+sign_in() {
+	expect "$1" "$(send '/sign-in?/password' \
+		--data-urlencode "login=$username" \
+		--data-urlencode "password=$password")" "303 $address/"
+}
+
 clean_up() {
 	local status=$?
 	if [ "$status" -ne 0 ]; then
-		echo '--- The app failed the check. Its log:' >&2
-		plain logs app >&2 || true
+		echo '--- The check failed. The logs:' >&2
+		plain logs app caddy >&2 || true
 	fi
 	proxy_network down --volumes >/dev/null 2>&1 || true
 	plain down --volumes >/dev/null 2>&1 || true
@@ -94,29 +118,45 @@ echo '--- Start it: the container gets healthy and answers on port 6227'
 start plain
 health_from "${COMPOSE_PROJECT_NAME}_default" http://app:6227
 
+echo '--- With Caddy: /health answers on https://localhost'
+plain pull caddy
+# For localhost, Caddy signs a certificate itself instead of asking Let's Encrypt for one.
+DOMAIN=localhost start plain caddy
+# curl doesn't trust that certificate, hence --insecure. Caddy may not be listening yet, so retry.
+# The body is checked because Caddy answers 200 with nothing if it has nowhere to send a request.
+expect '/health through Caddy' "$(curl --fail --silent --show-error --insecure --max-time 10 \
+	--retry 30 --retry-delay 1 --retry-all-errors https://localhost/health)" ok
+# Only compose.yaml counts Caddy as a service, so remove it before using the other files.
+plain down
+
 echo '--- With compose.no-caddy.yaml: it answers on 127.0.0.1'
 start no_caddy
 curl --fail --silent --show-error --max-time 10 "$address/health" >/dev/null
 
 echo '--- Save an account in the database'
-code=$(no_caddy logs app | grep -oE '[0-9A-Z]{6}(-[0-9A-Z]{6}){3}' | tail -n 1)
-expect 'Creating the account' "$(send /setup \
-	--data-urlencode "code=$code" \
-	--data-urlencode "username=$username" \
-	--data-urlencode "password=$password")" "303 $address/"
+create_account
 
 echo '--- Recreate the container: the account is still there'
 no_caddy down
 start no_caddy
-expect 'Signing in after recreating the container' "$(send '/sign-in?/password' \
-	--data-urlencode "login=$username" \
-	--data-urlencode "password=$password")" "303 $address/"
+sign_in 'Signing in after recreating the container'
 
 echo '--- With compose.proxy-network.yaml: it answers as macronaut:6227 on the other network'
 no_caddy down
 docker network create "$PROXY_NETWORK" >/dev/null
 start proxy_network
 health_from "$PROXY_NETWORK" http://macronaut:6227
+
+echo '--- Upgrade: create an account on the last release, on fresh volumes'
+plain down --volumes
+# `pull` fails if it can't download. `up --pull always` would build this code under the release's name.
+MACRONAUT_VERSION=latest plain pull app
+MACRONAUT_VERSION=latest start no_caddy
+create_account
+
+echo '--- Swap to this build on the same volumes: it gets healthy and the account signs in'
+start no_caddy
+sign_in 'Signing in after upgrading'
 
 docker tag "$image" "${COMPOSE_PROJECT_NAME}-app"
 echo '--- The Docker install works'
