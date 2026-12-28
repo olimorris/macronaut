@@ -1,16 +1,18 @@
 #!/bin/bash
 # Checks that the Docker install works: the image builds, the app gets healthy, data outlives its
 # container, it's reachable the way compose.yaml (through Caddy), compose.no-caddy.yaml and
-# compose.proxy-network.yaml promise, and it upgrades from the last release. CI runs it on every pull
-# request, and the release workflow runs it before publishing.
+# compose.proxy-network.yaml promise, it works behind Traefik set up as docs/guide/install.md says,
+# and it upgrades from the last release. CI runs it on every pull request, and the release workflow
+# runs it before publishing.
 #
 #     bash docker/smoke-test.sh
 #
 # It uses a compose project and a network of its own, ignores .env, and deletes both, with their
-# volumes, when it ends. It needs ports 80, 443 and 6227 free.
+# volumes, when it ends. It needs ports 80, 443 and 6227 free, and the Docker socket at
+# /var/run/docker.sock, which Traefik reads.
 #
-# It downloads caddy:2-alpine and the last release, ghcr.io/olimorris/macronaut:latest, and leaves
-# both on the machine. The image it leaves behind as macronaut-smoke-test-app, which the release
+# It downloads caddy:2-alpine, Traefik and the last release, ghcr.io/olimorris/macronaut:latest, and
+# leaves them on the machine. The image it leaves behind as macronaut-smoke-test-app, which the release
 # workflow publishes, is always the one it built, never the downloaded one.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -28,6 +30,11 @@ image=ghcr.io/olimorris/macronaut:$MACRONAUT_VERSION
 address=http://127.0.0.1:$PUBLISHED_PORT
 username=smoke
 password='only for the smoke test'
+# The version docs/guide/install.md names as tested.
+traefik_version=v3.8.3
+traefik=$COMPOSE_PROJECT_NAME-traefik
+# Holds the compose file copied out of the guide, so one of yours in this folder is left alone.
+scratch=$(mktemp -d)
 
 # What's in the shell beats .env, but .env could still set something this doesn't.
 compose() {
@@ -50,6 +57,33 @@ start() {
 	local files=$1
 	shift
 	"$files" up -d --no-build --pull never --wait --wait-timeout 120 app "$@"
+}
+
+# The part of the guide that the Traefik check follows.
+guide_section() {
+	sed -n '/^## Your own proxy in Docker$/,/^## Try it on your own computer$/p' docs/guide/install.md
+}
+
+# The value the guide gives a setting in .env. Takes the setting's name, and text the value has to
+# contain if the guide sets it more than once.
+guide_setting() {
+	local value
+	# `sed -n 1p` reads to the end. `head` would stop early, which can fail the pipe.
+	value=$(guide_section | sed -n "s/^ *$1=//p" | grep -F -- "${2:-}" | sed -n 1p) || true
+	if [ -z "$value" ]; then
+		echo "docs/guide/install.md doesn't set $1${2:+ with $2}" >&2
+		return 1
+	fi
+	echo "$value"
+}
+
+# The first yaml block in that part of the guide, without the indent it has inside its list. It reads
+# to the end for the same reason as above.
+guide_compose_file() {
+	guide_section | awk '
+		inside && /^ *```$/ { inside = 0 }
+		inside { print substr($0, indent + 1) }
+		/^ *```yaml$/ && !seen { inside = seen = 1; indent = index($0, "`") - 1 }'
 }
 
 # Asks for /health from a new container on a network.
@@ -91,12 +125,69 @@ sign_in() {
 		--data-urlencode "password=$password")" "303 $address/"
 }
 
+# Signs in with a wrong password from a new container on the proxy's network, through Traefik and
+# with a made-up X-Forwarded-For. Prints the container's address and Traefik's. Takes the domain and
+# the made-up address.
+guess_through_traefik() {
+	local traefik_address
+	traefik_address=$(docker inspect --format \
+		"{{(index .NetworkSettings.Networks \"$PROXY_NETWORK\").IPAddress}}" "$traefik")
+	# Traefik makes its own certificate, hence NODE_TLS_REJECT_UNAUTHORIZED. It may not have seen the
+	# app yet, so retry until /health answers.
+	docker run --rm --pull never --network "$PROXY_NETWORK" \
+		--env NODE_TLS_REJECT_UNAUTHORIZED=0 "$image" node --no-warnings -e '
+		const [domain, madeUp, traefik] = process.argv.slice(1);
+		const address = `https://${domain}`;
+		const request = (path, options) =>
+			fetch(address + path, { ...options, signal: AbortSignal.timeout(10000) });
+		(async () => {
+			for (let tries = 1; ; tries++) {
+				try {
+					const health = await request("/health");
+					const body = await health.text();
+					if (health.ok && body === "ok") break;
+					throw new Error(`/health answered ${health.status}: ${body}`);
+				} catch (error) {
+					if (tries === 30) throw error;
+					await new Promise((resolve) => setTimeout(resolve, 1000));
+				}
+			}
+			await request("/sign-in?/password", {
+				method: "POST",
+				headers: { origin: address, accept: "text/html", "x-forwarded-for": madeUp },
+				body: new URLSearchParams({ login: "nobody", password: "a wrong guess" })
+			});
+			const own = Object.values(require("os").networkInterfaces())
+				.flat()
+				.find((i) => i.family === "IPv4" && !i.internal).address;
+			console.log(own, traefik);
+		})().catch((error) => {
+			console.error(error);
+			process.exit(1);
+		});' "$1" "$2" "$traefik_address"
+}
+
+# Whether the app has counted wrong guesses against an address. It stores only a hash of each, made
+# as src/lib/server/auth/limits.ts does. Prints yes or no.
+counted() {
+	proxy_network exec -T app node --no-warnings -e '
+		const { createHash } = require("crypto");
+		const { DatabaseSync } = require("node:sqlite");
+		const key = createHash("sha256").update(`address:${process.argv[1]}`).digest("hex");
+		const db = new DatabaseSync(process.env.DATABASE_PATH, { readOnly: true });
+		const row = db.prepare("select 1 from sign_in_limits where key = ? and wrong_guesses > 0").get(key);
+		console.log(row ? "yes" : "no");' "$1"
+}
+
 clean_up() {
 	local status=$?
 	if [ "$status" -ne 0 ]; then
 		echo '--- The check failed. The logs:' >&2
 		plain logs app caddy >&2 || true
+		docker logs "$traefik" >&2 || true
 	fi
+	docker rm --force --volumes "$traefik" >/dev/null 2>&1 || true
+	rm -rf "$scratch"
 	proxy_network down --volumes >/dev/null 2>&1 || true
 	plain down --volumes >/dev/null 2>&1 || true
 	docker network rm "$PROXY_NETWORK" >/dev/null 2>&1 || true
@@ -146,6 +237,47 @@ no_caddy down
 docker network create "$PROXY_NETWORK" >/dev/null
 start proxy_network
 health_from "$PROXY_NETWORK" http://macronaut:6227
+
+echo "--- With Traefik $traefik_version, set up as docs/guide/install.md says"
+grep -qF "tested with Traefik $traefik_version." <(guide_section) || {
+	echo "docs/guide/install.md doesn't say it was tested with Traefik $traefik_version" >&2
+	exit 1
+}
+guide_compose_file >"$scratch/compose.traefik.yaml"
+domain=$(sed -n 's/.*Host(`\([^`]*\)`).*/\1/p' "$scratch/compose.traefik.yaml")
+# The guide's .env, with PROXY_NETWORK from above and the compose file from where it was just put.
+files=$(guide_setting COMPOSE_FILE compose.traefik.yaml)
+address_header=$(guide_setting ADDRESS_HEADER)
+xff_depth=$(guide_setting XFF_DEPTH)
+COMPOSE_FILE=${files/compose.traefik.yaml/$scratch\/compose.traefik.yaml} \
+	ADDRESS_HEADER=$address_header XFF_DEPTH=$xff_depth ORIGIN='' \
+	compose up -d --no-build --pull never --wait --wait-timeout 120
+# Traefik as someone might already run it, with the guide's sample names. The certificate resolver
+# can't reach a certificate authority, so Traefik serves a certificate of its own. The constraint
+# keeps it to this check's containers.
+docker run --detach --name "$traefik" --network "$PROXY_NETWORK" --network-alias "$domain" \
+	--volume /var/run/docker.sock:/var/run/docker.sock:ro "traefik:$traefik_version" \
+	--providers.docker=true \
+	--providers.docker.exposedbydefault=false \
+	"--providers.docker.constraints=Label(\`com.docker.compose.project\`,\`$COMPOSE_PROJECT_NAME\`)" \
+	--entrypoints.websecure.address=:443 \
+	--certificatesresolvers.letsencrypt.acme.tlschallenge=true \
+	--certificatesresolvers.letsencrypt.acme.storage=/acme.json \
+	--certificatesresolvers.letsencrypt.acme.caserver=https://ca.invalid/directory >/dev/null
+
+echo "--- The app counts a wrong guess against the visitor's own address, whatever they claim"
+made_up=203.0.113.9
+addresses=$(guess_through_traefik "$domain" "$made_up")
+read -r visitor proxy <<<"$addresses"
+expect "A guess counted against the visitor's address, $visitor" "$(counted "$visitor")" yes
+expect "A guess counted against the made-up address" "$(counted "$made_up")" no
+expect "A guess counted against Traefik's address, $proxy" "$(counted "$proxy")" no
+expect "A guess counted against no address" "$(counted unknown)" no
+# A resolver that Traefik doesn't have still gets its own certificate, so only the log shows it.
+if docker logs "$traefik" 2>&1 | grep -i 'nonexistent certificate resolver' >&2; then
+	exit 1
+fi
+docker rm --force --volumes "$traefik" >/dev/null
 
 echo '--- Upgrade: create an account on the last release, on fresh volumes'
 plain down --volumes
