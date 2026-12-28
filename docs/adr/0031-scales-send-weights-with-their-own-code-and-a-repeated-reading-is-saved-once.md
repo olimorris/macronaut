@@ -10,6 +10,7 @@ paths:
   - 'src/routes/settings/connections/**'
   - 'src/hooks.server.ts'
 amends: [6, 13, 17]
+amended_by: [51]
 ---
 
 # Scales send weights with their own code, and a repeated reading is saved once

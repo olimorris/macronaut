@@ -28,6 +28,15 @@ Each person picks kg, pounds, or stone and pounds in Settings. Changing the unit
 
 A [Withings scale](scale.md) can send your weight for you.
 
+## Change your username
+
+1. In Settings, press your name
+2. Type a new username and press **Save username**
+
+Sign in with the new username from then on. The old one stops working, and someone else can take it. Your email still works, if you gave one.
+
+You stay signed in on all your devices. Connected apps, keys and [scales](scale.md#if-you-change-your-username) keep working. Nobody else can change your username, not even the admin.
+
 ## Foods from Open Food Facts
 
 The first time anyone on your install scans a product, Macronaut looks it up in [Open Food Facts](https://world.openfoodfacts.org) and saves it. After that it comes from your own database. A product saved by an older version of Macronaut is looked up once more, to add its brand, alcohol and caffeine.

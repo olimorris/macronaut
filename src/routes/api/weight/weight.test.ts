@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { handle } from '../../../hooks.server.ts';
-import type { User } from '#lib/server/auth/accounts.ts';
+import { changeUsername, type User } from '#lib/server/auth/accounts.ts';
 import { removePerson } from '#lib/server/auth/people.ts';
 import { resetPassword } from '#lib/server/auth/reset.ts';
 import { checkPassword, finishSignIn } from '#lib/server/auth/sign-in.ts';
@@ -140,6 +140,23 @@ describe('who can send', () => {
 
 		expect({ status, body }).toEqual({ status: 401, body: WRONG });
 		expect(saved()).toEqual([]);
+	});
+
+	test('after renames, a code accepts the name it was made with and the current one only', async () => {
+		const statuses = (names: string[]) =>
+			Promise.all(names.map(async (username) => (await send({ username })).status));
+		changeUsername(db, ann.id, 'Beth');
+		expect(await statuses(['ANN', 'BETH', 'ann@example.com', 'ben'])).toEqual([200, 200, 401, 401]);
+
+		changeUsername(db, ann.id, 'Cara');
+		// Someone else can have the old name, and the code is still only its owner's.
+		changeUsername(db, ben.id, 'Ann');
+
+		expect(await statuses(['ANN', 'CARA', 'beth', 'ann@example.com'])).toEqual([
+			...[200, 200, 401, 401]
+		]);
+		expect(await send({ username: 'beth' })).toMatchObject({ status: 401, body: WRONG });
+		expect(saved()).toMatchObject([{ userId: ann.id }]);
 	});
 
 	test('a weight code opens neither /mcp nor any page or other API route', async () => {

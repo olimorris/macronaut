@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { changeUsername } from '#lib/server/auth/accounts.ts';
 import { createdFoods, sessions } from '#lib/server/db/schema.ts';
 import { saveMeal } from '#lib/server/meals/index.ts';
 import {
@@ -204,6 +205,20 @@ test('entries survive the session ending, and send after signing in again', asyn
 	await signIn('Ann');
 	await stored([{ name: 'Flat white' }]);
 	await allSent();
+});
+
+test('entries that waited while their owner changed their username send to the same account', async () => {
+	eatOften(ann, 'Flat white');
+	await waitWith(['Flat white']);
+	expect(changeUsername(db, ann, 'Beth')).toBeUndefined();
+	try {
+		await site.set('up');
+		await reopen();
+		await stored([{ name: 'Flat white' }]);
+		await allSent();
+	} finally {
+		changeUsername(db, ann, 'Ann');
+	}
 });
 
 test("someone else never sees or stores them, and they're sent once their owner is back", async () => {

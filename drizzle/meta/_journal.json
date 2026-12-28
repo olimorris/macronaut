@@ -120,6 +120,13 @@
       "when": 1798347943818,
       "tag": "0016_add_entry_place",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1798442252875,
+      "tag": "0017_add_weight_code_username",
+      "breakpoints": true
     }
   ]
 }

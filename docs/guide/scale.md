@@ -117,7 +117,7 @@ Send a `POST` like the one above. All four fields are needed, and any others are
 3. If it says **Never used**, the request isn't getting through or is being refused. [Send a test weight](#send-a-test-weight-without-a-scale), and look at the activity for your Applet in IFTTT
 4. If it was used but nothing was saved, the weight, unit or time was refused. Compare what IFTTT sent with [what Macronaut takes](#send-weights-from-something-else)
 
-The username has to be your username. Your email won't work here.
+The username has to be your current one, or [the one you had when you made the code](#if-you-change-your-username). Your email won't work here.
 
 ### If Cloudflare blocks it
 
@@ -135,6 +135,15 @@ First see what blocked it. In the Cloudflare dashboard, open your domain's [secu
 4. Save it, and send the weight again
 
 Macronaut still checks the username and code on every request.
+
+## If you change your username
+
+Your scale keeps working, and you don't need to change anything in IFTTT. A code accepts two usernames, in any mix of capitals:
+
+- the one you had when you made the code
+- your current one
+
+It doesn't accept any you had in between. Say you go from Ann to Beth to Cara: a code you made as Ann accepts Ann and Cara, but not Beth. So if you put Beth into IFTTT yourself, change it to Cara.
 
 ## End a code
 
