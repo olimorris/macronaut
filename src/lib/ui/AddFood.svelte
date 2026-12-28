@@ -379,7 +379,7 @@
 			<FoodSearch
 				bind:query
 				onpick={openFood}
-				advice="Look in Open Food Facts, or add it yourself with the buttons below."
+				advice="You can add it yourself with the buttons below."
 			>
 				{#snippet beside()}
 					<Button variant="soft" size="large" href="/scan" query={toMeal}>

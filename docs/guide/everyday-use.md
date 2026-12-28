@@ -32,6 +32,6 @@ A [Withings scale](scale.md) can send your weight for you.
 
 The first time anyone on your install scans a product, Macronaut looks it up in [Open Food Facts](https://world.openfoodfacts.org) and saves it. After that it comes from your own database. A product saved by an older version of Macronaut is looked up once more, to add its brand, alcohol and caffeine.
 
-You can also press **Search Open Food Facts** under your search results. It's never searched while you type. Your whole install can look up 15 products and make 10 searches a minute, which are Open Food Facts' own limits.
+To find a shop's food by name, type it in the search box and press Enter (the search key on a phone), or press **Search Open Food Facts**. The brand and the food together, such as "Sainsbury's houmous", work better than the brand alone. Open Food Facts is never searched while you type. Your whole install can look up 15 products and make 10 searches a minute, which are Open Food Facts' own limits.
 
 [Scan a barcode](phone.md#scan-a-barcode) has the steps for scanning.
