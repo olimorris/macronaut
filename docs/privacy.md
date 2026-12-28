@@ -6,17 +6,19 @@ Macronaut sends no usage statistics and no crash reports. Nothing goes to the pe
 
 ## Who can see what
 
-- **You** see your own log, targets, saved meals and fixes to scanned foods
+- **You** see your own log, days marked complete, weights, targets, saved meals and fixes to scanned foods
 - **Everyone on your install** can find the foods and recipes anyone creates, and the products anyone has looked up
-- **The admin** sees each person's username and when they joined, and can remove them. The app shows them nobody's log
+- **The admin** sees each person's username and when they joined, and can remove them. The app shows them nobody's log or weights
 - **Whoever runs the server** can read everything. The database and backups aren't encrypted
 
 ## What's stored on the server
 
 It's all in one SQLite database file on your box. With Docker it's on a volume called `data`.
 
-- **Your account:** username, email if you gave one, a hash of your password, when you joined, your time zone and which number you like to see first
+- **Your account:** username, email if you gave one, a hash of your password, when you joined, your time zone, which number you like to see first and the unit you see weights in
 - **Your log:** what you ate, how much, the nutrition, which day and meal, and whether an AI added it. Also your targets, saved meals and fixes to scanned foods
+- **Days marked complete:** which days you, or an AI you connected, marked complete
+- **Your weights:** each weight, its date and time, and whether it was typed in or sent by a device such as a scale
 - **Foods and recipes:** the generic foods that ship with the app, products looked up in Open Food Facts, and foods and recipes people create, with who created them. A saved meal or recipe that an AI created also has the random ID it sent, so that sending it twice doesn't make two
 - **Signing in:** which devices are signed in or have signed in before, and counts of wrong guesses. Devices, and the usernames and addresses that guesses are counted against, are stored as hashes
 - **Two-factor sign-in:** the key your authenticator app uses, **unencrypted**, and hashes of your unused recovery codes
@@ -36,12 +38,12 @@ Copies you make yourself, such as [copies off the box](guide/backups.md#copy-bac
 
 ## Removing someone
 
-Removing a person deletes their account, log, targets, saved meals, fixes, sign-ins, connections, keys and weight codes from the database. Foods and recipes they created stay, without their name. Backups taken before still hold their data: nightly ones until 14 newer ones replace them, and pre-upgrade ones until you delete them.
+Removing a person deletes their account, log, days marked complete, weights, targets, saved meals, fixes, sign-ins, connections, keys and weight codes from the database. Foods and recipes they created stay, without their name. Backups taken before still hold their data: nightly ones until 14 newer ones replace them, and pre-upgrade ones until you delete them.
 
 ## What's stored on your phone or computer
 
 - **Cookies** that keep you signed in, remember that this device has signed in before (up to 400 days, even after signing out), and hold your time zone
-- **Your last 7 days**, and the foods you often log and saved meals, so that the app works without a connection. They're removed when you sign out, or someone else signs in
+- **Your last 7 days**, including which are marked complete, your latest weight, and the foods you often log and saved meals, so that the app works without a connection. They're removed when you sign out, or someone else signs in
 - **Food waiting to be sent**, if you logged it offline. It stays until it's sent or you sign out
 - **The app's own files**, and your Light or Dark choice
 
@@ -74,27 +76,34 @@ For each invite, the mail service sees:
 
 The connection to the mail service is always encrypted, but the service can read what it delivers, and so can the recipient's email provider. Their privacy terms cover it from there. Macronaut doesn't save the recipient's address.
 
+## Sent through a scale
+
+Nothing, unless you [set up a scale](guide/scale.md). If you set one up through IFTTT, your weights are shared with Withings, which makes the scale, and with IFTTT, which passes them on to your server. IFTTT also keeps your username and weight code in its settings. Their privacy terms cover it from there.
+
 ## Sent to an AI company
 
 Nothing, until someone connects one to their own account. Then what the AI reads or adds goes to the company that runs it: Anthropic for Claude and Claude Code, OpenAI for Codex, or whoever runs the model behind another tool. Their privacy terms cover it from there.
 
 Depending on what you ask, that's:
 
-- the days you ask about: what you ate, how much, the nutrition and your targets
-- summaries of a period, including the foods you log most
+- the days you ask about: what you ate, how much, the nutrition, your targets and whether an AI added it or it's an estimate
+- summaries of a period, including which days are marked complete and the foods you log most
+- your weights: the latest, or those in a period with the change between them. Each has its date and time, in the unit you picked
 - searches: matching foods and recipes, including ones other people on your install created, and your own saved meals
 - the matches it gets when it searches Open Food Facts, and the products it looks up by barcode
-- what it adds or changes in your log, and foods it creates
+- what it adds or changes in your log, the days it marks complete or unmarks, and foods it creates
 - goals it sets, saved meals and recipes it creates, and foods it corrects, with the old and new values
 - what you type to the AI itself
 
-It only ever gets the log of the person who connected it. It isn't given your username, email or password. A **Read and add** connection can change your log. A **Read, add and manage** one can also set your targets, create saved meals and recipes, and correct foods. Everyone on your install sees the recipes, and corrections to foods you created. To move to it, [approve Claude again](guide/connect-claude.md#change-what-claude-can-do) or [make a new key](guide/connect-claude-code-and-codex.md#change-what-a-tool-can-do). You can end any connection or key in Settings, under Connections. That stops new reading, but what was already read stays with the company.
+Any connection or key can read your weights, including a **Read only** one. None can add, change or delete a weight.
+
+The log, days marked complete, targets, saved meals and weights it gets are only those of the person who connected it. It also gets foods and recipes that everyone on your install can find. It isn't given your username, email or password. A **Read and add** connection can change your log and mark days complete. A **Read, add and manage** one can also set your targets, create saved meals and recipes, and correct foods. Everyone on your install sees the recipes, and corrections to foods you created. To move to it, [approve Claude again](guide/connect-claude.md#change-what-claude-can-do) or [make a new key](guide/connect-claude-code-and-codex.md#change-what-a-tool-can-do). You can end any connection or key in Settings, under Connections. That stops new reading, but what was already read stays with the company.
 
 To connect the Claude app, your server also fetches a description of that app from `claude.ai`. The request says nothing about you.
 
 ## What Cloudflare can see
 
-Some ways of installing put Cloudflare in front of your box. Cloudflare then decrypts the traffic on the way through, so it **can read all of it**: passwords and codes, your sign-in cookie, your food log, invite links, keys, and what an AI reads.
+Some ways of installing put Cloudflare in front of your box. Cloudflare then decrypts the traffic on the way through, so it **can read all of it**: passwords and codes, your sign-in cookie, your food log, your weights, invite links, keys, weight codes, and what an AI reads.
 
 | Setup                                                                                                                                                          | What Cloudflare sees                            |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
