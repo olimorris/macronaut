@@ -54,6 +54,7 @@ Your server, not your phone, asks [Open Food Facts](https://world.openfoodfacts.
 - someone scans or types a barcode that your install doesn't have, as a saved product or a created food
 - someone presses **Search Open Food Facts**. Nothing is searched while you type
 - someone presses **Refresh from Open Food Facts**
+- an AI that someone connected searches it, or looks up a barcode that your install doesn't have. That needs **Read and add** or **Read, add and manage**
 
 It sends the barcode or the words searched for, which details it wants back, Macronaut's name and version, and your `OPEN_FOOD_FACTS_CONTACT` if you set one. They also see your server's address, as any site would. They don't get anyone's name, account or log.
 
@@ -81,6 +82,7 @@ Depending on what you ask, that's:
 - the days you ask about: what you ate, how much, the nutrition and your targets
 - summaries of a period, including the foods you log most
 - searches: matching foods and recipes, including ones other people on your install created, and your own saved meals
+- the matches it gets when it searches Open Food Facts, and the products it looks up by barcode
 - what it adds or changes in your log, and foods it creates
 - goals it sets, saved meals and recipes it creates, and foods it corrects, with the old and new values
 - what you type to the AI itself

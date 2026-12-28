@@ -10,10 +10,12 @@ import {
 	connections,
 	connectionTokens,
 	createdFoods,
+	offFoods,
 	users
 } from '../db/schema.ts';
 import { isMarkedComplete } from '../log/complete.ts';
 import { addLogEntry, entriesForDay } from '../log/entries.ts';
+import { BEANS, standIn } from '../open-food-facts/testing.ts';
 import { addWeight } from '../weight/weights.ts';
 import { eq, sql } from 'drizzle-orm';
 import Provider from 'oidc-provider';
@@ -450,12 +452,22 @@ describe('the permissions an app asks for', () => {
 
 	test('a read-only connection is refused by every tool that adds, and nothing changes', async () => {
 		const { device, user } = await signedIn();
+		const requests = standIn();
+		const openFoodFacts = globalThis.fetch;
+		vi.stubGlobal('fetch', (...[address, init]: Parameters<typeof fetch>) =>
+			String(address).startsWith('https://world.openfoodfacts.org/')
+				? openFoodFacts(address, init)
+				: outside(address, init)
+		);
 		eat(user.id, 'Porridge');
 		const food = { name: 'Rice', per: 'g', calories: 130 } as const;
 		const { id } = db.insert(createdFoods).values(food).returning().get();
 		const saved = () => ({
 			entries: entriesForDay(db, user.id, '2026-12-26'),
 			foods: db.select().from(createdFoods).all(),
+			products: db.select().from(offFoods).all(),
+			// Searching saves nothing, so this is what shows that it was refused.
+			requests: requests.length,
 			complete: isMarkedComplete(db, user.id, '2026-12-26')
 		});
 		const before = saved();
@@ -464,7 +476,12 @@ describe('the permissions an app asks for', () => {
 			['log_food', { callId: 'call-0001', id: `created-${id}`, amount: 100, meal: 'lunch' }],
 			['log_estimate', { callId: 'call-0002', name: 'Stew', calories: 300, meal: 'lunch' }],
 			['mark_day_complete', { complete: true }],
-			['create_food', { name: 'Oat bar', unit: 'g' }],
+			[
+				'create_food',
+				{ name: 'Oat bar', unit: 'g', calories: 400, protein: 8, carbs: 60, fat: 'unknown' }
+			],
+			['search_open_food_facts', { query: 'heinz beanz' }],
+			['look_up_barcode', { barcode: BEANS }],
 			['edit_entry', { entryId, meal: 'dinner' }],
 			['remove_entry', { entryId }]
 		];

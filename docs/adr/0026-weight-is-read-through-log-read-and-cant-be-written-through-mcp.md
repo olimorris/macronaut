@@ -7,7 +7,7 @@ paths:
   - 'src/routes/oauth/authorize/**'
   - 'src/routes/settings/connections/**'
 amends: [14]
-amended_by: [30, 34]
+amended_by: [30, 34, 48]
 ---
 
 # Weight is read through log:read, and can't be written through MCP
