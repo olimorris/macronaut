@@ -47,18 +47,49 @@ bun run db:generate --name add_something
 
 Commit what it adds to `drizzle/`. The app applies new migrations when it starts, so restart `bun run dev` to get them. If the database already exists, the app first saves a copy in `backups/` next to it. `bun run dev` doesn't take nightly backups.
 
+A new table or column also needs made-up rows in `src/lib/server/db/upgrade/rows/`, in a new file named after its migration, such as `0016_add_entry_place.sql`. Every new column needs a value in at least one row, and an `UPDATE` of an existing row is enough. Never copy rows from a real install. `bun run check:migrations` fails without them. [ADR 0002](adr/0002-data-lives-in-one-sqlite-database-accessed-through-drizzle.md#checking-that-an-install-can-upgrade) has the rest.
+
 If main has gained a migration since you generated yours, [redo yours](adr/0002-data-lives-in-one-sqlite-database-accessed-through-drizzle.md#redoing-a-branchs-migration).
 
 ## Checks
 
+CI runs these on every pull request, and [tests the Docker install](#test-the-docker-install) too:
+
 ```sh
-bun run check   # types
-bun run lint    # formatting and lint rules (`bun run format` fixes formatting)
+bun run check                  # types
+bun run lint                   # formatting and lint rules (`bun run format` fixes formatting)
+git fetch origin main          # check:migrations compares with your copy of origin/main
+bun run check:migrations       # migrations, and existing data survives them
+python3 docs/adr/adr.py check  # decision records
 bun run test
 bun run build
 ```
 
 Some tests run the built app in Google Chrome, in a separate headless copy with its own profile. If Chrome isn't in the usual place, set `CHROME_PATH`.
+
+## Where code goes
+
+- `src/routes/`: pages and endpoints
+- `src/lib/server/`: server code, with a folder for each area, such as `foods` or `log`
+- `src/lib/ui/`: shared components
+- `src/lib/offline/`: what works without a connection
+- `src/service-worker/`: the service worker
+
+Tests sit next to the code, as `*.test.ts`.
+
+## Pull request titles
+
+Write them as `type: what changed`, such as `fix: limit how big the container logs can grow`. The types in use are `feat`, `fix`, `docs`, `test`, `ci`, `refactor` and `chore`. release-please builds the version and changelog from them, and [Release](#release) says what each type does.
+
+## Decision records
+
+Architecture decisions are recorded in [`docs/adr/`](adr/). Before changing code, find the records about the paths you'll change and read what applies:
+
+```sh
+python3 docs/adr/adr.py find <paths>
+```
+
+If you make a decision that's expensive to reverse, or replace an earlier one, record it in the same pull request with `python3 docs/adr/adr.py new`. `new --help` shows how.
 
 ## Test the Docker install
 
@@ -66,9 +97,9 @@ Some tests run the built app in Google Chrome, in a separate headless copy with 
 bash docker/smoke-test.sh
 ```
 
-It needs Docker with Compose, and ports 80, 443 and 6227 free. It checks that the image builds and the app gets healthy, keeps its data when the container is recreated, and can be reached through Caddy over HTTPS, with `compose.no-caddy.yaml` and with `compose.proxy-network.yaml`. It also creates an account on the last release and upgrades it to your code, then signs in.
+It needs Docker with Compose, ports 80, 443 and 6227 free, and the Docker socket at `/var/run/docker.sock`, which Traefik reads. It checks that the image builds and the app gets healthy, keeps its data when the container is recreated, and can be reached through Caddy over HTTPS, with `compose.no-caddy.yaml` and with `compose.proxy-network.yaml`, and that it works behind Traefik set up as the [install guide](guide/install.md) says. It also creates an account on the last release and upgrades it to your code, then signs in.
 
-It downloads Caddy and the last release, so Docker Hub and ghcr.io have to be reachable. It ignores `.env` and uses volumes of its own, which it deletes when it ends. CI runs it on every pull request, and the Release workflow runs it before publishing an image.
+It downloads Caddy, Traefik and the last release, so Docker Hub and ghcr.io have to be reachable. It ignores `.env` and uses volumes of its own, which it deletes when it ends. CI runs it on every pull request, and the Release workflow runs it before publishing an image.
 
 ## Release
 
