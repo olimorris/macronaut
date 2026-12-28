@@ -72,15 +72,30 @@ It downloads Caddy and the last release, so Docker Hub and ghcr.io have to be re
 
 ## Release
 
-Merging to `main` doesn't release anything. [release-please](https://github.com/googleapis/release-please) keeps a PR open called `chore(main): release 1.2.3`, with the next version and its changelog. Merging that PR is the release.
+Merging to `main` doesn't release anything. [release-please](https://github.com/googleapis/release-please) keeps a PR open called `chore(main): release 1.2.3`, with the next version and its changelog. A [GitHub App](#the-github-app-that-opens-the-release-pr) opens it, so CI runs on it by itself. Merging that PR is the release.
 
 A `fix` raises the last number, a `feat` the middle one and a breaking change (`feat!`) the first. Only changes that people using Macronaut would notice are listed, so `docs`, `test`, `ci` and `refactor` PRs aren't. If only those have merged since the last release, there's no release PR.
 
 1. Try what's on `main`.
-2. Get CI to run on the release PR. GitHub holds it back because a workflow opened the PR, so select **Approve workflows to run** in the merge box. If that isn't there, close the PR and reopen it. Do this again if the PR changes, which it does when more work merges.
+2. Wait for CI to pass on the release PR. It must pass before you merge. CI runs again if the PR changes, which it does when more work merges.
 3. Merge the PR. Don't change its title or remove its labels, because release-please finds it by them.
 
 The [Release workflow](../.github/workflows/release.yml) then creates the `v1.2.3` tag and the GitHub release. It tests the Docker image on x64 and arm64 and publishes it as `ghcr.io/olimorris/macronaut`, tagged `1.2.3`, `1.2`, `1` and `latest`. You'll also see `1.2.3-amd64` and `1.2.3-arm64`, which are the two images behind those tags.
+
+### The GitHub App that opens the release PR
+
+GitHub holds back CI on a PR opened with a workflow's own token, so the `release-pr` job uses a token from a GitHub App instead. The other jobs don't use the app, so a problem with it can't stop a release's image.
+
+- The app has read and write access to **Contents**, **Pull requests** and **Issues**.
+- It's installed on this repo only.
+- Its client ID is in the repository variable `RELEASE_APP_CLIENT_ID`.
+- Its private key is in the repository secret `RELEASE_APP_PRIVATE_KEY`.
+
+To replace the key:
+
+1. In the app's settings, under **Private keys**, select **Generate a private key**. It downloads a `.pem` file.
+2. Put the whole file in the secret, for example with `gh secret set RELEASE_APP_PRIVATE_KEY < key.pem`, then delete the file.
+3. Once `release-pr` has passed with the new key, delete the old key in the app's settings.
 
 ### After the first release
 
@@ -95,4 +110,4 @@ The tag and the GitHub release already exist by then, so open the failed run of 
 - Don't re-run an old release once a newer one is out, because it moves `latest` back to the old one.
 - If it fails because of a bug in the released code, a re-run can't help. Fix the bug on `main` and release the next version.
 
-If the `release` job itself failed after making the tag, a re-run won't publish the image either. Delete the GitHub release and its tag, make sure the merged release PR is labelled `autorelease: pending` and not `autorelease: tagged`, then use **Re-run all jobs**.
+If the `release` job itself failed after making the tag, a re-run won't publish the image either. Delete the GitHub release and its tag. The tag ruleset named `releases` blocks deleting the tag, so disable the ruleset first and turn it back on straight afterwards. Then make sure the merged release PR is labelled `autorelease: pending` and not `autorelease: tagged`, then use **Re-run all jobs**.
