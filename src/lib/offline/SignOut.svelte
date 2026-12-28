@@ -55,7 +55,7 @@
 </script>
 
 <Card rows>
-	<ListRow title={username} detail="Change username" href="/settings/username">
+	<ListRow title={username} href="/settings/username">
 		{#snippet end()}
 			<form method="POST" action="?/signOut" {@attach signOut}>
 				<Button type="submit" variant="outlined">Sign out</Button>

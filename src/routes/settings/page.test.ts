@@ -97,6 +97,11 @@ test('each row opens its page, and a member has none for People', async () => {
 	]);
 });
 
+test('the account row links to the username page, with only the name on it', async () => {
+	const link = page(await open()).match(/<a[^>]*href="\/settings\/username"[^>]*>(.*?)<\/a>/s);
+	expect(link?.[1].replace(/<[^>]*>/g, '').trim()).toBe('Ann');
+});
+
 test('the two-factor row says On only once setup is finished', async () => {
 	db.insert(authenticators).values({ userId: ann, key: 'KEY' }).run();
 	expect(rows(await open())[0]).toContain('Off');
