@@ -219,6 +219,54 @@ test.each([
 	await vi.waitFor(() => expect(searches()).toBe(3), SOON);
 });
 
+// The keydown an input method sends for the Enter that finishes a word. Puppeteer has no input method.
+test.each([
+	['while composing', { isComposing: true }],
+	['after composing, as Safari does', { isComposing: false, keyCode: 229 }]
+])('an Enter that finishes a word %s does not search', async (_, composing) => {
+	await open('/add?meal=lunch');
+	// Macronaut has matches, so nothing is sent without a press.
+	await type('houmous');
+	await see('Search Open Food Facts');
+	await page.$eval(
+		'.search input',
+		(input, composing) => {
+			const init = { key: 'Enter', bubbles: true, cancelable: true, ...composing };
+			input.dispatchEvent(new KeyboardEvent('keydown', init));
+		},
+		composing
+	);
+	await pause();
+	expect(searches()).toBe(0);
+
+	await enter();
+	await see('From Open Food Facts');
+	expect(searches()).toBe(1);
+});
+
+test('holding Enter after a failed search tries once, and pressing again tries again', async () => {
+	await open('/add?meal=lunch');
+	await type('broken');
+	const why = "Open Food Facts isn't answering.";
+	await see(why);
+	expect(searches()).toBe(1);
+
+	const answered = page.waitForResponse((response) => response.url().endsWith('?/searchOff'));
+	await page.keyboard.down('Enter');
+	await answered;
+	await see(why);
+	// A key that is already down repeats.
+	for (let repeat = 0; repeat < 3; repeat++) {
+		await page.keyboard.down('Enter');
+		await sleep(200);
+	}
+	await page.keyboard.up('Enter');
+	expect(searches()).toBe(2);
+
+	await enter();
+	await vi.waitFor(() => expect(searches()).toBe(3), SOON);
+});
+
 test('Enter during the wait searches at once, and only once', async () => {
 	await open('/add?meal=lunch');
 	await page.focus('.search input');
