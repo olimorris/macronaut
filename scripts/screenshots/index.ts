@@ -1,6 +1,6 @@
 // Retakes the README's screenshots: `bun run screenshots`. It builds a copy of the app, fills a
 // temporary database with a made-up week, and takes each screen in Chrome, in light and dark.
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import {
 	cpSync,
@@ -147,6 +147,16 @@ async function freePort() {
 	return port;
 }
 
+let app: ChildProcess | undefined;
+
+/** Stops the app, and waits until it has, so that nothing is still writing to its folder. */
+async function stop() {
+	if (!app || app.exitCode !== null || app.signalCode !== null) return;
+	const exited = once(app, 'exit');
+	app.kill();
+	await exited;
+}
+
 /** Runs the built app. It can't reach Open Food Facts, and `asked` says whether it tried. */
 async function start(folder: string, database: string) {
 	const block = join(folder, 'no-open-food-facts.mjs');
@@ -162,7 +172,7 @@ async function start(folder: string, database: string) {
 
 	const port = await freePort();
 	const origin = `http://localhost:${port}`;
-	const app = spawn(process.execPath, ['--import', block, 'build'], {
+	app = spawn(process.execPath, ['--import', block, 'build'], {
 		cwd: folder,
 		env: environment({
 			PORT: String(port),
@@ -173,17 +183,16 @@ async function start(folder: string, database: string) {
 	});
 
 	let output = '';
-	app.stdout.on('data', (data) => (output += data));
-	app.stderr.on('data', (data) => (output += data));
+	app.stdout!.on('data', (data) => (output += data));
+	app.stderr!.on('data', (data) => (output += data));
 	const until = Date.now() + 20_000;
 	while (!output.includes('Listening on')) {
 		if (app.exitCode !== null || Date.now() > until) {
-			app.kill();
 			throw new Error(`The app didn't start: ${output}`);
 		}
 		await new Promise((done) => setTimeout(done, 100));
 	}
-	return { app, origin, asked: () => output.includes('ASKED OPEN FOOD FACTS') };
+	return { origin, asked: () => output.includes('ASKED OPEN FOOD FACTS') };
 }
 
 async function signIn(page: Page, origin: string) {
@@ -270,7 +279,8 @@ if (!CHROME) throw new Error('This needs Google Chrome. Set CHROME_PATH to where
 
 const folder = mkdtempSync(join(tmpdir(), 'macronaut-screenshots-'));
 const remove = () => rmSync(folder, { recursive: true, force: true });
-process.on('SIGINT', () => {
+process.on('SIGINT', async () => {
+	await stop();
 	remove();
 	process.exit(130);
 });
@@ -283,7 +293,8 @@ try {
 	const database = join(folder, 'screenshots.db');
 	await seed(database, join(ROOT, 'drizzle'));
 	server = await start(folder, database);
-	chrome = await puppeteer.launch({ executablePath: CHROME, headless: true });
+	// Its own handler for Ctrl+C would exit before the app has stopped.
+	chrome = await puppeteer.launch({ executablePath: CHROME, headless: true, handleSIGINT: false });
 
 	// Kept until they've all worked, so that a failure leaves the old set as it was.
 	const images = new Map<string, Uint8Array>();
@@ -307,6 +318,6 @@ try {
 	console.log(`Saved ${images.size} images, ${Math.round(bytes / 1000)} kB in all`);
 } finally {
 	await chrome?.close();
-	server?.app.kill();
+	await stop();
 	remove();
 }

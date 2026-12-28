@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { expect, test, vi } from 'vitest';
 import {
 	ago,
+	allSent,
 	ann,
 	db,
 	eat,
@@ -202,6 +203,7 @@ test('a waiting food moves offline, survives closing the app, and is sent to its
 	await site.set('up');
 	await soon(() => expect(stored('lunch')).toEqual(['Oat milk']));
 	await soon(() => expect(stored('breakfast')).toEqual(['Toast', 'Granola']));
+	await allSent();
 });
 
 test('undo works once the food has been sent since the move', async () => {
@@ -220,6 +222,7 @@ test('undo works once the food has been sent since the move', async () => {
 	await press('button.undo');
 	await soon(() => expect(stored('breakfast')).toEqual(['Rye bread', 'Kefir', 'Muesli']));
 	expect(onServer(ann)).toHaveLength(3);
+	await allSent();
 });
 
 test('moved after the answer to a send was lost, it ends up once, in the last meal', async () => {
@@ -359,7 +362,7 @@ test('a long name is cut to one line, with the AI star right after it, on every 
 					const name = row.querySelector<HTMLElement>('.name')!;
 					const star = row.querySelector('.ai')?.getBoundingClientRect();
 					const box = name.getBoundingClientRect();
-					const after = row.querySelector('.kcal, td:nth-of-type(2)')!.getBoundingClientRect();
+					const after = row.querySelector('.kcal, td:nth-of-type(1)')!.getBoundingClientRect();
 					return {
 						name: name.textContent,
 						height: row.getBoundingClientRect().height,

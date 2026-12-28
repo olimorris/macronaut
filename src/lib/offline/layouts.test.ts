@@ -453,9 +453,9 @@ test('the day and time sit side by side, sized by the app and not by the browser
 			await page.waitForSelector('dialog input[name="time"]', { visible: true });
 			const [day] = await boxes('dialog input[name="day"]');
 			const [time] = await boxes('dialog input[name="time"]');
-			const [save] = await boxes('dialog button[type="submit"]');
+			const [weight] = await boxes('dialog .stepper');
 			expect(day.right, opener).toBeLessThan(time.left);
-			expect(time.right, opener).toBeCloseTo(save.right, 0);
+			expect(time.right, opener).toBeCloseTo(weight.right, 0);
 			// iOS makes its own date and time boxes too wide, which Chrome can't show.
 			const looks = await page.$$eval('dialog :is([name="day"], [name="time"])', (inputs) =>
 				inputs.map((input) => getComputedStyle(input).appearance)
