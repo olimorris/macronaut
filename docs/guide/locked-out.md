@@ -32,6 +32,8 @@ Then move 2FA to your new phone:
 
 A lost phone that was signed in to Macronaut stays signed in. In Settings, press **Sign out of all devices**, then sign in again.
 
+Signing out doesn't end connections. Once you've signed in again, open **Connections** in Settings and end anything you don't recognise: press **End** next to it, then **End** again to confirm.
+
 ## Lost your recovery codes
 
 If you still have your authenticator app, make new ones:
