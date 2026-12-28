@@ -50,6 +50,12 @@ const unitOr = (value: unknown, otherwise: 'g' | 'ml') =>
 /** An amount in a serving's description, such as "330 ml" or "(25g)". */
 const AMOUNT = /[([]?\s*\d+(?:[.,]\d+)?\s*(g|gr|grams?|ml)(?!\p{L})\.?\s*[)\]]?/giu;
 
+/**
+ * How much of a serving size is read. Anyone can edit it, and `AMOUNT` is slow on a very long run of
+ * digits.
+ */
+const LONGEST_SERVING_SIZE = 200;
+
 /** Such as "1 can" from "1 can (330 ml)", or "1 serving" if the words don't name one. */
 function servingName(size: string) {
 	const words = size
@@ -78,7 +84,7 @@ function readPortions(product: RawProduct, per: 'g' | 'ml'): Portion[] {
 		found.push({ name, amount });
 	};
 
-	const size = text(product.serving_size);
+	const size = text(product.serving_size).slice(0, LONGEST_SERVING_SIZE);
 	const described = [...size.matchAll(AMOUNT)][0]?.[1].toLowerCase();
 	const servingUnit = unitOr(
 		product.serving_quantity_unit,
