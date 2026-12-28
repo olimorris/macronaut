@@ -14,6 +14,7 @@ Go from here to your first logged food:
 ## Before you start
 
 - A Linux box, x64 or arm64
+- At least 1 CPU core, 1 GB of memory and 2 GB of free disk space. To [build from source](#build-from-source), 2 GB of memory
 - [Docker Engine](https://docs.docker.com/engine/install/) 28 or later, with the Compose plugin. Older versions can let other machines on the same network reach a port that's meant to be local
 - git
 - A domain you control

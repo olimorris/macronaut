@@ -56,7 +56,7 @@ Tracking what you eat usually means handing your food log to someone else's serv
 
 ## :package: Installation
 
-You need a Linux box (x64 or arm64) with Docker Engine 28 or later, the Compose plugin, git, a domain you control, and to be comfortable with a terminal. To [try it on your own computer](docs/guide/install.md#try-it-on-your-own-computer) first, you only need Docker with Compose, and git.
+You need a Linux box (x64 or arm64) with Docker Engine 28 or later, the Compose plugin, git, a domain you control, and to be comfortable with a terminal. The box needs at least 1 CPU core, 1 GB of memory and 2 GB of free disk space. To [try it on your own computer](docs/guide/install.md#try-it-on-your-own-computer) first, you only need Docker with Compose, and git.
 
 Give this prompt to your AI agent, such as Claude Code or Codex, to install Macronaut and for every job after that:
 
