@@ -6,13 +6,14 @@ Macronaut is a nutrition and calorie tracker you host yourself. These guides cov
 
 These apply to every job:
 
-- **Read this page and any guide you follow in full.** A web tool may summarise a page and drop a warning. Use `curl` with `https://raw.githubusercontent.com/olimorris/macronaut/main/docs/guide/<file>`, or read from the cloned folder. The cloned folder's guides can be older than the ones online
+- **Read this page and any guide you follow in full.** A web tool may summarise a page and drop a warning. Use `curl`, or read from the cloned folder, whose guides can be older than the ones online. The github.com links on this page return a large HTML page to `curl`, so fetch the raw text instead: `https://github.com/olimorris/macronaut/blob/main/<path>` becomes `https://raw.githubusercontent.com/olimorris/macronaut/main/<path>`, without any `#section`
 - **Look first.** Check the machine and what's already running: the operating system, Docker, any proxy, ports in use and any Macronaut already installed
 - **Ask only what you can't find out**, such as the domain and whether Cloudflare is in front. Then pick the matching [setup](https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md#get-it), which includes [trying it on the person's own computer](https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md#try-it-on-your-own-computer)
 - **Get a yes** before you install software, delete or overwrite data, restart the app, or change anything that was already there, including another site's proxy config and firewall rules
 - **Before an upgrade, find out if the app was [downloaded or built from source](https://github.com/olimorris/macronaut/blob/main/docs/guide/README.md#downloaded-or-built-from-source).** Keep to that way unless the person asks to switch
 - **Finish by checking** that the app is [healthy](#check-its-healthy). After an install, also say which address to open and [how to get the setup code](https://github.com/olimorris/macronaut/blob/main/docs/guide/install.md#create-the-admin-account)
 - **Never ask for a password or a 2FA code.** The person creates the admin account themselves
+- **Leave the setup code to the person.** They run the command that shows it, and you don't read it, because whoever has it can become the admin. `docker compose logs app` prints it while there are no accounts, so don't run that command until the admin account exists
 
 The same goes for other secrets, such as `SMTP_PASSWORD`, keys, weight codes and private keys. The person types them in themselves. Don't print them either: the whole of `.env` and `docker compose config` both show the mail password. If a command asks for a password, such as `sudo` or `ssh`, the person runs it.
 
