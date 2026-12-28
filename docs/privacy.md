@@ -52,7 +52,8 @@ The camera's picture is read in the browser to find a barcode. It's never stored
 Your server, not your phone, asks [Open Food Facts](https://world.openfoodfacts.org), and only when:
 
 - someone scans or types a barcode that your install doesn't have, as a saved product or a created food
-- someone presses **Search Open Food Facts**. Nothing is searched while you type
+- someone searches for a food by name, and presses Enter or **Search Open Food Facts**
+- someone types at least 3 characters that nothing in Macronaut matches, and stops for about a second. Nothing is sent while they are still typing
 - someone presses **Refresh from Open Food Facts**
 - an AI that someone connected searches it, or looks up a barcode that your install doesn't have. That needs **Read and add** or **Read, add and manage**
 

@@ -1,67 +1,118 @@
 <!--
-	Looks for the same words in Open Food Facts, once its button or Enter is pressed. Picking a match saves the
-	food on the install, as scanning it would.
+	Open Food Facts' answer for the words in the search box, with the button that searches for them.
+	`FoodSearch` also searches by itself when Macronaut has no match, once the words have stopped
+	changing. Picking a match saves the food on the install, as scanning it would.
+
+	The answers are kept until the person leaves the screen, so that the same words aren't sent twice.
 -->
+<script module lang="ts">
+	import { untrack } from 'svelte';
+	import { SvelteMap } from 'svelte/reactivity';
+	import { page } from '$app/state';
+	import type { Match } from '#lib/server/open-food-facts/index.ts';
+	import { ask } from './ask.ts';
+
+	/** With no `matches` and no `problem`, it's still searching. */
+	interface Asked {
+		matches: Match[] | null;
+		problem: string;
+	}
+
+	const asked = new SvelteMap<string, Asked>();
+
+	let screen = '';
+	$effect.root(() => {
+		$effect(() => {
+			const { pathname } = page.url;
+			if (pathname === screen) return;
+			screen = pathname;
+			untrack(() => asked.clear());
+		});
+	});
+
+	/** Undefined if these words haven't been sent. */
+	export const askedOff = (words: string) => asked.get(words);
+
+	/** Does nothing while these words are being searched, or once they've been answered. */
+	export async function searchOff(words: string) {
+		const before = asked.get(words);
+		if (before && !before.problem) return;
+		const searching: Asked = { matches: null, problem: '' };
+		asked.set(words, searching);
+		const answer = await ask('searchOff', { q: words });
+		// The person has left the screen since.
+		if (asked.get(words) !== searching) return;
+		asked.set(
+			words,
+			answer.data
+				? { matches: answer.data.matches as Match[], problem: '' }
+				: { matches: null, problem: answer.problem }
+		);
+	}
+</script>
+
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import type { FoodResult } from '#lib/server/foods/search.ts';
 	import type { FoundFood } from '#lib/server/log/often.ts';
-	import type { Match } from '#lib/server/open-food-facts/index.ts';
 	import AddResult from './AddResult.svelte';
-	import { ask } from './ask.ts';
 	import Button from './Button.svelte';
 	import Card from './Card.svelte';
 	import OffCredit from './OffCredit.svelte';
 
 	interface Props {
 		words: string;
+		/** True when these words are about to be searched without a press. */
+		coming: boolean;
+		/** True when Macronaut has no match, so what's above says when nothing was found here either. */
+		noneAbove: boolean;
 		/** True when the results above have foods from Open Food Facts, which need its credit too. */
 		credit: boolean;
 		onpick: (food: FoundFood) => void;
 	}
 
-	let { words, credit, onpick }: Props = $props();
+	let { words, coming, noneAbove, credit, onpick }: Props = $props();
 
-	let matches = $state.raw<Match[] | null>(null);
-	let busy = $state<'searching' | 'opening' | null>(null);
-	let problem = $state('');
+	let answer = $derived(askedOff(words));
+	let matches = $derived(answer?.matches ?? null);
+	let searching = $derived(answer !== undefined && !answer.matches && !answer.problem);
 
-	/** False once the words have changed, when a late answer is no use. */
-	let here = true;
-	onDestroy(() => (here = false));
+	let opening = $state(false);
+	let notOpened = $state('');
 
-	/** True once it has given matches, or had none. */
-	export const answered = () => matches !== null;
-
-	/** Does nothing while it's busy, or once these words have been answered. */
-	export async function search() {
-		if (busy || matches !== null) return;
-		busy = 'searching';
-		problem = '';
-		const answer = await ask('searchOff', { q: words });
-		if (!here) return;
-		busy = null;
-		if (answer.data) matches = answer.data.matches as Match[];
-		else problem = answer.problem;
-	}
+	/** Goes up once the words have changed, when a late answer is no use. */
+	let turn = 0;
+	$effect.pre(() => {
+		void words;
+		turn++;
+		opening = false;
+		notOpened = '';
+	});
+	onDestroy(() => turn++);
 
 	async function pick({ barcode }: Match) {
-		if (busy) return;
-		busy = 'opening';
-		problem = '';
-		const answer = await ask('lookup', { barcode, source: 'off' });
-		if (!here) return;
-		busy = null;
-		if (answer.data?.food) {
-			const last = answer.data.amount as number | undefined;
-			onpick({ ...(answer.data.food as FoodResult), last });
-		} else problem = answer.problem ?? "Open Food Facts doesn't have that food any more.";
+		if (opening) return;
+		const mine = turn;
+		opening = true;
+		notOpened = '';
+		const reply = await ask('lookup', { barcode, source: 'off' });
+		if (mine !== turn) return;
+		opening = false;
+		if (reply.data?.food) {
+			const last = reply.data.amount as number | undefined;
+			onpick({ ...(reply.data.food as FoodResult), last });
+		} else notOpened = reply.problem ?? "Open Food Facts doesn't have that food any more.";
 	}
 </script>
 
 <section aria-label="Open Food Facts">
 	{#if matches === null}
-		<Button variant="soft" size="large" disabled={busy !== null} onclick={search}>
+		<Button
+			variant="soft"
+			size="large"
+			disabled={searching || opening}
+			onclick={() => searchOff(words)}
+		>
 			Search Open Food Facts
 		</Button>
 	{:else if matches.length > 0}
@@ -69,11 +120,15 @@
 	{/if}
 	<!-- Always here, because screen readers only announce changes to a region they know about. -->
 	<p role="status">
-		{busy === 'searching'
-			? 'Searching Open Food Facts…'
-			: busy === 'opening'
-				? 'Opening it…'
-				: problem || (matches?.length === 0 ? `Open Food Facts has nothing for "${words}".` : '')}
+		{opening
+			? 'Opening it…'
+			: searching || coming
+				? 'Searching Open Food Facts…'
+				: notOpened ||
+					answer?.problem ||
+					(matches?.length === 0 && !noneAbove
+						? `Open Food Facts has nothing for "${words}".`
+						: '')}
 	</p>
 	{#if matches?.length}
 		<Card as="ul" rows>
