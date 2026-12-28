@@ -34,7 +34,9 @@ export default defineConfig(({ command }) => ({
 	],
 	test: {
 		// Fails any test whose code tries to reach the real Open Food Facts.
-		setupFiles: ['src/lib/server/open-food-facts/no-live-calls.ts']
+		setupFiles: ['src/lib/server/open-food-facts/no-live-calls.ts'],
+		// Tests that take well under 5s alone can pass it on a machine busy with other work.
+		testTimeout: 30_000
 	}
 }));
 

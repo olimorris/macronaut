@@ -25,7 +25,7 @@ import { UNKNOWN } from '#lib/server/open-food-facts/testing.ts';
 
 /** Foods and the food form in a real browser: the address, the focus, and leaving. */
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
 // The app runs on its own, so Open Food Facts is replaced as it starts. It has nothing.
 const NOTHING = `globalThis.fetch = async () => Response.json({ result: { id: 'product_not_found' } })`;

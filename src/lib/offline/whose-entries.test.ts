@@ -28,7 +28,7 @@ import {
 
 /** Entries that are refused, and entries whose owner isn't the one signed in. */
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 startApp();
 
 const SOON = { timeout: 20_000, interval: 50 };

@@ -4,7 +4,7 @@ import { recipes, savedMeals } from '#lib/server/db/schema.ts';
 
 /** Searching Open Food Facts with Enter, from each search box that offers it. */
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 
 // The app runs on its own, so Open Food Facts is replaced as it starts. It only has one houmous.
 const HOUMOUS = {

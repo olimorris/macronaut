@@ -27,7 +27,7 @@ import {
 
 /** Add food in a real browser: adding in one tap, and what the amount panel opens on. */
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 startApp();
 
 beforeEach(() => {

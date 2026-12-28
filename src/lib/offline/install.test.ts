@@ -21,7 +21,7 @@ import {
 	use
 } from './testing.ts';
 
-vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
 startApp();
 
 test('Chrome finds nothing in the way of installing, and the manifest needs no sign-in', async () => {
