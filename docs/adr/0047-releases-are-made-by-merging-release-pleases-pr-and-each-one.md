@@ -3,7 +3,7 @@ date: 2026-12-27
 topics: ["deployment"]
 paths: [".github/workflows/release.yml", "release-please-config.json", ".release-please-manifest.json"]
 amends: [4]
-amended_by: [48]
+amended_by: [49]
 ---
 
 # Releases are made by merging release-please's PR, and each one publishes a Docker image
