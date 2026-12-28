@@ -24,7 +24,14 @@ import {
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-startApp();
+/** Longer than any screen is wide, with a word that's too long for the sidebar. */
+const SUBJECT = `fix: ${'keep a very long subject inside its column '.repeat(4)}${'x'.repeat(80)}`;
+const COMMIT = { hash: 'a7e03b1c9d2f4e6a8b0c1d3e5f7a9b1c3d5e7f90', subject: SUBJECT };
+
+// The copy that's built has no `.git`, so it's given a commit.
+startApp([
+	['vite.config.ts', 'JSON.stringify(readCommit())', JSON.stringify(JSON.stringify(COMMIT))]
+]);
 
 beforeEach(async () => {
 	for (const table of [authenticators, recoveryCodes, invites]) db.delete(table).run();
@@ -322,4 +329,54 @@ test('Settings is one column on a phone and folded, and two on desktop', async (
 			expect(tops[0]).toBe(tops[1]);
 		}
 	}
+});
+
+test('the version and commit are at the foot of Settings on every layout, and in the sidebar', async () => {
+	const session = await page.createCDPSession();
+	await open('/settings');
+	for (const layout of LAYOUTS) {
+		await fold(session, layout);
+		const at = `at ${layout.width}`;
+		const { wide, lines, below, sidebar } = await page.evaluate(() => {
+			const commit = (within: string) =>
+				document.querySelector<HTMLElement>(`${within} a[href*="/commit/"]`)!;
+			const linesOf = (element: HTMLElement) =>
+				Math.round(element.offsetHeight / parseFloat(getComputedStyle(element).lineHeight));
+			const subject = commit('main');
+			const cut = commit('.sidebar');
+			const nav = cut.closest('.sidebar')!.getBoundingClientRect();
+			return {
+				wide: document.documentElement.scrollWidth,
+				lines: linesOf(subject),
+				below:
+					subject.getBoundingClientRect().top -
+					document.querySelector('.groups')!.getBoundingClientRect().bottom,
+				sidebar: nav.width
+					? {
+							lines: linesOf(cut),
+							cutOff: cut.scrollWidth > cut.clientWidth,
+							inside: cut.getBoundingClientRect().right <= nav.right,
+							fromFoot: nav.bottom - cut.getBoundingClientRect().bottom,
+							title: cut.title
+						}
+					: null
+			};
+		});
+		expect(wide, at).toBeLessThanOrEqual(layout.width);
+		expect(lines, at).toBeGreaterThan(1);
+		expect(below, at).toBeGreaterThan(0);
+		if (layout.width < 1280) continue;
+		expect(sidebar).toMatchObject({ lines: 1, cutOff: true, inside: true, title: SUBJECT });
+		expect(sidebar!.fromFoot).toBeLessThan(40);
+	}
+});
+
+test('the version does not show on the offline page or to someone signed out', async () => {
+	const shown = () => page.$$eval('a[href*="github.com/olimorris"]', (links) => links.length);
+	await open('/offline');
+	expect(await shown()).toBe(0);
+
+	await page.deleteCookie(...(await page.cookies()));
+	await open('/sign-in');
+	expect(await shown()).toBe(0);
 });

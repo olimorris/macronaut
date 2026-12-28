@@ -108,7 +108,10 @@ test('each layout has its own navigation, clear of the clock and easy to tap', a
 		expect(shown, layout).toEqual([NAVIGATION[layout]]);
 
 		const strip = NAVIGATION[layout] === '.side-column';
-		const links = await boxes(`${NAVIGATION[layout]} a`);
+		// The sidebar's navigation links are its direct children. The small ones below them are not.
+		const within = layout === 'desktop' ? ' > ' : ' ';
+		const links = await boxes(`${NAVIGATION[layout]}${within}a`);
+		expect(links.length, layout).toBeGreaterThan(0);
 		for (const { top, width, height } of links) {
 			expect(Math.min(width, height), layout).toBeGreaterThanOrEqual(44);
 			if (strip) expect(top, layout).toBeGreaterThanOrEqual(182);

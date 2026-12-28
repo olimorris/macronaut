@@ -16,14 +16,15 @@ type Place = keyof typeof PLACES;
 
 /** Each link's name as a screen reader says it, its address, and whether it's the current page. */
 const linksOf = (place: Place, current: string) =>
-	[...render(PLACES[place], { props: { current } }).body.matchAll(/<a\s([^>]*)>(.*?)<\/a>/gs)].map(
-		([, attributes, inside]) => ({
+	[...render(PLACES[place], { props: { current } }).body.matchAll(/<a\s([^>]*)>(.*?)<\/a>/gs)]
+		// The sidebar also links to the version and commit, which `Version.test.ts` covers.
+		.filter(([, attributes]) => !attributes.includes('href="https://github.com/'))
+		.map(([, attributes, inside]) => ({
 			name: attributes.match(/aria-label="([^"]*)"/)?.[1] ?? inside.replace(/<[^>]*>/g, '').trim(),
 			href: attributes.match(/href="([^"]*)"/)?.[1],
 			current: attributes.includes('aria-current="page"'),
 			off: attributes.includes('aria-disabled="true"')
-		})
-	);
+		}));
 const names = (place: Place, current: string) => linksOf(place, current).map(({ name }) => name);
 const hrefs = (place: Place, current: string) => linksOf(place, current).map(({ href }) => href);
 
