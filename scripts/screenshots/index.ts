@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import puppeteer, { type Browser, type Page } from 'puppeteer-core';
 import { pretendCamera, show } from '../../src/routes/scan/testing.ts';
 import { BARCODE, PASSWORD, seed, USERNAME } from './data.ts';
-import { closeUp, draw, worktop } from './packet.ts';
+import { drawCloseUp } from './packet.ts';
 
 const ROOT = join(import.meta.dirname, '../..');
 const OUT = join(ROOT, 'docs/screenshots');
@@ -38,12 +38,17 @@ interface Shot {
 	/** Written under the screen, in the image, so that it stays with it when the row wraps. */
 	caption?: string;
 	safeArea?: { right: number; bottom: number };
-	/** What the camera sees, as a page to take a picture of. */
-	picture?: string;
+	/** Has the camera see a drawn food packet, in place of a plain one. */
+	packet?: boolean;
 	/** A phone to put over the bottom left corner. */
-	phone?: Shot;
+	phone?: Omit<Shot, 'name'>;
 	/** Gets the screen ready, once it has opened. */
 	ready?: (page: Page) => Promise<unknown>;
+}
+
+async function findFood(page: Page) {
+	await show(page, BARCODE);
+	await page.waitForSelector('.sheet .stepper');
 }
 
 const SHOTS: Shot[] = [
@@ -64,9 +69,21 @@ const SHOTS: Shot[] = [
 		scale: 1.5,
 		radius: 44,
 		caption: 'Scan with a food found',
-		async ready(page) {
-			await show(page, BARCODE);
-			await page.waitForSelector('.sheet .stepper');
+		ready: findFood
+	},
+	{
+		name: 'today-scan',
+		path: '/',
+		viewport: DESKTOP,
+		scale: 1.5,
+		radius: 14,
+		phone: {
+			path: '/scan?meal=snacks',
+			viewport: PHONE,
+			scale: 1.5,
+			radius: 44,
+			packet: true,
+			ready: findFood
 		}
 	},
 	{
@@ -88,33 +105,6 @@ const SHOTS: Shot[] = [
 		radius: 36,
 		safeArea: { right: 84, bottom: 34 },
 		ready: (page) => page.waitForSelector('html[data-layout="split"]')
-	}
-];
-
-async function findFood(page: Page) {
-	await show(page, BARCODE);
-	await page.waitForSelector('.sheet .stepper');
-}
-
-const OPTION_A: Shot = {
-	name: 'a-close-up',
-	path: '/scan?meal=snacks',
-	viewport: PHONE,
-	scale: 1.5,
-	radius: 44,
-	picture: closeUp,
-	ready: findFood
-};
-const OPTIONS: Shot[] = [
-	OPTION_A,
-	{ ...OPTION_A, name: 'b-worktop', picture: worktop },
-	{
-		name: 'c-today-and-scan',
-		path: '/',
-		viewport: DESKTOP,
-		scale: 1.5,
-		radius: 14,
-		phone: OPTION_A
 	}
 ];
 
@@ -204,7 +194,7 @@ async function signIn(page: Page, origin: string) {
 }
 
 /** Takes one screen, as a PNG in base64. */
-async function take(chrome: Browser, origin: string, shot: Shot, theme: string) {
+async function take(chrome: Browser, origin: string, shot: Omit<Shot, 'name'>, theme: string) {
 	const context = await chrome.createBrowserContext();
 	const page = await context.newPage();
 	await page.setViewport(PHONE);
@@ -216,7 +206,9 @@ async function take(chrome: Browser, origin: string, shot: Shot, theme: string) 
 		await session.send('Emulation.setSafeAreaInsetsOverride', { insets: shot.safeArea });
 	}
 	await page.setViewport({ ...shot.viewport, deviceScaleFactor: shot.scale });
-	await pretendCamera(page, { picture: shot.picture && (await draw(chrome, shot.picture)) });
+	await pretendCamera(page, {
+		picture: shot.packet ? await drawCloseUp(chrome) : undefined
+	});
 	await page.goto(origin + shot.path);
 	// SvelteKit adds this once the page has started.
 	await page.waitForSelector('#svelte-announcer');
@@ -231,7 +223,7 @@ async function take(chrome: Browser, origin: string, shot: Shot, theme: string) 
 }
 
 /** Rounds a screen's corners and gives it an edge, so that it stands out on either theme. */
-async function frame(chrome: Browser, image: string, shot: Shot, theme: string) {
+async function frame(chrome: Browser, image: string, shot: Omit<Shot, 'name'>, theme: string) {
 	const page = await chrome.newPage();
 	const { width, height } = shot.viewport;
 	// A captioned screen has space at its sides too, to keep it apart from the next one.
@@ -287,50 +279,32 @@ let server: Awaited<ReturnType<typeof start>> | undefined;
 let chrome: Browser | undefined;
 try {
 	console.log('Building the app');
-	if (process.env.BUILT) cpSync(process.env.BUILT, folder, { recursive: true });
-	else build(folder);
+	build(folder);
 	const database = join(folder, 'screenshots.db');
 	await seed(database, join(ROOT, 'drizzle'));
 	server = await start(folder, database);
 	chrome = await puppeteer.launch({ executablePath: CHROME, headless: true });
 
-	// OPTIONS STAGE: goes once the user has chosen.
-	if (process.argv.includes('--options')) {
-		const { origin } = server;
-		const options = join(import.meta.dirname, 'options');
-		mkdirSync(options, { recursive: true });
-		await Promise.all(
-			['light', 'dark'].map(async (theme) => {
-				const browser = await puppeteer.launch({ executablePath: CHROME, headless: true });
-				const done = new Map<Shot, Uint8Array>();
-				for (const shot of OPTIONS) {
-					let image = await frame(browser, await take(browser, origin, shot, theme), shot, theme);
-					if (shot.phone) image = await overlap(browser, image, done.get(shot.phone)!, shot);
-					done.set(shot, image);
-					writeFileSync(join(options, `${shot.name}-${theme}.webp`), image);
-				}
-				await browser.close();
-			})
-		);
-		if (server.asked()) throw new Error('The app tried to ask Open Food Facts');
-	} else {
-		// Kept until they've all worked, so that a failure leaves the old set as it was.
-		const images = new Map<string, Uint8Array>();
-		for (const shot of SHOTS) {
-			for (const theme of ['light', 'dark']) {
-				const file = `${shot.name}-${theme}.webp`;
-				console.log(`Taking ${file}`);
-				const image = await take(chrome, server.origin, shot, theme);
-				images.set(file, await frame(chrome, image, shot, theme));
+	// Kept until they've all worked, so that a failure leaves the old set as it was.
+	const images = new Map<string, Uint8Array>();
+	for (const shot of SHOTS) {
+		for (const theme of ['light', 'dark']) {
+			const file = `${shot.name}-${theme}.webp`;
+			console.log(`Taking ${file}`);
+			let image = await frame(chrome, await take(chrome, server.origin, shot, theme), shot, theme);
+			if (shot.phone) {
+				const screen = await take(chrome, server.origin, shot.phone, theme);
+				image = await overlap(chrome, image, await frame(chrome, screen, shot.phone, theme), shot);
 			}
+			images.set(file, image);
 		}
-		if (server.asked()) throw new Error('The app tried to ask Open Food Facts');
-
-		mkdirSync(OUT, { recursive: true });
-		for (const [file, image] of images) writeFileSync(join(OUT, file), image);
-		const bytes = [...images.keys()].reduce((sum, f) => sum + readFileSync(join(OUT, f)).length, 0);
-		console.log(`Saved ${images.size} images, ${Math.round(bytes / 1000)} kB in all`);
 	}
+	if (server.asked()) throw new Error('The app tried to ask Open Food Facts');
+
+	mkdirSync(OUT, { recursive: true });
+	for (const [file, image] of images) writeFileSync(join(OUT, file), image);
+	const bytes = [...images.keys()].reduce((sum, f) => sum + readFileSync(join(OUT, f)).length, 0);
+	console.log(`Saved ${images.size} images, ${Math.round(bytes / 1000)} kB in all`);
 } finally {
 	await chrome?.close();
 	server?.app.kill();

@@ -124,7 +124,18 @@ function packet() {
 	</g>`;
 }
 
-const page = (behind: string, zoom: number, turn: number, front = '') => `
+/** Oak boards, from above. */
+const boards = `<rect width="100%" height="100%" fill="#c99a66"/>
+	${[-60, 190, 440, 690, 940]
+		.map(
+			(x, i) => `<rect x="${x}" width="248" height="100%" fill="${i % 2 ? '#d3a672' : '#c08f5b'}"/>
+			<rect x="${x + 247}" width="3" height="100%" fill="#6f4522"/>`
+		)
+		.join('')}
+	<rect width="100%" height="100%" filter="url(#grain)" opacity=".7"/>`;
+
+/** The packet on a worktop, near enough that it fills the picture. */
+const closeUp = `
 	<style>
 		body { margin: 0; font-family: Packet; }
 		svg { display: block; }
@@ -151,47 +162,21 @@ const page = (behind: string, zoom: number, turn: number, front = '') => `
 				<stop offset="1" stop-color="#1a0c04" stop-opacity=".45"/>
 			</radialGradient>
 		</defs>
-		${behind}
-		<g transform="translate(${FRAME.x} ${FRAME.y}) rotate(${turn}) scale(${zoom})
+		${boards}
+		<g transform="translate(${FRAME.x} ${FRAME.y}) rotate(-2) scale(1.45)
 			translate(${-PACKET.x} ${-PACKET.y})">
 			<rect x="6" y="26" width="${PACKET.width}" height="${PACKET.height}" fill="#1a0c04"
 				opacity=".6" filter="url(#soft)"/>
 			${packet()}
 		</g>
-		${front}
 		<rect width="100%" height="100%" fill="url(#light)"/>
 	</svg>`;
 
-/** Oak boards, from above. */
-const boards = `<rect width="100%" height="100%" fill="#c99a66"/>
-	${[-60, 190, 440, 690, 940]
-		.map(
-			(x, i) => `<rect x="${x}" width="248" height="100%" fill="${i % 2 ? '#d3a672' : '#c08f5b'}"/>
-			<rect x="${x + 247}" width="3" height="100%" fill="#6f4522"/>`
-		)
-		.join('')}
-	<rect width="100%" height="100%" filter="url(#grain)" opacity=".7"/>`;
-
-const mug = `<g transform="translate(935 175)">
-	<ellipse cx="14" cy="26" rx="150" ry="146" fill="#1a0c04" opacity=".5" filter="url(#soft)"/>
-	<rect x="-225" y="-24" width="110" height="48" rx="24" fill="#e4ebe6" transform="rotate(-35)"/>
-	<circle r="142" fill="#f1f5f1"/><circle r="124" fill="#c9d4cc"/>
-	<circle r="118" fill="#8d5a35"/><circle r="104" fill="#b98353"/>
-	<path d="M-60 20Q-40-60 30-50T60 30Q10 70-20 20" fill="none" stroke="#e8c9a0" stroke-width="13"
-		stroke-linecap="round"/>
-</g>`;
-
-/** Near enough that the packet fills the picture. */
-export const closeUp = page(boards, 1.45, -2);
-
-/** All of the packet, on a kitchen worktop. */
-export const worktop = page(boards + mug, 0.9, -3);
-
-/** Draws one of these, and gives the picture's address. */
-export async function draw(chrome: Browser, picture: string) {
+/** Draws the close-up, and gives the picture's address. */
+export async function drawCloseUp(chrome: Browser) {
 	const page = await chrome.newPage();
 	await page.setViewport(PICTURE);
-	await page.setContent(picture);
+	await page.setContent(closeUp);
 	// Chrome fails now and then to load it from an address in the page's own styles.
 	await page.evaluate(async (font) => {
 		const bytes = Uint8Array.from(atob(font), (letter) => letter.charCodeAt(0));
