@@ -221,6 +221,61 @@ describe('half of an open folding phone', () => {
 		expect(phone.strip()).toEqual(onRight);
 	});
 
+	const SHORT = [
+		['with the page made shorter and no home bar', { height: 380, bottom: 0 }],
+		['with the page made shorter', { height: 380 }],
+		['at the full height without a home bar', { bottom: 0 }]
+	] as const;
+
+	test.each(SHORT)('moving to the left half while typing moves the strip, %s', (_, keyboard) => {
+		const phone = open(469, 669, RIGHT, 'standalone');
+
+		phone.type();
+		phone.resize(keyboard);
+		phone.resize({ right: 0 });
+		expect(phone.strip()).toEqual(onLeft);
+		// The keyboard closes in two steps, the page first.
+		phone.resize({ height: 669 });
+		expect(phone.strip()).toEqual(onLeft);
+		phone.resize({ bottom: 34 });
+		expect(phone.strip()).toEqual(onLeft);
+	});
+
+	test.each(SHORT)('the strip then follows the app back to the right, %s', (_, keyboard) => {
+		const phone = open(469, 669, RIGHT, 'standalone');
+
+		phone.type();
+		phone.resize(keyboard);
+		phone.resize({ right: 0 });
+		phone.resize({ right: 84 });
+		expect(phone.strip()).toEqual(onRight);
+	});
+
+	test.each(SHORT)('the keyboard leaves the strip on the right, %s', (_, keyboard) => {
+		const phone = open(469, 669, RIGHT, 'standalone');
+
+		phone.type();
+		phone.resize(keyboard);
+		expect(phone.strip()).toEqual(onRight);
+		phone.resize({ height: 669 });
+		expect(phone.strip()).toEqual(onRight);
+		phone.resize({ bottom: 34 });
+		expect(phone.strip()).toEqual(onRight);
+	});
+
+	test.each(SHORT)('a browser tab never has its strip on the left, %s', (_, keyboard) => {
+		const phone = open(469, 669, RIGHT);
+
+		phone.type();
+		phone.resize(keyboard);
+		phone.resize({ right: 0 });
+		expect(phone.dataset.side).toBeUndefined();
+		phone.resize({ height: 669 });
+		expect(phone.dataset.side).toBeUndefined();
+		phone.resize({ bottom: 34 });
+		expect(phone.dataset.side).toBeUndefined();
+	});
+
 	test('the side is held while the viewport is nudged, then chosen again', () => {
 		const phone = open(469, 669, LEFT, 'standalone');
 

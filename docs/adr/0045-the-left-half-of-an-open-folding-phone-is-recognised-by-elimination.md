@@ -3,6 +3,7 @@ date: 2026-12-27
 topics: ["layout"]
 paths: ["src/app.html", "src/app.css", "src/routes/+layout.svelte", "src/lib/ui/SideColumn.svelte", "src/lib/ui/Panel.svelte", "src/lib/ui/Message.svelte"]
 amends: [24]
+amended_by: [59]
 ---
 
 # The left half of an open folding phone is recognised by elimination and has its strip on the left
