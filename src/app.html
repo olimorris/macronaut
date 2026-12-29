@@ -42,7 +42,7 @@
 			// Picks a folding phone's layout from the space and the safe areas, and sets it as
 			// data-layout on <html>. Without the attribute, screens use the phone and desktop layouts.
 			// data-side="left" is added when the side strip goes on the left instead of the right.
-			// The rules are in docs/adr/0024 and docs/adr/0045.
+			// The rules are in docs/adr/0024, 0045 and 0059.
 			(() => {
 				const root = document.documentElement;
 				// The only way for a script to read a safe area. Opposite sides are in different elements,
@@ -60,6 +60,10 @@
 				const fits = (query) => matchMedia(query).matches;
 				// The same as installed() in src/lib/ui/viewport-gap.ts.
 				const installed = () => navigator.standalone === true || fits('(display-mode: standalone)');
+				// The height of either half of an open folding phone is within these.
+				const SHORTEST = 500;
+				const TALLEST = 720;
+				// The page's size the last time a layout was chosen, so from before any keyboard.
 				let width = 0;
 				let height = 0;
 
@@ -77,11 +81,26 @@
 					].map(parseFloat);
 					const strip = right > 0;
 					const bare = !top && !right && !left;
+					const halfWide = fits('(min-width: 441px)') && fits('(max-width: 599.98px)');
 
 					// An on-screen keyboard can make the page shorter, and cover the home bar. That isn't a
 					// fold.
 					const typing = document.activeElement?.matches('input, textarea');
 					if (typing && root.clientWidth === width) {
+						// The keyboard leaves the right-hand safe area alone, so losing it is the app moving to
+						// the left half. The page may be short, so the height to check is the remembered one.
+						if (
+							root.dataset.layout === 'column' &&
+							!root.dataset.side &&
+							bare &&
+							halfWide &&
+							height >= SHORTEST &&
+							height <= TALLEST &&
+							installed()
+						) {
+							root.dataset.side = 'left';
+							return;
+						}
 						if (root.clientHeight < height) {
 							// The keyboard never adds room on the right, so the app has changed halves.
 							if (strip) delete root.dataset.side;
@@ -93,7 +112,7 @@
 					width = root.clientWidth;
 					height = root.clientHeight;
 
-					const tall = fits('(min-height: 500px)');
+					const tall = fits(`(min-height: ${SHORTEST}px)`);
 					const wide = fits('(min-width: 768px)');
 					// The left half of an open folding phone. iOS makes no room for a strip there, so it's
 					// told apart by not being anything else.
@@ -101,9 +120,8 @@
 						bare &&
 						bottom > 0 &&
 						tall &&
-						fits('(max-height: 720px)') &&
-						fits('(min-width: 441px)') &&
-						fits('(max-width: 599.98px)') &&
+						fits(`(max-height: ${TALLEST}px)`) &&
+						halfWide &&
 						installed();
 					let layout;
 					if (leftHalf) layout = 'column';

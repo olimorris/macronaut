@@ -595,6 +595,28 @@ test('changing halves moves the strip, and keeps what was typed and the amount p
 	await goRound(amount);
 });
 
+test('moving to the left half while typing moves the strip straight away', async () => {
+	await install();
+	await use();
+	const session = await page.createCDPSession();
+	await open('/settings');
+	await moveTo(session, 'right');
+	const field = 'input[name="calories"]';
+	await page.type(field, '123');
+	await page.evaluate(() => Object.assign(window, { sameLoad: true }));
+	// The keyboard shortens the page and covers the home bar.
+	await page.setViewport({ ...HALF, height: 380, isMobile: true, hasTouch: true });
+	await session.send('Emulation.setSafeAreaInsetsOverride', { insets: { right: 84 } });
+
+	await session.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
+	await halfShows('left');
+
+	const [strip] = await boxes('.side-column');
+	expect(strip.left).toBe(0);
+	expect(await page.$eval(field, (input) => (input as HTMLInputElement).value)).toBe('123');
+	expect(await page.evaluate(() => 'sameLoad' in window)).toBe(true);
+});
+
 test('the installed app keeps its layout on a phone, a tablet and in split view', async () => {
 	await install();
 	await use();
