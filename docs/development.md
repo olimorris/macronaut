@@ -105,7 +105,7 @@ It downloads Caddy, Traefik and the last release, so Docker Hub and ghcr.io have
 
 Merging to `main` doesn't release anything. [release-please](https://github.com/googleapis/release-please) keeps a PR open called `chore(main): release 1.2.3`, with the next version and its changelog. A [GitHub App](#the-github-app-that-opens-the-release-pr) opens it, so CI runs on it by itself. Merging that PR is the release.
 
-A `fix` raises the last number, a `feat` the middle one and a breaking change (`feat!`) the first. Only changes that people using Macronaut would notice are listed, so `docs`, `test`, `ci` and `refactor` PRs aren't. If only those have merged since the last release, there's no release PR.
+A `fix` raises the last number, a `feat` the middle one and a breaking change (`feat!`) the first. Only changes that people using Macronaut would notice are listed, so `docs`, `test`, `ci`, `refactor` and `chore` PRs aren't. If only those have merged since the last release, there's no release PR.
 
 1. Try what's on `main`.
 2. Wait for CI to pass on the release PR. It must pass before you merge. CI runs again if the PR changes, which it does when more work merges.

@@ -293,9 +293,14 @@ If the old server is gone, [restore from an off-site copy](#restore-from-one-of-
 
    ```sh
    docker compose stop app
-   docker compose run --rm --no-deps app node -e "new (require('better-sqlite3'))('/data/macronaut.db').exec(\"VACUUM INTO '/backups/move.db'\")"
-   (umask 077; docker compose run --rm --no-deps -T app cat /backups/move.db > move.db)
+   rm -f move.db
+   docker compose run --rm --no-deps app rm -f /backups/move.db &&
+     docker compose run --rm --no-deps app node -e "new (require('better-sqlite3'))('/data/macronaut.db').exec(\"VACUUM INTO '/backups/move.db'\")" &&
+     (umask 077; docker compose run --rm --no-deps -T app cat /backups/move.db > move.db) ||
+     { rm -f move.db; echo "The copy failed. Don't go on until these commands work."; }
    ```
+
+   These first remove any `move.db` left from an earlier try, so you can run them again. If making or saving the copy fails, they say so and leave no `move.db` in the Macronaut folder. Fix the error above that message, then run them all again.
 
    Don't copy `macronaut.db` yourself instead: recent changes can still be in `macronaut.db-wal`
 

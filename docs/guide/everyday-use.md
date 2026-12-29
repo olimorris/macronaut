@@ -29,7 +29,7 @@ Use this when you know the numbers and don't need to find a food.
 ## Create a food
 
 1. On Add food, press **Create a food** at the bottom. On the Foods page, pick **Foods** and press **Create**
-2. Enter its name and copy the values from the label. Pick whether they're **Per 100 g**, **Per 100 ml** or **Per serving**. A value you leave empty is saved as unknown, not 0. The barcode and portions are optional
+2. Enter its name and copy the values from the label. Pick whether they're **Per 100 g**, **Per 100 ml** or **Per serving**. **Per serving** also asks for **Size of one serving**, in g or ml. A value you leave empty is saved as unknown, not 0. The barcode and portions are optional
 3. Press **Save food**
 
 Everyone on your install can find and log it. Only you can edit or delete it. To delete it, open it from Foods, press **Delete food**, then **Yes, delete it**. That deletes it for everyone and can't be undone. Entries already logged stay.
@@ -44,7 +44,7 @@ To start with an empty one:
 2. Give it a name, then add items with **Add a food** or **Type in calories**
 3. Press **Save meal**
 
-To log the whole meal, press the `+` beside it on Add food. Your saved meals are private: only you see them. **Delete meal** doesn't ask first, but **Undo** puts it back.
+To log the whole meal, press the `+` beside it on Add food. Your saved meals are private: only you see them. To delete one, open it from Foods and press **Delete meal**. It doesn't ask first, but **Undo** puts it back.
 
 ## Recipes
 
@@ -55,7 +55,7 @@ To log the whole meal, press the `+` beside it on Add food. Your saved meals are
 
 One portion is the total weight divided by the number of portions. Without a cooked weight, the ingredients' weights are added up, and 1 ml counts as 1 g. Cooking changes the weight, so weigh the cooked food and enter it if you want to log in grams accurately. You can log a recipe in **Portions** or **Grams**.
 
-Everyone on your install can see and log your recipes. Only you can change or delete them. **Delete recipe**, then **Yes, delete it**, deletes one for everyone and can't be undone. Entries already logged, and saved meals that include it, stay.
+Everyone on your install can see and log your recipes. Only you can change or delete them. To delete one, open it from Foods, press **Delete recipe**, then **Yes, delete it**. That deletes it for everyone and can't be undone. Entries already logged, and saved meals that include it, stay.
 
 ## Fix a scanned food
 
