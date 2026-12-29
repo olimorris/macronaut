@@ -317,7 +317,11 @@ try {
 	const bytes = [...images.keys()].reduce((sum, f) => sum + readFileSync(join(OUT, f)).length, 0);
 	console.log(`Saved ${images.size} images, ${Math.round(bytes / 1000)} kB in all`);
 } finally {
-	await chrome?.close();
-	await stop();
-	remove();
+	// The app is stopped and the folder removed even if Chrome won't close.
+	try {
+		await chrome?.close();
+	} finally {
+		await stop();
+		remove();
+	}
 }

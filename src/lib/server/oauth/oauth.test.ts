@@ -312,9 +312,15 @@ describe('the approval page', () => {
 
 	// With the same password again, the one that's typed is still right. So only the check that it
 	// hasn't been reset since the request came in can stop it.
-	test.each(['another long password', PASSWORD])(
+	test.each([
+		[
+			'another long password',
+			{ failed: { scope: 'log:read', problems: { password: "That isn't your password." } } }
+		],
+		[PASSWORD, { status: 400, message: 'Your password has just changed. Sign in and try again.' }]
+	])(
 		'a password reset to "%s" while the app is being checked stops the connection',
-		async (password) => {
+		async (password, expected) => {
 			const { device, user } = await signedIn();
 			const asked = await ask();
 			outside.mockImplementation(async () => {
@@ -322,9 +328,9 @@ describe('the approval page', () => {
 				return Response.json(app.details);
 			});
 
-			const shown = await visit(device, asked, 'allow').catch(() => undefined);
+			const { to, status, message, failed } = await visit(device, asked, 'allow');
 
-			expect(shown?.to).toBeUndefined();
+			expect({ to, status, message, failed }).toEqual(expected);
 			expect(db.select().from(connections).all()).toEqual([]);
 		}
 	);
