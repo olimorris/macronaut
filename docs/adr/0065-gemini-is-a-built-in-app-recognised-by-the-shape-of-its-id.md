@@ -9,7 +9,7 @@ amends: [60, 64]
 
 ## Context
 
-The real Gemini was tried on 30 December 2026, and Macronaut refused it. Macronaut advertises client ID metadata documents, so Gemini sent the address of one of its own:
+The real Gemini was tried on 30 December 2026 with no ID or secret typed in, and Macronaut refused it. Macronaut advertises client ID metadata documents, so Gemini sent the address of one of its own:
 
 `https://accountlinking.google.com/clientidmetadata/user_bound_provider/user_bound_custom-mcp-<hex>`
 
@@ -50,7 +50,7 @@ Anyone with a Google account can get an ID of this shape, start connecting in th
 
 ## Alternatives rejected
 
-- **Leaving Gemini as an added app**: Gemini sends its own ID when none is typed in, so the plain way of connecting fails. Nobody knows if it uses a typed one
+- **Leaving Gemini as an added app**: this works, and the real Gemini connected that way on 30 December 2026. But each person has to add the app in Macronaut and copy an ID and secret into Gemini. If they leave those out, Gemini sends its own ID and is refused
 - **Any ID on `accountlinking.google.com`**: it would let in other Google services that nobody has looked at
 - **All six redirect addresses**: only the one above has been seen in use, and the sandbox and test hosts aren't for real people
 - **Setting the provider's `scopes` to ours**: the document is then accepted, but Allow leads back to the approval page for every app
@@ -64,4 +64,4 @@ Anyone with a Google account can get an ID of this shape, start connecting in th
 - Connecting needs the server to be able to reach accountlinking.google.com. Refreshing and reading don't
 - Google learns that this server is asking about that ID
 - The warning is all that protects someone who's sent a link, along with having to enter their password
-- The fix has been tested only against a stand-in, not the real Gemini
+- Connecting with no ID or secret has been tested only against a stand-in, not the real Gemini

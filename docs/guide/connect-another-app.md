@@ -4,7 +4,7 @@
 
 Any other app can connect too, if it speaks MCP, signs in with OAuth and lets you type in a client ID and secret. You add it in Macronaut first, which gives you the ID and secret to paste into the app.
 
-This has been tested with a stand-in that behaves as the standards say, not with a real app. The names of the buttons and fields in yours will differ, so follow its own help too.
+The real Gemini connected this way on 30 December 2026, before it was built in. Logging a food, and staying connected past the first hour, weren't confirmed with it. Those have only been tested with a stand-in that behaves as the standards say. The names of the buttons and fields in yours will differ, so follow its own help too.
 
 ## Before you start
 

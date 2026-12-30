@@ -2,7 +2,7 @@
 
 Tell Gemini "I had two eggs and toast" and it's in your log. Ask "how am I doing this month?" and get the answer from your own log. You choose whether Gemini can only read your log, add to it, or manage your goals, meals and foods too.
 
-**This hasn't been confirmed with the real Gemini yet.** On 30 December 2026, connecting was tried with the real Gemini, and Macronaut refused it. That's been fixed, but the fix has only been tested against a stand-in for Gemini. If a step here doesn't match what you see, follow [Google's help page](https://support.google.com/gemini/answer/17209137), which may have changed.
+**This hasn't been confirmed with the real Gemini yet.** On 30 December 2026, connecting this way was tried with the real Gemini, and Macronaut refused it. That's been fixed, but the fix has only been tested against a stand-in for Gemini. If a step here doesn't match what you see, follow [Google's help page](https://support.google.com/gemini/answer/17209137), which may have changed.
 
 ## Before you start
 
