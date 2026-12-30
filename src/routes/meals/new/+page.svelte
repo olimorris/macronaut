@@ -12,6 +12,7 @@
 <TimeZone known={data.timeZone} />
 
 <MealEditor
+	foodUnit={data.foodUnit}
 	title="New saved meal"
 	items={data.items}
 	action="?{data.keep.slice(1)}"

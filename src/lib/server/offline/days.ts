@@ -3,6 +3,7 @@ import { goalForDay } from '#lib/server/goals/goals.ts';
 import { mainNumber } from '#lib/server/goals/preferences.ts';
 import type { todayFor } from '#lib/server/goals/today.ts';
 import type { Db } from '#lib/server/db/index.ts';
+import { foodUnit } from '#lib/server/food-unit/unit.ts';
 import { isMarkedComplete } from '#lib/server/log/complete.ts';
 import { entriesBetween, entriesForDay, type LogEntry } from '#lib/server/log/entries.ts';
 import { total, totals } from '#lib/server/log/nutrition.ts';
@@ -63,7 +64,9 @@ export function loadDay(
 		...lastWeek(entriesBetween(db, userId, addDays(today, -6), today), today, todayMarkedComplete),
 		/** The latest of all, whichever day this is. */
 		weight: weight ? { kg: weight.kg, day: weight.day, time: weight.time } : null,
-		weightUnit: weightUnit(db, userId)
+		weightUnit: weightUnit(db, userId),
+		/** Days that devices saved before this was added don't have it, and read as grams. */
+		foodUnit: foodUnit(db, userId)
 	};
 }
 

@@ -36,7 +36,7 @@ beforeEach(async () => {
 	for (const table of [authenticators, recoveryCodes, invites]) db.delete(table).run();
 	changeUsername(db, ann, 'Ann');
 	db.update(users)
-		.set({ role: 'admin', weightUnit: 'kg', mainNumber: 'left', country: 'uk' })
+		.set({ role: 'admin', weightUnit: 'kg', mainNumber: 'left', country: 'uk', foodUnit: null })
 		.run();
 	await signIn('Ann');
 });
@@ -215,7 +215,8 @@ test('a new username shows in Settings and People without a reload, once it is a
 test.each([
 	{ setting: 'the weight unit', from: 'kg', to: 'st', next: 'lb' },
 	{ setting: 'the main number', from: 'left', to: 'eaten', next: 'left' },
-	{ setting: 'the country', from: 'uk', to: 'us', next: 'other' }
+	{ setting: 'the country', from: 'uk', to: 'us', next: 'other' },
+	{ setting: 'food amounts', from: 'g', to: 'oz', next: 'g' }
 ])(
 	'$setting goes back to what was saved last, even if the page has not loaded again since',
 	async ({ from, to, next }) => {

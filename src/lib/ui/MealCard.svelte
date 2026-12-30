@@ -7,19 +7,21 @@
 	import { resolve } from '$app/paths';
 	import type { ShownDay, ShownEntry } from '#lib/offline/waiting.ts';
 	import Button from './Button.svelte';
+	import { amountText, type FoodUnit } from './food-unit.ts';
 	import FoodTags from './FoodTags.svelte';
 	import { isFolded, toggleFolded } from './folded-meals.svelte.ts';
 	import { whole } from './format.ts';
 	import Icon from './Icon.svelte';
 	import { orMore } from './MacroBar.svelte';
 	import PlusIcon from './PlusIcon.svelte';
-	import { quantity } from './portion.ts';
 	import type { createSwipe } from './swipe.svelte.ts';
 	import WaitingEntry from './WaitingEntry.svelte';
 
 	interface Props {
 		meal: ShownDay['meals'][number];
 		day: string;
+		/** What amounts are shown in. */
+		foodUnit: FoodUnit;
 		offline: boolean;
 		/** The food being dragged, wherever it's from. */
 		moving?: string;
@@ -34,8 +36,19 @@
 		oncopy: () => void;
 	}
 
-	let { meal, day, offline, moving, landing, draggable, swipe, ondelete, copying, oncopy }: Props =
-		$props();
+	let {
+		meal,
+		day,
+		foodUnit,
+		offline,
+		moving,
+		landing,
+		draggable,
+		swipe,
+		ondelete,
+		copying,
+		oncopy
+	}: Props = $props();
 
 	const uid = $props.id();
 
@@ -51,7 +64,7 @@
 
 	const name = (entry: ShownEntry) => entry.name ?? 'Typed-in calories';
 	const amount = ({ amount, amountUnit }: ShownEntry) =>
-		amount === null ? '' : quantity(amount, amountUnit!);
+		amount === null ? '' : amountText(amount, amountUnit!, foodUnit);
 	/** What hasn't been sent opens from this device. */
 	const href = ({ id, waiting }: ShownEntry) =>
 		resolve(waiting ? '/today/waiting/[id]' : '/today/entry/[id]', { id });

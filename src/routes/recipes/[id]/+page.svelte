@@ -4,13 +4,14 @@
 	import Card from '#lib/ui/Card.svelte';
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
 	import { foodName } from '#lib/ui/food-name.ts';
+	import { amountText } from '#lib/ui/food-unit.ts';
 	import { fine, whole } from '#lib/ui/format.ts';
 	import { sendForm } from '#lib/ui/forms.ts';
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import OffCredit from '#lib/ui/OffCredit.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
 	import { RARELY_GIVEN } from '#lib/ui/nutrition.ts';
-	import { forAmount, kcal, quantity } from '#lib/ui/portion.ts';
+	import { forAmount, kcal } from '#lib/ui/portion.ts';
 
 	let { data } = $props();
 
@@ -68,9 +69,13 @@
 
 	<p>
 		Makes {fine(recipe.portions)}
-		{recipe.portions === 1 ? 'portion' : 'portions'} of {quantity(recipe.portionWeight, 'g')}.
+		{recipe.portions === 1 ? 'portion' : 'portions'} of {amountText(
+			recipe.portionWeight,
+			'g',
+			data.foodUnit
+		)}.
 		{recipe.cookedWeight === null ? 'The ingredients weigh' : 'Cooked, it weighs'}
-		{quantity(recipe.weight, 'g')}.
+		{amountText(recipe.weight, 'g', data.foodUnit)}.
 	</p>
 
 	<section aria-labelledby="ingredients">
@@ -81,7 +86,7 @@
 					<ListRow
 						title={food ? foodName(food) : 'A food that no longer exists'}
 						detail={food
-							? `${quantity(amount, food.per)}, ${kcal(forAmount(food.calories, amount))}`
+							? `${amountText(amount, food.per, data.foodUnit)}, ${kcal(forAmount(food.calories, amount))}`
 							: fine(amount)}
 					/>
 				</li>

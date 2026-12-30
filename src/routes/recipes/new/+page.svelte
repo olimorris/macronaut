@@ -1,11 +1,16 @@
 <script lang="ts">
 	import RecipeEditor from '../RecipeEditor.svelte';
 
-	let { form } = $props();
+	let { data, form } = $props();
 </script>
 
 <svelte:head>
 	<title>New recipe - Macronaut</title>
 </svelte:head>
 
-<RecipeEditor title="New recipe" back="/foods?show=recipes" message={form?.message} />
+<RecipeEditor
+	title="New recipe"
+	foodUnit={data?.foodUnit}
+	back="/foods?show=recipes"
+	message={form?.message}
+/>

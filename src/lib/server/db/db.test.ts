@@ -287,7 +287,7 @@ describe('opening the database', () => {
 		after.close();
 
 		expect(has).toEqual([
-			users.map((user) => ({ ...user, weight_unit: 'kg', country: null })),
+			users.map((user) => ({ ...user, weight_unit: 'kg', country: null, food_unit: null })),
 			logged.map((entry) => ({ ...entry, ...newer, ...unmoved, ...unlinked }))
 		]);
 	});
@@ -383,9 +383,9 @@ describe('opening the database', () => {
 		const codes = after.prepare('SELECT * FROM weight_codes').all();
 		after.close();
 
-		// A later migration adds the country, which stays empty for those already here.
+		// Later migrations add the country and food unit, which stay empty for those already here.
 		const [users, keys, weights] = had;
-		const unpicked = users.map((user) => ({ ...(user as object), country: null }));
+		const unpicked = users.map((user) => ({ ...(user as object), country: null, food_unit: null }));
 		expect(has).toEqual([unpicked, keys, weights]);
 		expect(codes).toEqual([]);
 	});

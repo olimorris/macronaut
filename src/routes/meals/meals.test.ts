@@ -428,6 +428,17 @@ describe('making and changing a meal', () => {
 	});
 });
 
+test('with ounces on, a typed-in item keeps its amount unless it is typed over', () => {
+	const old = typed({ amount: 100, amountUnit: 'ml', calories: 200 });
+	const fields = {
+		...{ name: 'Coffee', amount: '3.38', calories: '200', protein: '', carbs: '', fat: '' },
+		...{ alcohol: '', caffeine: '' }
+	};
+
+	expect(typedFrom(fields, old, 'oz')).toMatchObject({ amount: 100, calories: 200 });
+	expect(typedFrom({ ...fields, amount: '8' }, old, 'oz').amount).toBe(236.588);
+});
+
 test('a food with a brand has it in the editor, and in what the meal logs', async () => {
 	db.update(offFoods).set({ brand: 'Oaties' }).run();
 	const saved = await made([food('off', bar, 50)]);

@@ -10,17 +10,20 @@
 	import ChevronIcon from '#lib/ui/ChevronIcon.svelte';
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
 	import { foodName } from '#lib/ui/food-name.ts';
+	import { amountField, amountText, unitName, type FoodUnit } from '#lib/ui/food-unit.ts';
 	import FoodSearch from '#lib/ui/FoodSearch.svelte';
 	import { editable } from '#lib/ui/format.ts';
 	import { sendForm } from '#lib/ui/forms.ts';
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
-	import { forAmount, kcal, quantity } from '#lib/ui/portion.ts';
+	import { forAmount, kcal } from '#lib/ui/portion.ts';
 	import TextField from '#lib/ui/TextField.svelte';
 	import WarningBox from '#lib/ui/WarningBox.svelte';
 
 	interface Props {
 		title: string;
+		/** What amounts are typed and shown in. */
+		foodUnit?: FoodUnit;
 		/** The recipe being changed. */
 		recipe?: OwnRecipe;
 		/** Where closing goes. */
@@ -29,7 +32,7 @@
 		message?: string;
 	}
 
-	let { title, recipe, back, message }: Props = $props();
+	let { title, foodUnit = 'g', recipe, back, message }: Props = $props();
 
 	/** Its address, and what's put after it. */
 	let [place, search] = $derived(back.split(/(?=\?)/));
@@ -38,7 +41,9 @@
 	const first = untrack(() => recipe);
 	let name = $state(first?.name ?? '');
 	let portions = $state(first ? editable(first.portions) : '');
-	let cookedWeight = $state(editable(first?.cookedWeight ?? null));
+	const unit = untrack(() => foodUnit);
+	const shownWeight = amountField(first?.cookedWeight ?? null, 'g', unit);
+	let cookedWeight = $state(shownWeight);
 	let made = 0;
 	let ingredients = $state.raw(
 		(first?.ingredients ?? []).map((ingredient) => ({ key: made++, ...ingredient }))
@@ -99,13 +104,17 @@
 			/>
 			<TextField
 				variant="form"
-				label="Cooked weight (g), optional"
-				hint="Without it, the ingredients' weights are added up. 1 ml counts as 1 g."
+				label="Cooked weight ({unitName('g', unit)}), optional"
+				hint="Without it, the ingredients' weights are added up. {unit === 'g'
+					? '1 ml counts as 1 g.'
+					: "A drink's 1 fl oz counts as about 1 oz."}"
 				name="cookedWeight"
 				inputmode="decimal"
 				autocomplete="off"
 				bind:value={cookedWeight}
 			/>
+			<input type="hidden" name="unit" value={unit} />
+			<input type="hidden" name="shown-cookedWeight" value={shownWeight} />
 			<input type="hidden" name="ingredients" value={sent} />
 		</form>
 
@@ -121,7 +130,7 @@
 							<ListRow
 								title={what}
 								detail={food
-									? `${quantity(amount, food.per)}, ${kcal(forAmount(food.calories, amount))}`
+									? `${amountText(amount, food.per, unit)}, ${kcal(forAmount(food.calories, amount))}`
 									: 'Remove it to save the recipe'}
 								onclick={food ? () => (open = { view: 'amount', food, at: key }) : undefined}
 							>
@@ -166,6 +175,7 @@
 			{const at = $derived(open.at)}
 			<AmountPanel
 				food={open.food}
+				foodUnit={unit}
 				start={ingredients.find(({ key }) => key === at)?.amount}
 				label={at === undefined ? 'Add to recipe' : 'Change amount'}
 				onadd={put}

@@ -3,7 +3,7 @@
 	without a connection. The meal can be changed, and the amount if the food was refused.
 -->
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Button from '#lib/ui/Button.svelte';
@@ -11,7 +11,8 @@
 	import EmptyPage from '#lib/ui/EmptyPage.svelte';
 	import EntryScreen from '#lib/ui/EntryScreen.svelte';
 	import EntryValues from '#lib/ui/EntryValues.svelte';
-	import { editable, parseNumber, removeFrom } from '#lib/ui/format.ts';
+	import { amountField, inUnit, readAmount, unitName, type FoodUnit } from '#lib/ui/food-unit.ts';
+	import { editable, fine, removeFrom } from '#lib/ui/format.ts';
 	import { entrySource, MEAL_OPTIONS } from '#lib/ui/labels.ts';
 	import { deleteEntry, moveQuietly } from '#lib/ui/log.svelte.ts';
 	import type { Meal } from '#lib/ui/meals.ts';
@@ -27,9 +28,14 @@
 		/** Whose device this is. Nobody else's food opens. */
 		account: string | null;
 		today: string;
+		/** What amounts are typed and shown in. */
+		foodUnit?: FoodUnit;
 	}
 
-	let { id, account, today }: Props = $props();
+	let { id, account, today, foodUnit = 'g' }: Props = $props();
+
+	// The field stays in the unit it opened in.
+	const unit = untrack(() => foodUnit);
 
 	const uid = $props.id();
 
@@ -48,7 +54,8 @@
 		const found = entriesOf(account).find((one) => one.id === id);
 		if (found && isUnsent(found)) {
 			({ meal } = found);
-			amount = editable(found.values.amount);
+			const { amount: saved, amountUnit } = found.values;
+			amount = amountField(saved, amountUnit ?? 'g', unit);
 			entry = found;
 			return;
 		}
@@ -62,10 +69,13 @@
 	let title = $derived(entry?.values.name ?? 'Typed-in calories');
 	/** In the middle of a sentence. */
 	let what = $derived(entry?.values.name ?? 'typed-in calories');
-	let resized = $derived(amount !== editable(entry?.values.amount ?? null));
+	let measure = $derived(entry?.values.amountUnit ?? 'g');
+	let resized = $derived(amount !== amountField(entry?.values.amount ?? null, measure, unit));
+	/** The amount in the field, in g or ml. */
+	const read = () => readAmount(amount, measure, unit, entry?.values.amount);
 	let values = $derived.by(() => {
 		if (!entry) return;
-		const typed = resized ? parseNumber(amount) : null;
+		const typed = resized ? read() : null;
 		return typed ? valuesFor(entry.values, typed) : entry.values;
 	});
 	let about = $derived(
@@ -90,7 +100,7 @@
 	async function save(event: SubmitEvent) {
 		event.preventDefault();
 		if (!entry) return;
-		const typed = parseNumber(amount);
+		const typed = read();
 		problem = resized && !(typed !== null && typed > 0) ? 'Enter an amount above 0.' : undefined;
 		if (problem) return;
 
@@ -126,14 +136,14 @@
 	<title>{title} - Macronaut</title>
 </svelte:head>
 
-{#snippet reading(label: string, value: number | null, unit: string)}
+{#snippet reading(label: string, value: string, unit: string)}
 	<dl>
 		<dt>{label}</dt>
 		<dd>
-			{#if value === null}
+			{#if !value}
 				<span class="unknown">Unknown</span>
 			{:else}
-				<strong>{editable(value)}</strong> <span class="unit">{unit}</span>
+				<strong>{value}</strong> <span class="unit">{unit}</span>
 			{/if}
 		</dd>
 	</dl>
@@ -159,14 +169,20 @@
 						<TextField
 							variant="row"
 							label="Amount"
-							unit={entry.values.amountUnit!}
+							unit={unitName(measure, unit)}
 							inputmode="decimal"
 							autocomplete="off"
 							error={problem}
 							bind:value={amount}
 						/>
 					{:else}
-						{@render reading('Amount', entry.values.amount, entry.values.amountUnit!)}
+						{@render reading(
+							'Amount',
+							unit === 'g'
+								? editable(entry.values.amount)
+								: fine(inUnit(entry.values.amount, measure, unit)),
+							unitName(measure, unit)
+						)}
 					{/if}
 				</Card>
 			{/if}
@@ -174,7 +190,7 @@
 			<EntryValues hint="These can be changed once it's been sent.">
 				{#snippet row({ nutrient, label, unit })}
 					<!-- One kept by an older version of the app has no alcohol or caffeine. -->
-					{@render reading(label, values[nutrient] ?? null, unit)}
+					{@render reading(label, editable(values[nutrient] ?? null), unit)}
 				{/snippet}
 			</EntryValues>
 		</form>
@@ -219,7 +235,8 @@
 	}
 
 	.unit {
-		width: 1.875rem;
+		min-width: 1.875rem;
+		white-space: nowrap;
 		color: var(--color-quiet);
 	}
 

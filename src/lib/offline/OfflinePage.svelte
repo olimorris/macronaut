@@ -63,6 +63,8 @@
 	});
 	let data = $derived(saved?.days.find((one) => one.day === day));
 	let newest = $derived(saved?.days.at(-1));
+	/** A day saved by an older version of the app has none. */
+	let foodUnit = $derived(newest?.foodUnit ?? 'g');
 	let hasWaiting = $derived(
 		entriesOf(account).some(
 			(entry) => entry.day === day && showsSince(entry, saved?.updatedAt ?? 0)
@@ -103,6 +105,7 @@
 			{account}
 			{day}
 			{today}
+			{foodUnit}
 			{meal}
 			often={lists?.often ?? null}
 			meals={lists?.meals ?? null}
@@ -118,7 +121,7 @@
 	<PageHeader {title} />
 {:else if path.startsWith(WAITING) && account}
 	{#key path}
-		<WaitingScreen id={path.slice(WAITING.length)} {account} {today} />
+		<WaitingScreen id={path.slice(WAITING.length)} {account} {today} {foodUnit} />
 	{/key}
 	<Notice />
 {:else if path !== '/'}

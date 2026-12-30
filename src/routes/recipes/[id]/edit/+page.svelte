@@ -12,6 +12,7 @@
 {#key data.recipe.id}
 	<RecipeEditor
 		title="Edit recipe"
+		foodUnit={data.foodUnit}
 		recipe={data.recipe}
 		back="/recipes/{data.recipe.id}"
 		message={form?.message}

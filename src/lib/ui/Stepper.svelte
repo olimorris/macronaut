@@ -11,7 +11,7 @@
 		value: number | null;
 		/** Shown after the number. */
 		unit?: string;
-		/** How far a press goes: 10 for g and ml, 0.1 for a weight. */
+		/** How far a press goes: 10 for g and ml, 1 for oz and fl oz, 0.1 for a weight. */
 		step?: number;
 		/** The field's name, when it's part of a form that's sent. */
 		name?: string;

@@ -227,6 +227,21 @@ test('the amount panel shows the values for the amount, and unknown ones as unkn
 	expect(text).toContain('Add to dinner');
 });
 
+test('with ounces on, the amount panel is in ounces, and its values are for the exact amount', () => {
+	const { body } = render(AmountPanel, {
+		props: { food, foodUnit: 'oz', last: 100, meal: 'dinner', onadd: async () => {} }
+	});
+	const text = body.replace(/<!--.*?-->|<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+
+	expect(body).toContain('value="3.53"');
+	expect(text).toContain('Last time you had 3.5 oz');
+	expect(text).toContain('Half can, 7.1 oz');
+	expect(text).toContain('74 kcal per 100 g');
+	// 100 g, not the 3.53 oz that shows.
+	expect(text).toMatch(/kcal 74 /);
+	expect(body).toMatch(/aria-pressed="true"[^>]*>3\.5 oz</);
+});
+
 test('less and more step in tens, and never reach zero', () => {
 	expect([less(200), less(185), less(10), more(200), more(185)]).toEqual([190, 180, 10, 210, 190]);
 });

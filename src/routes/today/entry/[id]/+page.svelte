@@ -5,6 +5,7 @@
 	import Card from '#lib/ui/Card.svelte';
 	import EntryScreen from '#lib/ui/EntryScreen.svelte';
 	import EntryValues from '#lib/ui/EntryValues.svelte';
+	import { amountField, unitName } from '#lib/ui/food-unit.ts';
 	import { editable, removeFrom } from '#lib/ui/format.ts';
 	import { sendForm } from '#lib/ui/forms.ts';
 	import { entrySource, MEAL_OPTIONS } from '#lib/ui/labels.ts';
@@ -57,16 +58,18 @@
 			<Switch label="Meal" name="meal" options={MEAL_OPTIONS} value={entry.meal} />
 
 			{#if entry.amount !== null}
-				<input type="hidden" name="shown-amount" value={editable(entry.amount)} />
+				{const shown = $derived(amountField(entry.amount, entry.amountUnit!, data.foodUnit))}
+				<input type="hidden" name="unit" value={data.foodUnit} />
+				<input type="hidden" name="shown-amount" value={shown} />
 				<Card rows>
 					<TextField
 						variant="row"
 						label="Amount"
-						unit={entry.amountUnit!}
+						unit={unitName(entry.amountUnit!, data.foodUnit)}
 						name="amount"
 						inputmode="decimal"
 						autocomplete="off"
-						value={editable(entry.amount)}
+						value={shown}
 						error={form?.problems.amount}
 					/>
 				</Card>

@@ -10,7 +10,7 @@ paths:
   - 'src/hooks.server.ts'
   - 'vite.config.ts'
 amends: [6]
-amended_by: [23]
+amended_by: [23, 63]
 ---
 
 # The last 7 days are kept on the device, for one account at a time

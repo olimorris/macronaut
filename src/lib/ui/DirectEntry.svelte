@@ -20,8 +20,11 @@
 		label?: string;
 		/** What the fields start with, to change values typed before. */
 		start?: Partial<Record<'name' | (typeof TYPED_IN)[number], string>>;
-		/** Given for something with an amount, which can then be changed too. */
-		amount?: { start: string; unit: 'g' | 'ml' };
+		/**
+		 * Given for something with an amount, which can then be changed too. `unit` is what it's typed
+		 * in, such as "g" or "fl oz".
+		 */
+		amount?: { start: string; unit: string };
 		/** For values that were already without calories. */
 		caloriesOptional?: boolean;
 		/** `fields` has `amount` too, if there's an `amount` field. */
