@@ -102,9 +102,11 @@
 			};
 		});
 
-	const describe = ({ can, createdAt, lastUsedAt }: Row) =>
-		`${can}. Added ${exactly(createdAt)}. ` +
-		(lastUsedAt ? `Last used ${recently(lastUsedAt, data.now)}` : 'Never used');
+	const describe = ({ can, createdAt, lastUsedAt }: Row) => [
+		can,
+		`Added ${exactly(createdAt)}`,
+		lastUsedAt ? `Last used ${recently(lastUsedAt, data.now)}` : 'Never used'
+	];
 
 	function describeAdded({ createdAt, needsAddress, connected }: AddedApp) {
 		const state = needsAddress
@@ -112,7 +114,7 @@
 			: connected
 				? 'Connected'
 				: 'Not connected';
-		return `Added ${exactly(createdAt)}. ${state}`;
+		return [`Added ${exactly(createdAt)}`, state];
 	}
 </script>
 
@@ -126,7 +128,7 @@
 		<Card as="ul" rows aria-label={title}>
 			{#each rows as row (row.id)}
 				<li>
-					<ListRow title={row.name} detail={describe(row)}>
+					<ListRow title={row.name} lines={describe(row)}>
 						{#snippet end()}
 							<Button
 								variant="outlined"
@@ -152,7 +154,7 @@
 		<Card as="ul" rows aria-label="Apps you added">
 			{#each data.addedApps as app (app.id)}
 				<li class="added">
-					<ListRow title={app.name} detail={describeAdded(app)}>
+					<ListRow title={app.name} lines={describeAdded(app)}>
 						{#snippet end()}
 							<Button
 								variant="outlined"
@@ -198,7 +200,9 @@
 				Add another app
 			</Button>
 			<a href={OTHER_GUIDE} target="_blank" rel="noreferrer">How to connect another app</a>
-			<Button variant="soft" size="large" href="/settings/connections/new-key">Make a key</Button>
+			<Button variant="soft" size="large" href="/settings/connections/new-key">
+				Make an API key
+			</Button>
 			<Button variant="soft" size="large" href="/settings/connections/new-scale">
 				Add a scale
 			</Button>
@@ -225,8 +229,8 @@
 			</a>
 		</section>
 		<section>
-			{@render list('key', 'Keys', data.keys, 'You have no keys.')}
-			<Button size="large" href="/settings/connections/new-key">Make a key</Button>
+			{@render list('key', 'API keys', data.keys, 'You have no API keys.')}
+			<Button size="large" href="/settings/connections/new-key">Make an API key</Button>
 		</section>
 		<section>
 			{@render list('scale', 'Scale', data.scales, 'No scale is connected.')}

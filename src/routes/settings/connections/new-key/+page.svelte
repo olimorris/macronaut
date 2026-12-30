@@ -23,13 +23,13 @@
 </script>
 
 <svelte:head>
-	<title>{made ? 'Your new key' : 'Make a key'} - Macronaut</title>
+	<title>{made ? 'Your new API key' : 'Make an API key'} - Macronaut</title>
 </svelte:head>
 
 <svelte:window onpagehide={() => flushSync(() => (left = form?.made?.id))} />
 
 {#if made && setup}
-	<Made title="Your new key" name={made.name} label="Key" token={made.token} copy="Copy key">
+	<Made title="Your new API key" name={made.name} label="Key" token={made.token} copy="Copy key">
 		{#snippet warning()}
 			Anyone who has it can read your log and weight{made.canAdd ? ', and change your log,' : ''} until
 			you end it.
@@ -77,7 +77,7 @@
 	</Made>
 {:else}
 	<MakeForm
-		title="Make a key"
+		title="Make an API key"
 		action="?/makeKey"
 		button="Make key"
 		{data}

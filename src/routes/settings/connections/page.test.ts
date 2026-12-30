@@ -174,7 +174,10 @@ describe('the list', () => {
 		);
 		expect(rows).toHaveLength(3);
 		expect(body).toContain('No scale is connected.');
-		expect(rows[0]).toMatch(/Claude.*Read only.*Added 26 Mar 2027.*Last used just now/s);
+		// Each fact is a line of its own, with no full stop.
+		expect(body).toMatch(
+			/>Claude<\/span>\s*<span[^>]*>Read only<\/span>\s*<span[^>]*>Added 26 Mar 2027, \d\d:\d\d<\/span>\s*<span[^>]*>Last used just now<\/span>/
+		);
 		expect(rows.find((row) => row.includes('Unused key'))).toMatch(/Added.*Never used/s);
 		expect(rows.find((row) => row.includes('Used key'))).toMatch(/Last used just now/);
 	});
@@ -238,13 +241,13 @@ test.each([
 
 	expect(apps).toContain('>Apps</h2>');
 	expect(guideLinks(apps)).toEqual(APP_GUIDES);
-	// Make a key is the main button now, so this isn't styled as one.
+	// Make an API key is the main button now, so this isn't styled as one.
 	expect(apps).not.toMatch(/class="[^"]*\bguide\b/);
 });
 
 test.each([
 	[
-		'Make a key',
+		'Make an API key',
 		showKeyPage,
 		'How to connect Claude Code or Codex',
 		'connect-claude-code-and-codex.md'
@@ -317,7 +320,7 @@ describe('making a key', () => {
 		await makeKey({ scope: 'log:read log:add' });
 
 		expect(allKeys()).toMatchObject([{ scope: 'log:read log:add' }]);
-		expect(await show()).toMatch(/Read and add\. Added/);
+		expect(await show()).toMatch(/>Read and add<.*?>Added /s);
 		// A slip elsewhere in the form doesn't change what was picked.
 		const failed = await makeKey({ scope: 'log:read log:add', password: 'wrong' });
 		expect(checked(await showKeyPage(failed!.data))).toEqual([
@@ -429,9 +432,9 @@ describe('apps a person adds', () => {
 		const rows = [...section.matchAll(/<li[^>]*>(.*?)<\/li>/gs)].map(([, row]) => row);
 		expect(rows).toHaveLength(3);
 		for (const [{ id }, name, state, link] of [
-			[waiting, 'Waiting', '. It still needs its redirect address', 'Add its redirect address'],
-			[unused, 'Unused', '. Not connected', 'Change its redirect address'],
-			[used, 'Used', '. Connected', 'Change its redirect address']
+			[waiting, 'Waiting', '>It still needs its redirect address<', 'Add its redirect address'],
+			[unused, 'Unused', '>Not connected<', 'Change its redirect address'],
+			[used, 'Used', '>Connected<', 'Change its redirect address']
 		] as const) {
 			const row = rows.find((row) => row.includes(`href="/settings/connections/apps/${id}"`));
 			expect(row).toContain(state);
@@ -626,9 +629,9 @@ describe('weight codes', () => {
 		openWithWeightCode(db, 'ann', mine.token);
 
 		const body = await show();
-		expect(body).toContain('You have no keys.');
+		expect(body).toContain('You have no API keys.');
 		expect(body).toMatch(
-			/My scale.*?Can only add weights\. Added 26 Dec 2026.*?Last used just now/s
+			/My scale.*?>Can only add weights<.*?>Added 26 Dec 2026.*?>Last used just now</s
 		);
 		expect(body).toMatch(/Spare.*?Never used/s);
 		expect(body).not.toContain('Ben’s scale');
