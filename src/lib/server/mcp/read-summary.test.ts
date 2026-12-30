@@ -51,10 +51,10 @@ test('averages are per logged day, both ends count, and empty days are counted a
 	eat('2026-12-04', { calories: 3000 });
 	eat('2026-12-05', { calories: 9000 });
 
-	const { days, allLoggedDays } = sum('2026-12-01', '2026-12-04');
+	const { days, figuresForAllLoggedDays } = sum('2026-12-01', '2026-12-04');
 
-	expect(days).toEqual({ finished: 4, logged: 2, nothingLogged: 2 });
-	expect(allLoggedDays).toMatchObject({
+	expect(days).toEqual({ counted: 4, logged: 2, nothingLogged: 2 });
+	expect(figuresForAllLoggedDays).toMatchObject({
 		days: 2,
 		averagePerDay: {
 			calories: { value: 2500, incomplete: false },
@@ -69,7 +69,7 @@ test('each day is held to the goal it had, when the goal changes partway', () =>
 	for (const day of ['01', '02', '03', '04', '05']) eat(`2026-12-${day}`, { calories: 1800 });
 	eat('2026-12-03', { calories: 200 });
 
-	const { daysAgainstGoal } = sum('2026-12-01', '2026-12-06').allLoggedDays;
+	const { daysAgainstGoal } = sum('2026-12-01', '2026-12-06').figuresForAllLoggedDays;
 
 	expect(daysAgainstGoal.calories).toEqual({
 		noGoal: 1,
@@ -86,7 +86,9 @@ test('a goal met by adding up decimals is exactly met', () => {
 	eat('2026-12-01', { calories: 0.1 });
 	eat('2026-12-01', { calories: 0.2 });
 
-	expect(sum('2026-12-01', '2026-12-01').allLoggedDays.daysAgainstGoal.calories.exactlyOn).toBe(1);
+	expect(
+		sum('2026-12-01', '2026-12-01').figuresForAllLoggedDays.daysAgainstGoal.calories.exactlyOn
+	).toBe(1);
 });
 
 test('an incomplete day is over goal only if what is known already is', () => {
@@ -100,8 +102,8 @@ test('an incomplete day is over goal only if what is known already is', () => {
 		eat(day, { calories: null });
 	}
 
-	const { allLoggedDays, notes } = sum('2026-12-01', '2026-12-03');
-	const { daysAgainstGoal, averagePerDay } = allLoggedDays;
+	const { figuresForAllLoggedDays, notes } = sum('2026-12-01', '2026-12-03');
+	const { daysAgainstGoal, averagePerDay } = figuresForAllLoggedDays;
 
 	expect(daysAgainstGoal.calories).toMatchObject({ over: 1, cannotTell: 2, under: 0 });
 	expect(averagePerDay).toMatchObject({ calories: { value: 1500.33, incomplete: true } });
@@ -111,9 +113,9 @@ test('an incomplete day is over goal only if what is known already is', () => {
 test('values that were never recorded are unknown, not zero', () => {
 	eat('2026-12-01', { fat: null });
 
-	const { allLoggedDays, macroSplit } = sum('2026-12-01', '2026-12-01');
+	const { figuresForAllLoggedDays, macroSplit } = sum('2026-12-01', '2026-12-01');
 
-	expect(allLoggedDays.averagePerDay).toMatchObject({
+	expect(figuresForAllLoggedDays.averagePerDay).toMatchObject({
 		fat: { value: 'unknown', incomplete: true }
 	});
 	expect(macroSplit).toEqual({
@@ -169,22 +171,27 @@ test('today is given apart, and later days are left out', () => {
 
 	const summary = sum('2026-12-25', '2026-12-31');
 
-	expect(summary.days).toEqual({ finished: 1, logged: 1, nothingLogged: 0 });
-	expect(summary.allLoggedDays.averagePerDay).toMatchObject({ calories: { value: 2500 } });
-	expect(summary.allLoggedDays.daysAgainstGoal.calories).toMatchObject({ over: 1, under: 0 });
+	expect(summary.days).toEqual({ counted: 1, logged: 1, nothingLogged: 0 });
+	expect(summary.figuresForAllLoggedDays.averagePerDay).toMatchObject({
+		calories: { value: 2500 }
+	});
+	expect(summary.figuresForAllLoggedDays.daysAgainstGoal.calories).toMatchObject({
+		over: 1,
+		under: 0
+	});
 	expect(summary.today).toMatchObject({ date: '2026-12-26', totals: { calories: { value: 300 } } });
 	expect(sum('2026-12-01', '2026-12-25')).not.toHaveProperty('today');
 });
 
-test('a period with no finished days has nothing to average', () => {
+test('a period with no counted days has nothing to average', () => {
 	eat('2026-12-26');
 	for (const [from, to] of [
 		['2026-12-26', '2026-12-26'],
 		['2027-01-01', '2027-01-31']
 	]) {
-		const { days, allLoggedDays } = sum(from, to);
-		expect(days).toEqual({ finished: 0, logged: 0, nothingLogged: 0 });
-		expect(allLoggedDays.averagePerDay).toMatch(/Nothing is logged/);
+		const { days, figuresForAllLoggedDays } = sum(from, to);
+		expect(days).toEqual({ counted: 0, logged: 0, nothingLogged: 0 });
+		expect(figuresForAllLoggedDays.averagePerDay).toMatch(/Nothing is logged/);
 	}
 });
 
@@ -210,7 +217,9 @@ test("another person's entries and goals are left out", () => {
 
 	expect(sum('2026-12-01', '2026-12-01').days.logged).toBe(0);
 	eat('2026-12-01');
-	expect(sum('2026-12-01', '2026-12-01').allLoggedDays.daysAgainstGoal.calories.noGoal).toBe(1);
+	expect(
+		sum('2026-12-01', '2026-12-01').figuresForAllLoggedDays.daysAgainstGoal.calories.noGoal
+	).toBe(1);
 });
 
 test('each logged day is listed in order, with its totals, its goals and its mark', () => {
@@ -223,11 +232,11 @@ test('each logged day is listed in order, with its totals, its goals and its mar
 	eat('2026-12-02', { calories: null });
 	eat('2026-12-01');
 
-	const { loggedDays, days } = sum('2026-12-01', '2026-12-05');
+	const { latestLoggedDays, days } = sum('2026-12-01', '2026-12-05');
 
 	const ten = { value: 10, incomplete: false };
 	const notSet = { protein: 'not set', carbs: 'not set', fat: 'not set' };
-	expect(loggedDays).toEqual([
+	expect(latestLoggedDays).toEqual([
 		{
 			date: '2026-12-01',
 			calories: { value: 100, incomplete: false },
@@ -257,7 +266,7 @@ test('each logged day is listed in order, with its totals, its goals and its mar
 		}
 	]);
 	// The 3rd is marked complete, but nothing is logged on it.
-	expect(days).toEqual({ finished: 5, logged: 3, nothingLogged: 2 });
+	expect(days).toEqual({ counted: 5, logged: 3, nothingLogged: 2 });
 });
 
 test('averages and goal counts are given for all logged days, and for the marked ones', () => {
@@ -267,14 +276,14 @@ test('averages and goal counts are given for all logged days, and for the marked
 	eat('2026-12-03', { calories: 300 });
 	for (const day of ['01', '02', '04']) setMarkedComplete(db, ann, `2026-12-${day}`, true);
 
-	const { allLoggedDays, markedCompleteDays } = sum('2026-12-01', '2026-12-05');
+	const { figuresForAllLoggedDays, figuresForMarkedCompleteDays } = sum('2026-12-01', '2026-12-05');
 
-	expect(allLoggedDays).toMatchObject({
+	expect(figuresForAllLoggedDays).toMatchObject({
 		days: 3,
 		averagePerDay: { calories: { value: 1500 } },
 		daysAgainstGoal: { calories: { over: 1, under: 2 } }
 	});
-	expect(markedCompleteDays).toMatchObject({
+	expect(figuresForMarkedCompleteDays).toMatchObject({
 		days: 2,
 		averagePerDay: { calories: { value: 2100 } },
 		daysAgainstGoal: { calories: { over: 1, under: 1 } }
@@ -290,8 +299,10 @@ test('with no logged day marked it says so, and calls none of them incomplete', 
 
 	const summary = sum('2026-12-01', '2026-12-26');
 
-	expect(summary.markedCompleteDays).toBe('No logged day in this period is marked complete');
-	expect(summary.allLoggedDays).toMatchObject({ days: 1 });
+	expect(summary.figuresForMarkedCompleteDays).toBe(
+		'No logged day in this period is marked complete'
+	);
+	expect(summary.figuresForAllLoggedDays).toMatchObject({ days: 1 });
 	expect(JSON.stringify(Object.values(summary.notes))).not.toMatch(
 		/incomplete|partial|not finished|unfinished/i
 	);
@@ -306,13 +317,13 @@ test('today counts like any other day once it is marked complete', () => {
 	const summary = sum('2026-12-25', '2026-12-31');
 
 	expect(summary).not.toHaveProperty('today');
-	expect(summary.days).toEqual({ finished: 2, logged: 2, nothingLogged: 0 });
-	expect(summary.loggedDays.map(({ date }) => date)).toEqual(['2026-12-25', '2026-12-26']);
-	expect(summary.allLoggedDays).toMatchObject({
+	expect(summary.days).toEqual({ counted: 2, logged: 2, nothingLogged: 0 });
+	expect(summary.latestLoggedDays.map(({ date }) => date)).toEqual(['2026-12-25', '2026-12-26']);
+	expect(summary.figuresForAllLoggedDays).toMatchObject({
 		averagePerDay: { calories: { value: 2000 } },
 		daysAgainstGoal: { calories: { over: 1, under: 1 } }
 	});
-	expect(summary.markedCompleteDays).toMatchObject({ days: 1 });
+	expect(summary.figuresForMarkedCompleteDays).toMatchObject({ days: 1 });
 	expect(summary.notes.join()).not.toMatch(/apart/);
 });
 
@@ -321,16 +332,19 @@ test('only the latest 31 days are listed, and the figures still cover the rest',
 		eat(`2026-10-${String(day).padStart(2, '0')}`, { calories: 100 });
 	}
 	const month = sum('2026-10-01', '2026-10-31');
-	expect(month.loggedDays).toHaveLength(31);
+	expect(month.latestLoggedDays).toHaveLength(31);
 	expect(month.notes).toEqual([]);
 
 	eat('2026-09-29', { calories: 1700 });
 	eat('2026-09-30', { calories: 1500 });
-	const { loggedDays, allLoggedDays, notes } = sum('2026-09-01', '2026-10-31');
+	const { latestLoggedDays, figuresForAllLoggedDays, notes } = sum('2026-09-01', '2026-10-31');
 
-	expect(loggedDays).toHaveLength(31);
-	expect(loggedDays[0].date).toBe('2026-10-01');
-	expect(allLoggedDays).toMatchObject({ days: 33, averagePerDay: { calories: { value: 190.91 } } });
+	expect(latestLoggedDays).toHaveLength(31);
+	expect(latestLoggedDays[0].date).toBe('2026-10-01');
+	expect(figuresForAllLoggedDays).toMatchObject({
+		days: 33,
+		averagePerDay: { calories: { value: 190.91 } }
+	});
 	expect(notes.join()).toMatch(/left out of the list: 2\./);
 });
 

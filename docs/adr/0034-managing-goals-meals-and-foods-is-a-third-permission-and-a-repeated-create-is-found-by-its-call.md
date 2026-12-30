@@ -10,6 +10,7 @@ paths:
   - 'src/routes/oauth/authorize/**'
   - 'src/routes/settings/connections/**'
 amends: [22, 26]
+amended_by: [67]
 ---
 
 # Managing goals, meals and foods is a third permission, and a repeated create is found by its call

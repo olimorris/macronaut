@@ -53,12 +53,23 @@ export const amount = z.number().positive().max(MOST);
 
 const given = z.number().nonnegative().max(MOST);
 
+/** For every place an AI gives carbs, which mean what CoFID's do (ADR 0061). */
+export const CARBS =
+	"Carbs leave out fibre. A US label's total carbohydrate includes it, so take the fibre off.";
+
 /** Nutrition an AI gives. One that's left out is unknown. */
 export const givenNutrition = {
 	...eachNutrient(() => given.optional()),
+	carbs: given.describe(CARBS).optional(),
 	alcohol: given.describe('Pure alcohol in grams. Not percent by volume, or units.').optional(),
 	caffeine: given.describe('In milligrams').optional()
 };
+
+/** A new value for something already saved, which can also be set to unknown. */
+export function givenOrUnknown(nutrient: Nutrient) {
+	const value = z.union([givenNutrition[nutrient].unwrap(), z.literal('unknown')]);
+	return nutrient === 'carbs' ? value.describe(CARBS) : value;
+}
 
 export const withUnknowns = (given: Partial<Nutrition>): Nutrition =>
 	eachNutrient((nutrient) => given[nutrient] ?? null);

@@ -5,7 +5,7 @@ import { foodFinder, type FoodResult } from '../foods/search.ts';
 import type { Portion } from '../foods/sources.ts';
 import { createFoodInput } from './create-food.ts';
 import { creditFor, describeFood, foodOutput, readId } from './search-foods.ts';
-import { amount, eachNutrient, givenNutrition, name, Refused, round, UNITS } from './values.ts';
+import { amount, eachNutrient, givenOrUnknown, name, Refused, round, UNITS } from './values.ts';
 
 const { unit, portions, barcode } = createFoodInput.shape;
 
@@ -18,9 +18,7 @@ export const editFoodInput = z.strictObject({
 	valuesAreFor: amount
 		.default(100)
 		.describe('How much the new nutrition values are for, in the unit. A packet often gives 100.'),
-	...eachNutrient((nutrient) =>
-		z.union([givenNutrition[nutrient].unwrap(), z.literal('unknown')]).optional()
-	),
+	...eachNutrient((nutrient) => givenOrUnknown(nutrient).optional()),
 	portions: portions.describe(
 		'All of its named portions, and how much each is in the unit. These replace the ones it has, so ' +
 			'include any to keep. Only for a food this person created.'

@@ -95,7 +95,7 @@ test('a search saves nothing, and the match that is picked can be logged and fou
 
 	const { data: picked } = await call('look_up_barcode', {
 		barcode: found.matches.find(({ barcode }: { barcode: string }) => barcode === BEANS).barcode,
-		pickedFromSearch: true
+		fromOpenFoodFacts: true
 	});
 
 	expect(picked).toMatchObject({ result: 'found', food: { brand: 'HEINZ BEANZ', unit: 'g' } });
@@ -170,7 +170,7 @@ describe('look_up_barcode', () => {
 
 		const { data: picked } = await call('look_up_barcode', {
 			barcode: BEANS,
-			pickedFromSearch: true
+			fromOpenFoodFacts: true
 		});
 		expect(picked.food.id).toMatch(/^off-/);
 	});

@@ -8,7 +8,7 @@ import { csv } from './csv.ts';
 export function foodLogCsv(entries: LogEntry[]): string {
 	return csv(
 		[
-			'Day',
+			'Date',
 			'Meal',
 			'Food',
 			'Amount',

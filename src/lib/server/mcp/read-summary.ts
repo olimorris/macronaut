@@ -34,7 +34,7 @@ export const summaryInput = z
 
 const count = z.number().int();
 
-const NOTHING = 'Nothing is logged on the finished days of this period';
+const NOTHING = 'Nothing is logged on the counted days of this period';
 const NONE_MARKED = 'No logged day in this period is marked complete';
 
 const figuresOutput = z.object({
@@ -75,7 +75,7 @@ export const summaryOutput = z.object({
 	units: z.string(),
 	days: z
 		.object({
-			finished: count.describe(
+			counted: count.describe(
 				"Days in the period before today, and today too once it's marked complete. Everything " +
 					'below is about these.'
 			),
@@ -83,7 +83,7 @@ export const summaryOutput = z.object({
 			nothingLogged: count.describe('Left out of the list, the averages and the goal counts')
 		})
 		.describe('Later days are not counted here, and nor is today until it is marked complete'),
-	loggedDays: z
+	latestLoggedDays: z
 		.array(
 			z.object({
 				date: z.string(),
@@ -95,8 +95,8 @@ export const summaryOutput = z.object({
 			})
 		)
 		.describe(`The most recent logged days, up to ${MOST_DAYS}, oldest first`),
-	allLoggedDays: figuresOutput.describe('For every logged day, marked complete or not'),
-	markedCompleteDays: z
+	figuresForAllLoggedDays: figuresOutput.describe('For every logged day, marked complete or not'),
+	figuresForMarkedCompleteDays: z
 		.union([figuresOutput, z.literal(NONE_MARKED)])
 		.describe('The same, for only the logged days that the person marked complete'),
 	macroSplit: z
@@ -140,7 +140,7 @@ export function readSummary(
 	{ from, to }: z.infer<typeof summaryInput>
 ): Summary {
 	const { today } = todayFor(db, userId);
-	const lastFinished = to < today ? to : addDays(today, -1);
+	const lastBeforeToday = to < today ? to : addDays(today, -1);
 	const upToToday = to < today ? to : today;
 
 	const all = entriesBetween(db, userId, from, upToToday);
@@ -149,7 +149,7 @@ export function readSummary(
 	const todayApart = hasToday && !marked.has(today);
 
 	const counted = todayApart ? all.filter((entry) => entry.day !== today) : all;
-	const finished = countDays(from, lastFinished) + (hasToday && !todayApart ? 1 : 0);
+	const dayCount = countDays(from, lastBeforeToday) + (hasToday && !todayApart ? 1 : 0);
 	const days = [...Map.groupBy(counted, (entry) => entry.day)]
 		.map(([day, entries]) => ({
 			day,
@@ -188,15 +188,15 @@ export function readSummary(
 		from,
 		to,
 		units: UNITS,
-		days: { finished, logged: days.length, nothingLogged: finished - days.length },
-		loggedDays: days.slice(-MOST_DAYS).map(({ day, entries, goal, markedComplete }) => ({
+		days: { counted: dayCount, logged: days.length, nothingLogged: dayCount - days.length },
+		latestLoggedDays: days.slice(-MOST_DAYS).map(({ day, entries, goal, markedComplete }) => ({
 			date: day,
 			...each(GOALS, (nutrient) => totalOf(entries, nutrient)),
 			goals: describeGoals(goal),
 			markedComplete
 		})),
-		allLoggedDays: figuresFor(days),
-		markedCompleteDays: markedDays.length > 0 ? figuresFor(markedDays) : NONE_MARKED,
+		figuresForAllLoggedDays: figuresFor(days),
+		figuresForMarkedCompleteDays: markedDays.length > 0 ? figuresFor(markedDays) : NONE_MARKED,
 		macroSplit: macroSplit(counted),
 		mostLogged: mostLogged(all)
 			.slice(0, MOST_LOGGED)
