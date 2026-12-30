@@ -12,7 +12,7 @@ paths:
   - 'src/hooks.server.ts'
   - 'vite.config.ts'
 amends: [6]
-amended_by: [17, 22, 26, 30, 48, 55, 60]
+amended_by: [17, 22, 26, 30, 48, 55, 60, 64]
 ---
 
 # Apps connect through OAuth, and only the apps we list can ask

@@ -46,7 +46,8 @@ export async function makeSecret<T>(
 	return { made: result.done };
 }
 
-function nameProblem(name: string) {
+/** What's wrong with the name of something a person is making, or undefined if it will do. */
+export function nameProblem(name: string) {
 	if (!name) return 'Enter a name.';
 	if (name.length > MAX_NAME_LENGTH) return `Use at most ${MAX_NAME_LENGTH} characters.`;
 	if (/\p{Cc}/u.test(name)) return 'Use only letters, numbers and symbols.';

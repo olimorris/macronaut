@@ -15,7 +15,7 @@ export const load: PageServerLoad = async ({ url, locals, setHeaders }) => {
 	});
 
 	const query = appQuery(url);
-	const approval = await openApproval(addresses(), query);
+	const approval = await openApproval(addresses(), query, locals.user!.id);
 	if ('redirect' in approval) redirect(303, approval.redirect, { external: true });
 	if ('problem' in approval) error(400, approval.problem);
 
@@ -52,7 +52,7 @@ async function answer({ url, locals }: RequestEvent, choice: Parameters<typeof a
 	const result = await answerApproval(addresses(), appQuery(url), locals.user!, choice);
 	if ('problems' in result) return result;
 	if ('problem' in result) error(400, result.problem);
-	// The library has checked that this is one of the app's published addresses.
+	// The library has checked that this is one of the app's own addresses.
 	redirect(303, result.redirect, { external: true });
 }
 

@@ -52,6 +52,8 @@ export const pagesWithoutBottomBar: PageRouteId[] = [
 	'/recipes/[id]/edit',
 	'/scan',
 	'/settings/connections',
+	'/settings/connections/apps/[id]',
+	'/settings/connections/new-app',
 	'/settings/connections/new-key',
 	'/settings/connections/new-scale',
 	'/settings/export',

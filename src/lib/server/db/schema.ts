@@ -213,6 +213,27 @@ export const connections = sqliteTable(
 	(t) => [index('connections_user').on(t.userId)]
 );
 
+/**
+ * Apps a person has added for themselves, which connect with an ID and a secret. Only that person
+ * can approve one (ADR 0064). Its connections have its ID as their app ID.
+ */
+export const addedApps = sqliteTable(
+	'added_apps',
+	{
+		/** The client ID it's given. It's random, but not a secret. */
+		id: text('id').primaryKey().$defaultFn(randomUUID),
+		userId: userId(),
+		/** What the person called it. */
+		name: text('name').notNull(),
+		/** The one address it can be answered at. Null until the person has it from the app. */
+		redirectUri: text('redirect_uri'),
+		/** The secret is shown once and never stored, so a copy of the database can't use it. */
+		secretHash: text('secret_hash').notNull(),
+		createdAt: createdAt()
+	},
+	(t) => [index('added_apps_user').on(t.userId)]
+);
+
 /** The codes and tokens each connection has been given. They go when it does. */
 export const connectionTokens = sqliteTable(
 	'connection_tokens',

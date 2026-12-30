@@ -190,6 +190,8 @@ test('with nothing connected, it offers the guide, a key and a scale', async () 
 		'/settings',
 		'https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude.md',
 		'https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-chatgpt.md',
+		'/settings/connections/new-app',
+		'https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-another-app.md',
 		'/settings/connections/new-key',
 		'/settings/connections/new-scale'
 	]);
@@ -201,7 +203,10 @@ const APP_GUIDES = [
 ];
 
 test('with nothing connected, the guides open in a new tab', async () => {
-	expect(guideLinks(await show())).toEqual(APP_GUIDES);
+	expect(guideLinks(await show())).toEqual([
+		...APP_GUIDES,
+		['How to connect another app', `${GUIDES}connect-another-app.md`, true]
+	]);
 });
 
 test.each([
