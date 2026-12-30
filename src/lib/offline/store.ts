@@ -34,28 +34,28 @@ export const owner = () => transact('readonly', readOwner);
  * A reply can arrive after someone has signed out, and still name them. If the owner has changed
  * since the request was sent, the name isn't believed.
  */
-export const seen = (account: string, before: Owner): Promise<Owner | null> =>
+export const updateOwner = (account: string, before: Owner): Promise<Owner | null> =>
 	transact('readwrite', async (store) => {
-		const now = await readOwner(store);
+		const current = await readOwner(store);
 		const named = account === NOBODY ? null : account;
-		if (named === now.account) return named ? now : null;
+		if (named === current.account) return named ? current : null;
 
-		const believed = now.changes === before.changes ? named : null;
-		const next = change(store, now, believed);
+		const believed = current.changes === before.changes ? named : null;
+		const next = replaceOwnerAndClear(store, current, believed);
 		return believed ? next : null;
 	});
 
 /** Removes everything saved, and refuses any update that's still on its way. */
 export const forgetDays = () =>
 	transact('readwrite', async (store) => {
-		change(store, await readOwner(store), null);
+		replaceOwnerAndClear(store, await readOwner(store), null);
 	});
 
 /** Replaces the saved days, unless the owner has changed since `expected`. */
 export const saveDays = (expected: Owner, days: SavedDays) =>
 	transact('readwrite', async (store) => {
-		const now = await readOwner(store);
-		if (now.account === expected.account && now.changes === expected.changes) {
+		const current = await readOwner(store);
+		if (current.account === expected.account && current.changes === expected.changes) {
 			store.put(days, 'days');
 		}
 	});
@@ -99,7 +99,11 @@ export const daysUpdatedAt = () =>
 		return saved?.updatedAt ?? 0;
 	});
 
-function change(store: IDBObjectStore, { changes }: Owner, account: string | null): Owner {
+function replaceOwnerAndClear(
+	store: IDBObjectStore,
+	{ changes }: Owner,
+	account: string | null
+): Owner {
 	const next = { account, changes: changes + 1 };
 	store.delete('days');
 	store.delete('lists');

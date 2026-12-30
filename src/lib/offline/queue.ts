@@ -50,7 +50,7 @@ export const startSending = (id: string) =>
  * The server has stored it in `meal`. If it was removed meanwhile, the server's copy still has to go.
  * If it was moved, it goes on waiting, to be sent again under its new meal.
  */
-export const stored = (id: string, meal: Meal) =>
+export const markStored = (id: string, meal: Meal) =>
 	transact('readwrite', async (store) => {
 		const entry = await find(store, id);
 		if (entry?.state === 'waiting' && entry.meal === meal) {
@@ -58,7 +58,7 @@ export const stored = (id: string, meal: Meal) =>
 		}
 	});
 
-export const refused = (id: string, problem: Waiting['problem']) =>
+export const markRefused = (id: string, problem: Waiting['problem']) =>
 	transact('readwrite', async (store) => {
 		const entry = await find(store, id);
 		if (entry?.state === 'removing') store.delete(id);
@@ -70,7 +70,7 @@ export const refused = (id: string, problem: Waiting['problem']) =>
 	});
 
 /** The server's copy is gone. If it was put back meanwhile, it goes on waiting, to be sent again. */
-export const removed = (id: string) =>
+export const markRemoved = (id: string) =>
 	transact('readwrite', async (store) => {
 		const entry = await find(store, id);
 		if (entry?.state === 'removing')

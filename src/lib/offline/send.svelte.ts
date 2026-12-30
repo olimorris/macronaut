@@ -189,10 +189,10 @@ async function sendAll(account: string) {
 		// See `openAgain`.
 		if (answer === 'done' && leaving) break;
 		if (answer === 'done') {
-			await (removing ? queue.removed(entry.id) : queue.stored(entry.id, entry.meal));
+			await (removing ? queue.markRemoved(entry.id) : queue.markStored(entry.id, entry.meal));
 			sent = true;
 		} else if (typeof answer === 'object') {
-			await queue.refused(entry.id, answer);
+			await queue.markRefused(entry.id, answer);
 		} else if (answer === 'not now') {
 			// It may be only this entry that the server fails on.
 			tryAgain = true;

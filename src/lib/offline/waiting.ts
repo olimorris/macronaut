@@ -140,8 +140,8 @@ export function withWaiting(data: DayData, mine: Waiting[], loadedAt: number): S
 	const everything = meals.flatMap((meal) => meal.entries);
 	const totals = { ...data.totals };
 	for (const nutrient of NUTRIENTS) {
-		if (nutrient in ROW) {
-			totals[nutrient] = total(everything, nutrient as keyof typeof ROW);
+		if (nutrient in ENTRY_NUTRIENTS) {
+			totals[nutrient] = total(everything, nutrient as keyof typeof ENTRY_NUTRIENTS);
 			continue;
 		}
 		// A day's entries don't come with these, so what's here is added to the server's total.
@@ -209,8 +209,11 @@ export function without(data: ShownDay, ids: string[]): ShownDay {
 	const left = meals.flatMap((meal) => meal.entries);
 	const totals = { ...data.totals };
 	for (const nutrient of NUTRIENTS) {
-		if (nutrient in ROW) totals[nutrient] = total(left, nutrient as keyof typeof ROW);
-		else if (left.length === 0) totals[nutrient] = { value: 0, incomplete: false };
+		if (nutrient in ENTRY_NUTRIENTS) {
+			totals[nutrient] = total(left, nutrient as keyof typeof ENTRY_NUTRIENTS);
+		} else if (left.length === 0) {
+			totals[nutrient] = { value: 0, incomplete: false };
+		}
 	}
 	const week = data.week.map((day) =>
 		day.day === data.day ? bar(day, totals.calories, left) : day
@@ -219,7 +222,7 @@ export function without(data: ShownDay, ids: string[]): ShownDay {
 }
 
 /** The values each of a day's entries comes with. */
-const ROW = { calories: true, protein: true, carbs: true, fat: true };
+const ENTRY_NUTRIENTS = { calories: true, protein: true, carbs: true, fat: true };
 
 function shown(entry: Waiting): ShownEntry {
 	const { name, amount, amountUnit, calories, protein, carbs, fat, isEstimate } = entry.values;
