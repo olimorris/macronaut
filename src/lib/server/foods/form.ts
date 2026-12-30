@@ -50,10 +50,10 @@ export function readFood(
 	if (per !== 'g' && per !== 'ml') problems.per = 'Choose grams or millilitres';
 
 	/** How much the typed values are for. */
-	let weight = 100;
+	let valuesAreFor = 100;
 	if (field('basis') === 'serving') {
 		const typed = parseNumber(field('serving'));
-		if (typed !== null && typed > 0) weight = typed;
+		if (typed !== null && typed > 0) valuesAreFor = typed;
 		else problems.serving = 'Give the serving a size above 0, such as 30';
 	}
 
@@ -62,12 +62,12 @@ export function readFood(
 		const nutrient = key as Nutrient;
 		const text = field(nutrient);
 		const known = current?.[nutrient] ?? null;
-		if (current && text === editable(forAmount(known, weight))) {
+		if (current && text === editable(forAmount(known, valuesAreFor))) {
 			nutrition[nutrient] = known;
 			continue;
 		}
 		const typed = parseNumber(text);
-		const value = typed === null ? null : (typed * 100) / weight;
+		const value = typed === null ? null : (typed * 100) / valuesAreFor;
 		if (value !== null && !Number.isFinite(value)) {
 			problems[nutrient] = `${label} must be a number, such as ${example}`;
 		}

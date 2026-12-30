@@ -119,7 +119,7 @@
 	 * An amount that wasn't typed, with the number the stepper shows for it. It's used exactly while
 	 * the stepper still says that, as the number is rounded.
 	 */
-	let kept = $state.raw<{ shown: number; amount: number; per: Measure } | null>(
+	let exactAmount = $state.raw<{ shown: number; amount: number; per: Measure } | null>(
 		untrack(() => (measure === 'grams' ? { shown: typed!, amount: opening, per: food.per } : null))
 	);
 	let sending = $state(false);
@@ -128,14 +128,14 @@
 	let amount = $derived.by(() => {
 		if (typed === null) return null;
 		if (measure === 'portions') return typed * portionSize;
-		if (kept?.shown === typed && kept.per === food.per) return kept.amount;
+		if (exactAmount?.shown === typed && exactAmount.per === food.per) return exactAmount.amount;
 		return fromUnit(typed, food.per, unit);
 	});
 
 	/** Puts an amount in the stepper by weight, without changing it. */
-	function weigh(exact: number) {
+	function showExactAmount(exact: number) {
 		typed = shownAs(exact);
-		kept = { shown: typed, amount: exact, per: food.per };
+		exactAmount = { shown: typed, amount: exact, per: food.per };
 	}
 
 	/** Keeps the amount when changing what it's measured in. */
@@ -143,20 +143,20 @@
 		if (next === measure) return;
 		const held = amount;
 		measure = next;
-		kept = null;
+		exactAmount = null;
 		if (held === null) return;
 		if (next === 'portions') typed = rounded(held / portionSize);
 		// In grams, the amount is what the stepper says.
 		else if (unit === 'g') typed = rounded(held);
-		else weigh(held);
+		else showExactAmount(held);
 	}
 
 	/** Some foods come with their own "100 g". */
 	let hundred = $derived(quantity(100, food.per));
 
 	/** A portion's name and weight, without saying the weight twice. */
-	function chip(name: string, grams: number) {
-		const weight = amountText(grams, food.per, unit);
+	function portionLabel(name: string, amount: number) {
+		const weight = amountText(amount, food.per, unit);
 		// "14 oz can" doesn't already say "4 oz".
 		const said =
 			unit === 'g'
@@ -166,7 +166,7 @@
 	}
 
 	/** The amounts under the stepper, each in g or ml, or a number of portions. */
-	let portions = $derived(
+	let commonAmounts = $derived(
 		measure === 'portions'
 			? [
 					{ label: '½ portion', count: 0.5 },
@@ -179,23 +179,30 @@
 						.filter(({ name }) => name !== hundred)
 						.map(({ name, multiplier }) => {
 							const amount = rounded(multiplier * 100);
-							return { label: chip(name, amount), amount };
+							return { label: portionLabel(name, amount), amount };
 						})
 				].map((portion) => ({ ...portion, count: null }))
 	);
 	/** The one that was pressed, as two can be the same amount. */
 	let pressed = $state(-1);
 	let chosen = $derived(
-		portions[pressed]?.amount === amount
+		commonAmounts[pressed]?.amount === amount
 			? pressed
-			: portions.findIndex((portion) => portion.amount === amount)
+			: commonAmounts.findIndex((portion) => portion.amount === amount)
 	);
 
 	function choose(index: number) {
 		pressed = index;
-		const { count, amount } = portions[index];
-		if (count === null) weigh(amount);
+		const { count, amount } = commonAmounts[index];
+		if (count === null) showExactAmount(amount);
 		else typed = count;
+	}
+
+	/** A dash until there's an amount to work it out from. */
+	function numberText(value: number | null, suffix: string) {
+		if (amount === null) return '–';
+		if (value === null) return 'Unknown';
+		return whole(value) + suffix;
 	}
 
 	let numbers = $derived(
@@ -208,8 +215,7 @@
 			] as const
 		).map(([nutrient, label, unit]) => {
 			const value = amount === null ? null : forAmount(food[nutrient], amount);
-			const shown = amount === null ? '–' : value === null ? 'Unknown' : whole(value) + unit;
-			return { label, shown, unknown: amount !== null && value === null };
+			return { label, shown: numberText(value, unit), unknown: amount !== null && value === null };
 		})
 	);
 
@@ -232,7 +238,7 @@
 	 * Only someone's own created foods, and Open Food Facts foods, can be changed. Without a `meal`
 	 * the panel is part of a form, such as a saved meal's, and leaving would lose what's in it.
 	 */
-	let change = $derived.by(() => {
+	let editLabel = $derived.by(() => {
 		// A recipe is changed from its own page.
 		if (!meal || food.source === 'recipe' || connection.offline) return null;
 		if (food.source === 'off') return 'Fix these values';
@@ -303,7 +309,7 @@
 
 		<Chips
 			label="Common amounts"
-			options={portions.map(({ label }, value) => ({ value, label }))}
+			options={commonAmounts.map(({ label }, value) => ({ value, label }))}
 			value={chosen}
 			onchange={choose}
 		/>
@@ -328,7 +334,7 @@
 				options={[choice('breakfast'), choice('lunch'), choice('dinner'), choice('snacks')]}
 				bind:value={meal}
 			/>
-			{#if change}
+			{#if editLabel}
 				<!-- Built with `resolve`, then given its query. -->
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 				<a class="fix" href={resolve(`/foods/${food.source}/${food.id}` as '/') + (back ?? '')}>
@@ -342,22 +348,22 @@
 		</Button>
 
 		{#if sheet}
-			{#if change || food.source === 'off'}
-				<div class={['below', { 'only-fix': food.source !== 'off', 'has-fix': change }]}>
+			{#if editLabel || food.source === 'off'}
+				<div class={['below', { 'only-fix': food.source !== 'off', 'has-fix': editLabel }]}>
 					{@render refreshButton()}
 					{@render credit()}
 				</div>
 			{/if}
 		{:else}
-			{#if change || food.source === 'off'}
+			{#if editLabel || food.source === 'off'}
 				<div class="more">
-					{#if change}
+					{#if editLabel}
 						<Button
 							variant="outlined"
 							href={`/foods/${food.source}/${food.id}` as PageRouteId}
 							query={back}
 						>
-							{change}
+							{editLabel}
 						</Button>
 					{/if}
 					{@render refreshButton()}

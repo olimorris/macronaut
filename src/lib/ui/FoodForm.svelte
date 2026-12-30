@@ -93,24 +93,24 @@
 	let sending = $state(false);
 
 	/** How much the values on screen are for, or null until a serving's size is typed. */
-	let weight = $derived.by(() => {
+	let valuesAreFor = $derived.by(() => {
 		if (basis !== 'serving') return 100;
 		const size = parseNumber(serving);
 		return size !== null && size > 0 ? size : null;
 	});
 
 	/** The food's own value for that much. */
-	const given = (nutrient: Nutrient) =>
-		weight === null ? '' : editable(forAmount(food?.[nutrient] ?? null, weight));
+	const foodValue = (nutrient: Nutrient) =>
+		valuesAreFor === null ? '' : editable(forAmount(food?.[nutrient] ?? null, valuesAreFor));
 
 	/** What a field shows: what was typed, or else the food's value. */
-	const shown = (nutrient: Nutrient) => typed[nutrient] ?? given(nutrient);
+	const shown = (nutrient: Nutrient) => typed[nutrient] ?? foodValue(nutrient);
 
 	/** A value that's known isn't called unknown while the serving has no size. */
 	const placeholder = (nutrient: Nutrient) =>
-		weight === null && (food?.[nutrient] ?? null) !== null ? '' : 'Unknown';
+		valuesAreFor === null && (food?.[nutrient] ?? null) !== null ? '' : 'Unknown';
 
-	function measure(next: typeof basis) {
+	function changeBasis(next: typeof basis) {
 		if (next === 'serving') servingUnit = per;
 		basis = next;
 	}
@@ -124,14 +124,14 @@
 			barcode,
 			LABEL_VALUES.map(({ nutrient }) => {
 				const value = typed[nutrient];
-				return value === undefined || value === given(nutrient) ? null : value;
+				return value === undefined || value === foodValue(nutrient) ? null : value;
 			}),
 			portions
 				.filter(({ name, amount }) => name || amount)
 				.map(({ name, amount }) => [name, amount])
 		]);
-	const start = untrack(contents);
-	let changed = $derived(contents() !== start);
+	const savedContents = untrack(contents);
+	let changed = $derived(contents() !== savedContents);
 
 	let form: HTMLFormElement;
 	let addPortion = $state<HTMLElement>();
@@ -141,9 +141,9 @@
 		// The problems are by row, and the rows after it have moved up.
 		problems = Object.fromEntries(
 			Object.entries(problems).flatMap(([field, problem]) => {
-				const [, start, at] = field.match(/^(portion-\w+-)(\d+)$/) ?? [];
-				if (!start || Number(at) < row) return [[field, problem]];
-				return Number(at) === row ? [] : [[`${start}${Number(at) - 1}`, problem]];
+				const [, fieldPrefix, at] = field.match(/^(portion-\w+-)(\d+)$/) ?? [];
+				if (!fieldPrefix || Number(at) < row) return [[field, problem]];
+				return Number(at) === row ? [] : [[`${fieldPrefix}${Number(at) - 1}`, problem]];
 			})
 		);
 		await tick();
@@ -163,16 +163,16 @@
 	}
 
 	/** Leaves, once someone has said they want to. Null while nobody is being asked. */
-	let leave = $state.raw<(() => void) | null>(null);
+	let pendingLeave = $state.raw<(() => void) | null>(null);
 	/** Nothing is asked again. */
 	let leaving = false;
 
 	let link = $derived(typeof back === 'function' ? null : back);
-	const inPage = () => (typeof back === 'function' ? back : null);
+	const closeInPage = () => (typeof back === 'function' ? back : null);
 
 	function goBack() {
-		if (changed) leave = inPage();
-		else inPage()?.();
+		if (changed) pendingLeave = closeInPage();
+		else closeInPage()?.();
 	}
 
 	beforeNavigate((navigation) => {
@@ -184,7 +184,7 @@
 		if (type === 'leave' || !to) return;
 		const { url } = to;
 		const delta = navigation.type === 'popstate' ? navigation.delta : 0;
-		leave = () => {
+		pendingLeave = () => {
 			leaving = true;
 			if (delta) history.go(delta);
 			else if (willUnload) location.assign(url);
@@ -196,19 +196,19 @@
 
 	afterNavigate(() => {
 		// The link can be to the page this is open in, which then stays as it was.
-		if (leaving) inPage()?.();
+		if (leaving) closeInPage()?.();
 		leaving = false;
 	});
 
 	function confirmLeave() {
-		const go = leave;
-		leave = null;
+		const go = pendingLeave;
+		pendingLeave = null;
 		go?.();
 	}
 
 	/** Focused when this takes the place of what had the focus. */
 	const takeFocus = (button: HTMLElement) => {
-		if (inPage()) button.focus();
+		if (closeInPage()) button.focus();
 	};
 </script>
 
@@ -326,7 +326,7 @@
 					{ value: 'ml', label: 'Per 100 ml' },
 					{ value: 'serving', label: 'Per serving' }
 				]}
-				bind:value={() => basis, (next) => measure(next!)}
+				bind:value={() => basis, (next) => changeBasis(next!)}
 			/>
 			{#if basis === 'serving'}
 				<div class="serving">
@@ -454,12 +454,12 @@
 </div>
 
 <Panel
-	bind:open={() => leave !== null, (open) => !open && (leave = null)}
+	bind:open={() => pendingLeave !== null, (open) => !open && (pendingLeave = null)}
 	title="Leave without saving?"
 	detail="What you typed or changed will be lost."
 >
 	<div class="choices">
-		<Button size="large" onclick={() => (leave = null)}>Stay here</Button>
+		<Button size="large" onclick={() => (pendingLeave = null)}>Stay here</Button>
 		<Button variant="outlined" size="large" onclick={confirmLeave}>Leave</Button>
 	</div>
 </Panel>
