@@ -4,7 +4,7 @@ Tell Claude Code or Codex "I had two eggs and toast" and it's in your log. Ask "
 
 Any other tool works too, if it can use an MCP server over HTTP and send a fixed bearer token.
 
-For Claude on the web, on the desktop or on your phone, follow [Connect Claude](connect-claude.md) instead, and for ChatGPT, [Connect ChatGPT](connect-chatgpt.md). Those don't take a key.
+For Claude on the web, on the desktop or on your phone, follow [Connect Claude](connect-claude.md) instead. For ChatGPT, follow [Connect ChatGPT](connect-chatgpt.md), and for Gemini, [Connect Gemini](connect-gemini.md). Those don't take a key.
 
 ## Before you start
 

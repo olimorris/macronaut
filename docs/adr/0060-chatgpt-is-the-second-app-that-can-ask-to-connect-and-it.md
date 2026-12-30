@@ -3,6 +3,7 @@ date: 2026-12-30
 topics: ["connected-apps", "sign-in"]
 paths: ["src/lib/server/oauth/apps.ts", "src/lib/server/oauth/provider.ts", "src/lib/server/oauth/endpoints.ts"]
 amends: [14]
+amended_by: [65]
 ---
 
 # ChatGPT is the second app that can ask to connect, and it identifies itself by one fixed ID

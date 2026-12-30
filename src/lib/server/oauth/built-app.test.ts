@@ -15,6 +15,10 @@ const CLAUDE = 'https://claude.ai/oauth/mcp-oauth-client-metadata';
 const CALLBACK = 'https://claude.ai/api/mcp/auth_callback';
 const CHATGPT = 'https://chatgpt.com/oauth/client.json';
 const CHATGPT_CALLBACK = 'https://chatgpt.com/connector_platform_oauth_redirect';
+// Google makes one of these for each connection or person. This one is made up.
+const GEMINI_NAME = 'user_bound_custom-mcp-0123456789abcdef01234567';
+const GEMINI = `https://accountlinking.google.com/clientidmetadata/user_bound_provider/${GEMINI_NAME}`;
+const GEMINI_CALLBACK = `https://oauth-redirect.googleusercontent.com/r/${GEMINI_NAME}`;
 const PASSWORD = 'correct horse battery';
 
 let folder: string;
@@ -22,7 +26,7 @@ let server: ChildProcess;
 let origin: string;
 let output = '';
 
-/** What each app publishes about itself. ChatGPT's is its own document, as it was read. */
+/** What each app publishes about itself. ChatGPT's and Gemini's are as they were read. */
 const documents = {
 	[CLAUDE]: {
 		client_id: CLAUDE,
@@ -54,10 +58,27 @@ const documents = {
 		response_types: ['code'],
 		token_endpoint_auth_signing_alg: 'RS256',
 		jwks_uri: 'https://chatgpt.com/oauth/jwks.json'
+	},
+	[GEMINI]: {
+		client_id: GEMINI,
+		client_name: 'Google',
+		logo_uri: 'https://www.gstatic.com/made-up/logo.png',
+		redirect_uris: [
+			GEMINI_CALLBACK,
+			`https://oauth-redirect.googleusercontent.com/a/${GEMINI_NAME}`,
+			`https://oauth-redirect-sandbox.googleusercontent.com/r/${GEMINI_NAME}`,
+			`https://oauth-redirect-sandbox.googleusercontent.com/a/${GEMINI_NAME}`,
+			`https://oauth-redirect-test.googleusercontent.com/r/${GEMINI_NAME}`,
+			`https://oauth-redirect-test.googleusercontent.com/a/${GEMINI_NAME}`
+		],
+		grant_types: ['authorization_code', 'refresh_token'],
+		response_types: ['code'],
+		scope: 'log:read log:add log:manage',
+		token_endpoint_auth_method: 'none'
 	}
 };
 
-/** Stands in for claude.ai and chatgpt.com, and stops the app if it tries to reach anything else. */
+/** Stands in for the apps' own servers, and stops the app if it tries to reach anything else. */
 const standIn = `
 const documents = ${JSON.stringify(documents)};
 globalThis.fetch = async (address) => {
@@ -280,6 +301,57 @@ test('ChatGPT can connect with no secret, read a day, log food and refresh', asy
 	expect(new Set(fetched.filter((address) => address !== CLAUDE))).toEqual(new Set([CHATGPT]));
 });
 
+test('Gemini can connect with no secret, read a day and refresh with the same token', async () => {
+	const verifier = 'x'.repeat(43);
+	const state = 'Ab1_-'.repeat(300);
+	const query = new URLSearchParams({
+		client_id: GEMINI,
+		redirect_uri: GEMINI_CALLBACK,
+		response_type: 'code',
+		code_challenge: createHash('sha256').update(verifier).digest('base64url'),
+		code_challenge_method: 'S256',
+		scope: 'log:read log:add log:manage',
+		state,
+		resource: `${origin}/mcp`
+	});
+	const page = await (await see(`/oauth/authorize?${query}`)).text();
+	expect(page.replace(/<!--.*?-->/g, '')).toContain('Let Gemini use Macronaut?');
+	const action = /action="(\?\/allow[^"]+)"/.exec(page)![1].replaceAll('&amp;', '&');
+
+	const answer = { password: PASSWORD, scope: 'log:read' };
+	const allowed = await post(`/oauth/authorize${action}`, answer, fromPage());
+	const back = new URL(allowed.headers.get('location')!);
+	expect(back.origin + back.pathname).toBe(GEMINI_CALLBACK);
+	expect(back.searchParams.get('state')).toBe(state);
+
+	const swapped = await post('/oauth/token', {
+		grant_type: 'authorization_code',
+		code: back.searchParams.get('code')!,
+		client_id: GEMINI,
+		redirect_uri: GEMINI_CALLBACK,
+		code_verifier: verifier,
+		resource: `${origin}/mcp`
+	});
+	expect(swapped.status).toBe(200);
+	const tokens = await swapped.json();
+	const day = { date: '2026-12-26' };
+	const nothing = 'Nothing is logged for this day.';
+	expect(await callTool(tokens.access_token, 'read_day', day)).toContain(nothing);
+
+	const refreshed = await post('/oauth/token', {
+		grant_type: 'refresh_token',
+		refresh_token: tokens.refresh_token,
+		client_id: GEMINI
+	});
+	const next = await refreshed.json();
+	expect(next.refresh_token).toBe(tokens.refresh_token);
+	expect(await callTool(next.access_token, 'read_day', day)).toContain(nothing);
+
+	const list = await (await see('/settings/connections')).text();
+	expect(list).toContain('aria-label="End Gemini, added ');
+	expect(await (await see('/settings')).text()).toMatch(/Gemini, |Gemini and /);
+});
+
 test('an app off the list is refused, told who can connect, and never fetched', async () => {
 	const query = new URLSearchParams({
 		client_id: 'https://other.example/oauth/client.json',
@@ -292,7 +364,7 @@ test('an app off the list is refused, told who can connect, and never fetched', 
 	expect(reply.status).toBe(400);
 	// The page writes its apostrophes as they are or as entities.
 	expect((await reply.text()).replaceAll('&#39;', "'")).toContain(
-		"Only Claude's web, desktop and phone apps, and ChatGPT, can connect."
+		"Only Claude's web, desktop and phone apps, ChatGPT and Gemini can connect."
 	);
 	expect(output).not.toContain('Fetched https://other.example');
 });

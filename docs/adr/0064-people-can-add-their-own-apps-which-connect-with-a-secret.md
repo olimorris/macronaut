@@ -3,6 +3,7 @@ date: 2026-12-30
 topics: ["connected-apps", "sign-in"]
 paths: ["src/lib/server/oauth/**", "src/lib/server/auth/reset.ts", "src/routes/settings/connections/**"]
 amends: [14]
+amended_by: [65]
 ---
 
 # People can add their own apps, which connect with a secret that only their owner can approve

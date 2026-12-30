@@ -2,7 +2,7 @@
 
 Macronaut is a nutrition and calorie tracker you host yourself. These guides cover installing it, looking after it and using it.
 
-**Were you invited?** Start with [Put it on your phone](https://github.com/olimorris/macronaut/blob/main/docs/guide/phone.md), [Everyday use](https://github.com/olimorris/macronaut/blob/main/docs/guide/everyday-use.md) and, to log by chatting, [Connect Claude](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude.md), [Connect ChatGPT](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-chatgpt.md) or [another app](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-another-app.md), such as Gemini.
+**Were you invited?** Start with [Put it on your phone](https://github.com/olimorris/macronaut/blob/main/docs/guide/phone.md), [Everyday use](https://github.com/olimorris/macronaut/blob/main/docs/guide/everyday-use.md) and, to log by chatting, [Connect Claude](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude.md), [Connect ChatGPT](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-chatgpt.md), [Connect Gemini](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-gemini.md) or [another app](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-another-app.md).
 
 These guides describe the newest code, so a feature may not be in the latest release yet.
 
@@ -63,7 +63,8 @@ Start with [Check it's running](https://github.com/olimorris/macronaut/blob/main
 - Can't sign in: [Locked out](https://github.com/olimorris/macronaut/blob/main/docs/guide/locked-out.md)
 - Claude won't connect: [If it doesn't connect](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude.md#if-it-doesnt-connect)
 - ChatGPT won't connect: [If it doesn't connect](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-chatgpt.md#if-it-doesnt-connect)
-- Gemini or another app you added won't connect: [If it doesn't connect](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-another-app.md#if-it-doesnt-connect)
+- Gemini won't connect: [If it doesn't connect](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-gemini.md#if-it-doesnt-connect)
+- Another app you added won't connect: [If it doesn't connect](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-another-app.md#if-it-doesnt-connect)
 - Claude Code or Codex won't connect: [If it doesn't connect](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude-code-and-codex.md#if-it-doesnt-connect)
 - No weight arrives: [If no weight arrives](https://github.com/olimorris/macronaut/blob/main/docs/guide/scale.md#if-no-weight-arrives)
 - An invite email doesn't arrive: [If an email isn't sent](https://github.com/olimorris/macronaut/blob/main/docs/guide/people.md#if-an-email-isnt-sent)
@@ -93,7 +94,8 @@ Start with [Check it's running](https://github.com/olimorris/macronaut/blob/main
 - [Take weights from a scale](https://github.com/olimorris/macronaut/blob/main/docs/guide/scale.md): read it to set up a Withings scale through IFTTT, or anything that can send JSON
 - [Connect Claude](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude.md): read it for the Claude app on the web, desktop and phone
 - [Connect ChatGPT](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-chatgpt.md): read it to log food from ChatGPT
-- [Connect another app](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-another-app.md): read it to connect Gemini, or any app that takes a client ID and secret
+- [Connect Gemini](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-gemini.md): read it to log food from Gemini
+- [Connect another app](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-another-app.md): read it to connect any other app that takes a client ID and secret
 - [Connect Claude Code](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude-code-and-codex.md#set-up-claude-code): read it to log food from Claude Code
 - [Connect Codex](https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude-code-and-codex.md#set-up-codex): read it to log food from Codex, or another tool that sends a bearer token
 

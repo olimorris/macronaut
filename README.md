@@ -18,7 +18,7 @@ Tracking what you eat usually means handing your food log to someone else's serv
 
 - :fork_and_knife: Shows your calories and macros beside your daily targets
 - :camera: Scans barcodes with your phone's camera to fill in a food's nutrition
-- :robot: Lets Claude, ChatGPT or Codex log what you ate through its MCP server
+- :robot: Lets Claude, ChatGPT, Gemini or Codex log what you ate through its MCP server
 - :mag_right: Searches about 2,900 generic UK foods and 5,800 US ones
 - :iphone: Logs your usual food without a connection
 - :lock: Sends no usage statistics. The [privacy page](docs/privacy.md) says what can leave your box

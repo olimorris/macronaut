@@ -61,9 +61,9 @@
 {:else}
 	<Screen title="Add another app" back={BACK}>
 		<p class="quiet">
-			For an app, such as Gemini, that connects to an MCP server with OAuth and lets you type in a
-			client ID and secret. What it reads, your weight included, is sent to the company that runs
-			it.
+			For an app that isn't built in, and that connects to an MCP server with OAuth and lets you
+			type in a client ID and secret. What it reads, your weight included, is sent to the company
+			that runs it.
 		</p>
 		<p><a href={GUIDE} target="_blank" rel="noreferrer">How to connect another app</a></p>
 		{#if data.mcp}
