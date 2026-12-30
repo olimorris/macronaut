@@ -101,6 +101,7 @@ test('Settings has the bottom bar, and the screens with their own way back do no
 			'/today/entry/[id]',
 			'/weight/[id]',
 			'/settings/connections',
+			'/settings/export',
 			'/settings/food-data',
 			'/settings/password',
 			'/settings/people',

@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { render } from 'svelte/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { handle } from '../../../hooks.server.ts';
@@ -115,7 +116,7 @@ test('with nothing saved, each file has only its header row', async () => {
 });
 
 test('each person, the admin too, gets only their own, whatever the request says', async () => {
-	db.update(users).set({ role: 'admin' }).run();
+	db.update(users).set({ role: 'admin' }).where(eq(users.id, ann)).run();
 	log(ann, { name: 'Porridge' });
 	log(ben, { name: 'Toast' });
 	weigh(ann, '2026-12-26', '07:00', 70);
@@ -129,6 +130,10 @@ test('each person, the admin too, gets only their own, whatever the request says
 	expect(await lines('/settings/export/weights.csv', ann, query)).toEqual([
 		WEIGHT_HEADER,
 		'2026-12-26,07:00,70'
+	]);
+	expect(await lines('/settings/export/weights.csv', ben)).toEqual([
+		WEIGHT_HEADER,
+		'2026-12-26,08:00,90'
 	]);
 });
 
