@@ -176,6 +176,7 @@
 				<li>
 					<ListRow title="Connections" detail={data.connected} href="/settings/connections" />
 				</li>
+				<li><ListRow title="Export your data" href="/settings/export" /></li>
 				<li>
 					<ListRow
 						title="Food data and licences"

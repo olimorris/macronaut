@@ -5,6 +5,7 @@
  */
 import { and, asc, between, desc, eq, sql } from 'drizzle-orm';
 import { placeBack } from '../../ui/meal-order.ts';
+import { MEALS } from '../../ui/meals.ts';
 import type { Db } from '../db/index.ts';
 import { cofidFoods, createdFoods, logEntries, offFoods, recipes } from '../db/schema.ts';
 import { NUTRIENTS, type Nutrition } from './nutrition.ts';
@@ -50,6 +51,26 @@ export function entriesBetween(db: Db, userId: number, from: string, to: string)
 
 export const entriesForDay = (db: Db, userId: number, day: string) =>
 	entriesBetween(db, userId, day, day);
+
+/** Which meal of the day it is, counting from breakfast. */
+const mealOfDay = sql.join(
+	[
+		sql`case ${logEntries.meal}`,
+		...MEALS.map((meal, at) => sql`when ${meal} then ${at}`),
+		sql`end`
+	],
+	sql` `
+);
+
+/** Every entry a person has logged, oldest day first, then by meal, with each meal's in order. */
+export function allEntries(db: Db, userId: number): LogEntry[] {
+	return db
+		.select()
+		.from(logEntries)
+		.where(eq(logEntries.userId, userId))
+		.orderBy(asc(logEntries.day), mealOfDay, place, asc(logEntries.createdAt), sql`rowid`)
+		.all();
+}
 
 /** Every entry a person has logged at a meal, on any day, in the order they were added. */
 export function entriesForMeal(db: Db, userId: number, meal: Meal): LogEntry[] {
