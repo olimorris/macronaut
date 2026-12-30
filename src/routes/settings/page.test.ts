@@ -78,6 +78,7 @@ test('Settings has its groups in order, then the rows, then the account', async 
 		'>Password<',
 		'>Two-factor sign-in<',
 		'>Connections<',
+		'>Export your data<',
 		'>Food data and licences<',
 		'>Help<',
 		'>Ann<',
@@ -109,9 +110,18 @@ test('each row opens its page, and a member has none for People', async () => {
 		['Password', '/settings/password'],
 		['Two-factor sign-in', 'Off', '/settings/two-factor'],
 		['Connections', 'Nothing is connected', '/settings/connections'],
+		['Export your data', '/settings/export'],
 		['Food data and licences', 'CoFID and Open Food Facts', '/settings/food-data'],
 		['Help', HELP]
 	]);
+});
+
+test('the admin has the export row too, between Connections and the food data', async () => {
+	const all = rows(await open({ role: 'admin' }));
+	const at = all.findIndex(([title]) => title === 'Export your data');
+
+	expect(all[at]).toEqual(['Export your data', '/settings/export']);
+	expect([all[at - 1][0], all[at + 1][0]]).toEqual(['Connections', 'Food data and licences']);
 });
 
 test('the account row links to the username page, with only the name on it', async () => {

@@ -92,6 +92,10 @@ Each person picks kg, pounds, or stone and pounds in Settings. Changing the unit
 
 A [Withings scale](scale.md) can send your weight for you.
 
+## Export your data
+
+In Settings, press **Export your data** to download two CSV files: your food log and your weights. They hold everything you've logged, and weights are in kg.
+
 ## Change your username
 
 1. In Settings, press your name
