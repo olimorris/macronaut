@@ -6,17 +6,28 @@ import { handle } from '../../../hooks.server.ts';
 import type { User } from '#lib/server/auth/accounts.ts';
 import { finishSignIn } from '#lib/server/auth/sign-in.ts';
 import { addAccount, Device, openTestDatabase, PASSWORD } from '#lib/server/auth/testing.ts';
-import { authenticators, connections, keys, weightCodes } from '#lib/server/db/schema.ts';
+import {
+	addedApps,
+	authenticators,
+	connections,
+	keys,
+	weightCodes
+} from '#lib/server/db/schema.ts';
 import { createKey, openWithKey } from '#lib/server/keys/keys.ts';
 import {
 	createWeightCode,
 	listWeightCodes,
 	openWithWeightCode
 } from '#lib/server/keys/weight-codes.ts';
+import { addApp } from '#lib/server/oauth/added-apps.ts';
 import { startConnection } from '#lib/server/oauth/connections.ts';
 import type { PageData } from './$types';
 import { actions as endActions, load } from './+page.server.ts';
 import Page from './+page.svelte';
+import { actions as appActions, load as loadAppPage } from './apps/[id]/+page.server.ts';
+import AppPage from './apps/[id]/+page.svelte';
+import { actions as newAppActions, load as loadNewAppPage } from './new-app/+page.server.ts';
+import NewAppPage from './new-app/+page.svelte';
 import { actions as keyActions, load as loadKeyPage } from './new-key/+page.server.ts';
 import KeyPage from './new-key/+page.svelte';
 import { actions as scaleActions, load as loadScalePage } from './new-scale/+page.server.ts';
@@ -56,13 +67,14 @@ afterEach(() => {
 
 /** The page each action is on. */
 const PAGE_OF = {
+	addApp: '/new-app',
 	makeKey: '/new-key',
 	makeWeightCode: '/new-scale',
 	endConnection: '',
 	endKey: '',
 	endWeightCode: ''
 };
-const actions = { ...endActions, ...keyActions, ...scaleActions };
+const actions = { ...endActions, ...newAppActions, ...keyActions, ...scaleActions };
 
 interface Reply {
 	status?: number;
@@ -110,6 +122,12 @@ const showKeyPage = async (form: unknown = null) =>
 const showScalePage = async (form: unknown = null) =>
 	html(ScalePage as never, {
 		data: await send(loadScalePage, '/settings/connections/new-scale'),
+		form
+	});
+
+const showNewAppPage = async (form: unknown = null) =>
+	html(NewAppPage as never, {
+		data: await send(loadNewAppPage, '/settings/connections/new-app'),
 		form
 	});
 
@@ -367,6 +385,142 @@ describe('making a key', () => {
 		const code = turnOnTwoFactor()();
 		await makeKey({ name: '', code });
 		expect(await makeKey({ code })).toHaveProperty('made');
+	});
+});
+
+describe('apps a person adds', () => {
+	const CALLBACK = 'https://oauth-redirect.example.com/r/custom-mcp-1';
+	const MCP = 'https://food.example.com/mcp';
+	const added = (user: User, name: string, redirectUri: string | null = CALLBACK) =>
+		addApp(db, { userId: user.id, name, redirectUri });
+
+	/** The page for one added app, before or after its form is sent. */
+	const appPage = (id: string) => {
+		const path = `/settings/connections/apps/${id}`;
+		const withId =
+			<T>(run: (event: never) => T) =>
+			(event: never) =>
+				run({ ...(event as object), params: { id } } as never);
+		return {
+			save: (redirectUri: string) =>
+				send(withId(appActions.saveAddress), `${path}?/saveAddress`, { redirectUri }),
+			show: async (form: unknown = null) =>
+				html(AppPage as never, { data: await send(withId(loadAppPage), path), form })
+		};
+	};
+
+	/** What the redirect address field starts with. */
+	const address = (body: string) =>
+		body.match(/<input[^>]*name="redirectUri"[^>]*>/)![0].match(/ value="([^"]*)"/)?.[1];
+
+	test('are listed with their state, a link to give the address, and Remove', async () => {
+		const waiting = added(ann, 'Waiting', null);
+		const unused = added(ann, 'Unused');
+		const used = added(ann, 'Used');
+		startConnection(db, { userId: ann.id, appId: used.id, appName: 'Used', scope: 'log:read' });
+		added(ben, 'Ben’s app');
+
+		const body = await show();
+
+		const section = body
+			.split('<section')
+			.find((part) => part.includes('Apps you added</h2>'))!
+			.split('</section>')[0];
+		const rows = [...section.matchAll(/<li[^>]*>(.*?)<\/li>/gs)].map(([, row]) => row);
+		expect(rows).toHaveLength(3);
+		for (const [{ id }, name, state, link] of [
+			[waiting, 'Waiting', '. It still needs its redirect address', 'Add its redirect address'],
+			[unused, 'Unused', '. Not connected', 'Change its redirect address'],
+			[used, 'Used', '. Connected', 'Change its redirect address']
+		] as const) {
+			const row = rows.find((row) => row.includes(`href="/settings/connections/apps/${id}"`));
+			expect(row).toContain(state);
+			expect(row).toContain(link);
+			expect(row).toContain(`aria-label="Remove ${name}, added 26 Dec 2026`);
+		}
+		expect(section).toContain('href="/settings/connections/new-app"');
+		expect(guideLinks(section)).toEqual([
+			['How to connect another app', `${GUIDES}connect-another-app.md`, true]
+		]);
+		expect(body).not.toContain('Ben’s app');
+	});
+
+	test('with only a key, there is still a way to add one', async () => {
+		createKey(db, { userId: ann.id, name: 'Laptop', scope: 'log:read' });
+
+		expect(await show()).toContain('href="/settings/connections/new-app"');
+	});
+
+	test('a new one shows its ID, secret and our address to copy, and the secret only once', async () => {
+		const reply = await press('addApp', { name: 'Gemini', redirectUri: CALLBACK });
+		const { id, secret } = (reply as unknown as { made: { id: string; secret: string } }).made;
+
+		const body = await showNewAppPage(reply);
+
+		const shown = [...body.matchAll(/<code[^>]*>(.*?)<\/code>/gs)].map(([, text]) => text);
+		expect(shown).toEqual([secret, id, MCP]);
+		for (const copy of ['Copy secret', 'Copy ID', 'Copy address']) expect(body).toContain(copy);
+		// It has its address, so there's nothing left to add.
+		expect(body).not.toContain(`/settings/connections/apps/${id}`);
+		for (const later of [await showNewAppPage(), await show(), await appPage(id).show()]) {
+			expect(later).not.toContain(secret);
+		}
+	});
+
+	test('one added without an address links to where to add it', async () => {
+		const reply = await press('addApp', { name: 'Gemini', redirectUri: '' });
+
+		expect(await showNewAppPage(reply)).toContain(
+			`href="/settings/connections/apps/${reply!.made!.id}"`
+		);
+	});
+
+	test('mistakes show by their fields and keep what was typed', async () => {
+		const typed = 'http://example.com/callback';
+		const reply = await press('addApp', { name: ' ', redirectUri: typed });
+		const { problems } = reply!.data!;
+
+		const body = await showNewAppPage(reply!.data);
+
+		expect(address(body)).toBe(typed);
+		expect(body.match(/aria-invalid="true"/g)).toHaveLength(2);
+		expect(body).toContain(problems.name);
+		expect(body).toContain(problems.redirectUri);
+		expect(db.select().from(addedApps).all()).toEqual([]);
+	});
+
+	test('without ORIGIN, the page says connecting apps is off and has no form', async () => {
+		vi.stubEnv('ORIGIN', undefined);
+
+		const body = await showNewAppPage();
+
+		expect(body).toContain('Connecting apps is off');
+		expect(body).not.toContain('<form');
+	});
+
+	test("an app's page has what to copy and its address, which can be changed", async () => {
+		const { id } = added(ann, 'Gemini');
+		const app = appPage(id);
+
+		const before = await app.show();
+		expect(before).toContain(`>${id}<`);
+		expect(before).toContain(`>${MCP}<`);
+		expect(address(before)).toBe(CALLBACK);
+
+		const refused = (await app.save('http://example.com/')) as { data: { problem: string } };
+		const slip = await app.show(refused.data);
+		expect(slip).toContain(refused.data.problem);
+		expect(address(slip)).toBe('http://example.com/');
+
+		const after = await app.show(await app.save('https://example.com/new'));
+		expect(after).toContain('Saved. Now connect from Gemini.');
+		expect(address(after)).toBe('https://example.com/new');
+	});
+
+	test("someone else's app page isn't found", async () => {
+		const { id } = added(ben, 'Ben’s app');
+
+		await expect(appPage(id).show()).rejects.toMatchObject({ status: 404 });
 	});
 });
 

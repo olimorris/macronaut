@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeEach, expect, test, vi } from 'vitest';
 import { PASSWORD } from '#lib/server/auth/testing.ts';
-import { connections, keys, weightCodes } from '#lib/server/db/schema.ts';
+import { addedApps, connections, keys, weightCodes } from '#lib/server/db/schema.ts';
 import { createKey } from '#lib/server/keys/keys.ts';
 import { createWeightCode } from '#lib/server/keys/weight-codes.ts';
+import { addApp } from '#lib/server/oauth/added-apps.ts';
 import { startConnection } from '#lib/server/oauth/connections.ts';
 import {
 	ann,
@@ -57,7 +58,7 @@ const APPROVAL = `/oauth/authorize?${new URLSearchParams({
 const approval = () => APPROVAL.replace('RESOURCE', encodeURIComponent(`${site.origin}/mcp`));
 
 beforeEach(async () => {
-	for (const table of [connections, keys, weightCodes]) db.delete(table).run();
+	for (const table of [connections, addedApps, keys, weightCodes]) db.delete(table).run();
 	await signIn('Ann');
 });
 
@@ -105,6 +106,42 @@ test('End asks first, says what is lost, and only ends it once confirmed', async
 	await see('Nothing is connected');
 	expect(left()).toEqual([0, 0, 0]);
 	await vi.waitFor(async () => expect(await focused()).toBe('Nothing is connected'));
+});
+
+test('Remove asks first, and takes the added app and its connection', async () => {
+	const { id } = addApp(db, { userId: ann, name: 'Gemini', redirectUri: null });
+	startConnection(db, { userId: ann, appId: id, appName: 'Gemini', scope: 'log:read' });
+	const apps = () => db.select().from(addedApps).all().length;
+	await open(LIST);
+
+	await press('button[aria-label^="Remove Gemini,"]');
+	await page.waitForSelector('dialog[open]');
+	const asked = await page.$eval('dialog', (dialog) => dialog.innerText);
+	expect(asked).toContain('Remove Gemini?');
+	expect(asked).toContain('It and its connections are deleted');
+	expect([apps(), ...left()]).toEqual([1, 1, 0, 0]);
+
+	await press('dialog button[type="submit"]');
+	await see('Nothing is connected');
+	expect([apps(), ...left()]).toEqual([0, 0, 0, 0]);
+});
+
+test('a page the browser brings back hides the secret of an app just added', async () => {
+	await open(`${LIST}/new-app`);
+	await page.type('input[name="name"]', 'Gemini');
+	await press('.foot button');
+	await see('Your new app');
+	const secret = await page.$eval('pre', (pre) => pre.innerText);
+	const saved = await page.evaluate(() =>
+		JSON.stringify([location.href, history.state, { ...localStorage }, { ...sessionStorage }])
+	);
+	expect(saved).not.toContain(secret);
+
+	await page.evaluate(() =>
+		dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))
+	);
+	await page.waitForSelector('input[name="name"]');
+	expect(await page.content()).not.toContain(secret);
 });
 
 test('a mistake keeps all but the password, and a key made is gone after coming back', async () => {
@@ -212,6 +249,12 @@ test('a wrong password on the approval page is shown in view, and keeps the choi
 
 test('Refuse and Allow stay in view, and no page crosses the fold or is cut off', async () => {
 	addAll();
+	const { id } = addApp(db, {
+		userId: ann,
+		name: 'Gemini',
+		redirectUri: `https://oauth-redirect.example.com/r/custom-mcp-${'1'.repeat(60)}`
+	});
+	addApp(db, { userId: ann, name: 'x'.repeat(50), redirectUri: null });
 	const session = await page.createCDPSession();
 	const layouts = [
 		{ width: 390, height: 844, insets: { top: 47, bottom: 34 } },
@@ -220,7 +263,8 @@ test('Refuse and Allow stay in view, and no page crosses the fold or is cut off'
 		{ width: 669, height: 869, insets: { top: 47, bottom: 34 } },
 		{ width: 1280, height: 800, insets: {} }
 	];
-	for (const path of [LIST, `${LIST}/new-key`, `${LIST}/new-scale`, approval()]) {
+	const pages = ['new-app', `apps/${id}`, 'new-key', 'new-scale'].map((at) => `${LIST}/${at}`);
+	for (const path of [LIST, ...pages, approval()]) {
 		await open(path);
 		for (const { width, height, insets } of layouts) {
 			await page.setViewport({ width, height, isMobile: true, hasTouch: true });

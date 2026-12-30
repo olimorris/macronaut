@@ -17,13 +17,22 @@ const MAX_ADDRESS_LENGTH = 2000;
 /** What's wrong with a redirect address, or undefined if it will do. It's never fetched. */
 export function redirectAddressProblem(address: string): string | undefined {
 	if (address.length > MAX_ADDRESS_LENGTH) return 'That address is too long.';
-	// A browser would quietly mend some of these, and the app's address has to match exactly.
-	if (!/^https:\/\//i.test(address) || /[\s\p{Cc}\\]/u.test(address) || !URL.canParse(address)) {
+	// A browser would quietly mend some of these, such as a third slash, and the app's address has to
+	// match exactly.
+	if (
+		!/^https:\/\/[^/]/i.test(address) ||
+		/[\s\p{Cc}\\]/u.test(address) ||
+		!URL.canParse(address)
+	) {
 		return 'Enter a whole address that starts with https://, with no spaces.';
 	}
 	if (address.includes('#')) return "The address can't have a # in it.";
+	const { username, password } = new URL(address);
+	// The parser drops an empty username, as in https://@example.com, so the text is checked too.
 	const [host] = address.slice('https://'.length).split(/[/?]/);
-	if (host.includes('@')) return "The address can't have a username or password in it.";
+	if (username || password || host.includes('@')) {
+		return "The address can't have a username or password in it.";
+	}
 }
 
 /** Adds an app. The secret is returned here and nowhere else. */

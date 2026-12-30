@@ -188,6 +188,8 @@ describe('adding', () => {
 		'https://ann@example.com/callback',
 		'https://:secret@example.com/callback',
 		'https://@example.com/callback',
+		'https:///ann:secret@example.com/callback',
+		'https:///example.com/callback',
 		'https:example.com/callback',
 		'https://exa mple.com/callback',
 		'https://',
