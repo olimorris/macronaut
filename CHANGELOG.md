@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.2.0](https://github.com/olimorris/macronaut/compare/v1.1.0...v1.2.0) (2026-12-30)
+
+
+### Features
+
+* add the USDA's generic foods to search ([#134](https://github.com/olimorris/macronaut/issues/134)) ([b5592b9](https://github.com/olimorris/macronaut/commit/b5592b9f9a3ccb05cef71eda51f1d2929daad978))
+* export your food log and weights as CSV ([#132](https://github.com/olimorris/macronaut/issues/132)) ([ac467a2](https://github.com/olimorris/macronaut/commit/ac467a24774631d0ff5bd6e5ceb92e887533f82f))
+* let ChatGPT connect with sign-in and approval ([#133](https://github.com/olimorris/macronaut/issues/133)) ([2c85aab](https://github.com/olimorris/macronaut/commit/2c85aabadc66bd9d7bbc758a7a128f0e0026fb99))
+* let Gemini connect without an ID and secret ([#141](https://github.com/olimorris/macronaut/issues/141)) ([2a7b825](https://github.com/olimorris/macronaut/commit/2a7b825515198b0ca31923dbb677450008af287d))
+* let people connect any other app with an ID and secret ([#136](https://github.com/olimorris/macronaut/issues/136)) ([39bff94](https://github.com/olimorris/macronaut/commit/39bff94ae193bfd1071d696f89fe62374d5a7c1a))
+* let people log food in ounces ([#137](https://github.com/olimorris/macronaut/issues/137)) ([144c5ec](https://github.com/olimorris/macronaut/commit/144c5ecdb73898be3167e90c29c9efd21ade59a6))
+* put foods from the person's country first in search ([#135](https://github.com/olimorris/macronaut/issues/135)) ([0de7719](https://github.com/olimorris/macronaut/commit/0de77190bc7d783c50837fc31d44e8c4b6f8c4b9))
+* show when a connection was added and last used on separate lines ([#139](https://github.com/olimorris/macronaut/issues/139)) ([d51b29a](https://github.com/olimorris/macronaut/commit/d51b29a13f9fc90df6d6a5ccc0ff3032af7555ee))
+
+
+### Bug Fixes
+
+* find why an undone food sometimes isn't sent ([#138](https://github.com/olimorris/macronaut/issues/138)) ([80478df](https://github.com/olimorris/macronaut/commit/80478dfcbb530987d377543c645e354452e4da74))
+* give the right reason when undoing an added food fails ([#147](https://github.com/olimorris/macronaut/issues/147)) ([e6c1f6c](https://github.com/olimorris/macronaut/commit/e6c1f6cb29098918172d5d6049f65acdffd16d99))
+* keep food search working when Open Food Facts refuses it ([#140](https://github.com/olimorris/macronaut/issues/140)) ([60f6230](https://github.com/olimorris/macronaut/commit/60f6230cb07a08b2a1b916088f456a1878b46a7c))
+* move the side strip when the app changes halves while typing ([#129](https://github.com/olimorris/macronaut/issues/129)) ([3cbb769](https://github.com/olimorris/macronaut/commit/3cbb76953ecba84d7cf892a937e5f1e935b75f60))
+* use clearer names in what AI apps and the CSV export show ([#142](https://github.com/olimorris/macronaut/issues/142)) ([455a81c](https://github.com/olimorris/macronaut/commit/455a81cf52df4b973de161e6812838077cb44a0f))
+
 ## [1.1.0](https://github.com/olimorris/macronaut/compare/v1.0.0...v1.1.0) (2026-12-28)
 
 
