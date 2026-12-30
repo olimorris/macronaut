@@ -181,6 +181,8 @@ describe('the notice after an add', () => {
 		await undoLastAdd();
 
 		expect(goto).toHaveBeenCalledWith('/login');
+		// The sign-in page shows the notice too, with no day.
+		expect(render(Notice).body).not.toContain("Couldn't undo");
 	});
 });
 

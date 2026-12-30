@@ -511,21 +511,26 @@ const UNDO_FAILED = "Couldn't undo. Check your connection, then try again.";
 
 /**
  * Removes entries added earlier, not only the last, so that nothing offers to undo them again.
- * Returns why it couldn't, or null once they're gone.
+ * `problem` is why it couldn't, or null if they've been signed out: they're at sign-in by then.
  */
-export async function undoAdded(ids: string[], account: string | undefined) {
+async function removeAdded(ids: string[], account: string | undefined) {
 	const result = await sendUndo(ids, account);
-	if (result?.type !== 'success') {
-		// Signed out. The location comes from the server, so it's already resolved.
-		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		if (result?.type === 'redirect') await goto(result.location);
-		if (!result) await lostConnection();
-		return result?.type === 'failure' ? String(result.data?.message) : UNDO_FAILED;
+	if (result?.type === 'success') {
+		unsend(ids);
+		if (notice.added?.ids.some((id) => ids.includes(id))) notice.added = null;
+		await invalidateAll();
+		return { removed: true as const };
 	}
-	unsend(ids);
-	if (notice.added?.ids.some((id) => ids.includes(id))) notice.added = null;
-	await invalidateAll();
-	return null;
+	await notDone(result);
+	if (result?.type === 'redirect') return { removed: false as const, problem: null };
+	const problem = result?.type === 'failure' ? String(result.data?.message) : UNDO_FAILED;
+	return { removed: false as const, problem };
+}
+
+/** Removes entries added earlier. Returns why it couldn't, or null once they're gone. */
+export async function undoAdded(ids: string[], account: string | undefined) {
+	const result = await removeAdded(ids, account);
+	return result.removed ? null : (result.problem ?? UNDO_FAILED);
 }
 
 export async function undoLastAdd() {
@@ -553,9 +558,9 @@ export async function undoLastAdd() {
 		return;
 	}
 
-	const problem = await undoAdded(ids, added.account);
-	if (problem !== null) {
-		notice.problem = problem;
+	const result = await removeAdded(ids, added.account);
+	if (!result.removed) {
+		notice.problem = result.problem;
 		// Undo tries this one again, even if something else was added meanwhile.
 		notice.added = added;
 	}
