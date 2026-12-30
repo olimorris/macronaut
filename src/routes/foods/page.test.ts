@@ -87,7 +87,7 @@ const create = async (fields: Fields, userId = ann) => {
 	return db.select().from(createdFoods).all().at(-1)!.id;
 };
 
-type Source = 'created' | 'off' | 'cofid';
+type Source = 'created' | 'off' | 'cofid' | 'usda';
 
 const send = (
 	action: keyof typeof actions,
@@ -621,3 +621,14 @@ describe('reading the form', () => {
 		).toHaveProperty('problems.portion-name-1');
 	});
 });
+
+test.each(['cofid', 'usda'] as const)(
+	'a %s food can be neither edited nor deleted',
+	async (source) => {
+		expect(await open(source, 1)).toMatchObject({ status: 403 });
+		expect(await send('save', source, 1, { name: 'Mine', per: 'g' })).toMatchObject({
+			status: 403
+		});
+		expect(await send('delete', source, 1)).toMatchObject({ status: 403 });
+	}
+);

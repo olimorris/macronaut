@@ -16,6 +16,7 @@ function changeable({ locals, params }: Event) {
 	const id = Number(params.id);
 
 	if (params.source === 'cofid') error(403, "CoFID foods can't be changed.");
+	if (params.source === 'usda') error(403, "USDA foods can't be changed.");
 	if (params.source === 'off') {
 		const food = foodFinder(db, userId)('off', id);
 		if (food) return { kind: 'off' as const, userId, id, food };

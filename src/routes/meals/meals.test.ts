@@ -8,6 +8,7 @@ import {
 	cofidFoods,
 	createdFoods,
 	offFixes,
+	usdaFoods,
 	offFoods,
 	savedMealItems,
 	savedMeals,
@@ -92,7 +93,7 @@ async function thrown(run: () => unknown) {
 	}
 }
 
-const food = (source: 'cofid' | 'off' | 'created', foodId: number, amount: number) => ({
+const food = (source: 'cofid' | 'usda' | 'off' | 'created', foodId: number, amount: number) => ({
 	kind: 'food' as const,
 	source,
 	foodId,
@@ -275,6 +276,20 @@ describe('logging a saved meal', () => {
 		expect(entries()).toMatchObject([{ calories: null, offFoodId: bar }]);
 		expect(entries(ben)).toMatchObject([{ calories: 200, offFoodId: bar }]);
 	});
+});
+
+test('a USDA food is an item in a saved meal, and is logged with its link', async () => {
+	const cheese = db
+		.insert(usdaFoods)
+		.values({ code: 'fndds-1', name: 'Cheese, Swiss', per: 'g', calories: 390 })
+		.returning()
+		.get().id;
+
+	await log(tap(await made([food('usda', cheese, 50)])));
+
+	expect(entries()).toMatchObject([
+		{ name: 'Cheese, Swiss', calories: 195, usdaFoodId: cheese, cofidFoodId: null }
+	]);
 });
 
 describe('making and changing a meal', () => {

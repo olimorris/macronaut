@@ -9,7 +9,10 @@ import {
 	offFixes,
 	offFoods,
 	recipes,
+	savedMealItems,
 	savedMeals,
+	usdaFoods,
+	recipeIngredients,
 	users
 } from '../db/schema.ts';
 import { addUser } from '../db/testing.ts';
@@ -126,6 +129,13 @@ const recipeCall = (values = {}) => ({
 	ingredients: [{ id: `cofid-${rice}`, amount: 300 }],
 	...values
 });
+
+const addUsda = () =>
+	db
+		.insert(usdaFoods)
+		.values({ code: 'fndds-1', name: 'Cheese, Swiss', per: 'g', calories: 390 })
+		.returning()
+		.get().id;
 
 const stored = () => ({
 	goals: db.select().from(goals).all(),
@@ -395,6 +405,7 @@ describe('edit_food', () => {
 
 	test.each([
 		['a CoFID food', () => ({ id: `cofid-${rice}` })],
+		['a USDA food', () => ({ id: `usda-${addUsda()}` })],
 		["another person's food", () => ({ id: `created-${createFood(db, ben, breadValues)}` })],
 		['a food that does not exist', () => ({ id: 'off-999' })],
 		[
@@ -449,4 +460,15 @@ describe('a name that reads like an instruction', () => {
 			expect(text.replaceAll(`"name":"${NAME}"`, '')).not.toContain(NAME);
 		}
 	});
+});
+
+test('a USDA food can be an item in a saved meal and an ingredient in a recipe', async () => {
+	const cheese = addUsda();
+	const items = [{ id: `usda-${cheese}`, amount: 50 }];
+
+	expect((await call('create_meal', mealCall({ items }))).isError).toBeFalsy();
+	expect((await call('create_recipe', recipeCall({ ingredients: items }))).isError).toBeFalsy();
+
+	expect(db.select().from(savedMealItems).all()).toMatchObject([{ usdaFoodId: cheese }]);
+	expect(db.select().from(recipeIngredients).all()).toMatchObject([{ usdaFoodId: cheese }]);
 });

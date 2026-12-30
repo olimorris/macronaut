@@ -9,6 +9,7 @@ import { printSetupCode } from './lib/server/auth/setup.ts';
 import { startNightlyBackups } from './lib/server/backup/nightly.ts';
 import { getDb } from './lib/server/db';
 import { loadCofidFoods } from './lib/server/foods/cofid';
+import { loadUsdaFoods } from './lib/server/foods/usda';
 import { reportIfAppsAreOff } from './lib/server/oauth/address.ts';
 
 /** The only paths that work without signing in. Everything else is closed. */
@@ -35,6 +36,7 @@ export const init: ServerInit = () => {
 	if (building) return;
 	const db = getDb();
 	loadCofidFoods(db);
+	loadUsdaFoods(db);
 	printSetupCode(db);
 	reportIfAppsAreOff();
 	// The dev server runs this again on each reload, which would start another nightly backup.

@@ -300,6 +300,13 @@ export const offFoods = sqliteTable(
 	(t) => [isGramsOrMl('off_foods_per', t.per)]
 );
 
+/** Both USDA datasets, told apart by the start of each food's code (ADR 0060). */
+export const usdaFoods = sqliteTable(
+	'usda_foods',
+	{ ...food(), code: text('code').notNull().unique() },
+	(t) => [isGramsOrMl('usda_foods_per', t.per)]
+);
+
 export const createdFoods = sqliteTable(
 	'created_foods',
 	{
@@ -320,6 +327,15 @@ export const cofidServings = sqliteTable(
 	(t) => [
 		unique().on(t.foodId, t.name),
 		check('cofid_servings_multiplier', sql`${t.multiplier} > 0`)
+	]
+);
+
+export const usdaServings = sqliteTable(
+	'usda_servings',
+	serving(() => usdaFoods.id),
+	(t) => [
+		unique().on(t.foodId, t.name),
+		check('usda_servings_multiplier', sql`${t.multiplier} > 0`)
 	]
 );
 
@@ -401,6 +417,7 @@ export const recipeIngredients = sqliteTable(
 		amount: real('amount').notNull(),
 		// The food. All are null only if its row is gone, and then its values are unknown.
 		cofidFoodId: integer('cofid_food_id').references(() => cofidFoods.id, { onDelete: 'set null' }),
+		usdaFoodId: integer('usda_food_id').references(() => usdaFoods.id, { onDelete: 'set null' }),
 		offFoodId: integer('off_food_id').references(() => offFoods.id, { onDelete: 'set null' }),
 		createdFoodId: integer('created_food_id').references(() => createdFoods.id, {
 			onDelete: 'set null'
@@ -411,7 +428,7 @@ export const recipeIngredients = sqliteTable(
 		check('recipe_ingredients_amount', sql`${t.amount} > 0`),
 		check(
 			'recipe_ingredients_one_food',
-			sql`(${t.cofidFoodId} is not null) + (${t.offFoodId} is not null) + (${t.createdFoodId} is not null) <= 1`
+			sql`(${t.cofidFoodId} is not null) + (${t.usdaFoodId} is not null) + (${t.offFoodId} is not null) + (${t.createdFoodId} is not null) <= 1`
 		)
 	]
 );
@@ -444,6 +461,7 @@ export const logEntries = sqliteTable(
 		place: real('place'),
 		// The food it came from, if any. Deleting the food clears the link.
 		cofidFoodId: integer('cofid_food_id').references(() => cofidFoods.id, { onDelete: 'set null' }),
+		usdaFoodId: integer('usda_food_id').references(() => usdaFoods.id, { onDelete: 'set null' }),
 		offFoodId: integer('off_food_id').references(() => offFoods.id, { onDelete: 'set null' }),
 		createdFoodId: integer('created_food_id').references(() => createdFoods.id, {
 			onDelete: 'set null'
@@ -459,7 +477,7 @@ export const logEntries = sqliteTable(
 		check('log_entries_amount_has_unit', sql`(${t.amount} is null) = (${t.amountUnit} is null)`),
 		check(
 			'log_entries_one_food',
-			sql`(${t.cofidFoodId} is not null) + (${t.offFoodId} is not null) + (${t.createdFoodId} is not null) + (${t.recipeId} is not null) <= 1`
+			sql`(${t.cofidFoodId} is not null) + (${t.usdaFoodId} is not null) + (${t.offFoodId} is not null) + (${t.createdFoodId} is not null) + (${t.recipeId} is not null) <= 1`
 		)
 	]
 );
@@ -555,6 +573,7 @@ export const savedMealItems = sqliteTable(
 		isEstimate: integer('is_estimate', { mode: 'boolean' }).notNull().default(false),
 		// A food item's link. All are null once the food is gone, and it can't be logged.
 		cofidFoodId: integer('cofid_food_id').references(() => cofidFoods.id, { onDelete: 'set null' }),
+		usdaFoodId: integer('usda_food_id').references(() => usdaFoods.id, { onDelete: 'set null' }),
 		offFoodId: integer('off_food_id').references(() => offFoods.id, { onDelete: 'set null' }),
 		createdFoodId: integer('created_food_id').references(() => createdFoods.id, {
 			onDelete: 'set null'
@@ -572,7 +591,7 @@ export const savedMealItems = sqliteTable(
 		),
 		check(
 			'saved_meal_items_one_food',
-			sql`(${t.cofidFoodId} is not null) + (${t.offFoodId} is not null) + (${t.createdFoodId} is not null) + (${t.recipeId} is not null) <= 1`
+			sql`(${t.cofidFoodId} is not null) + (${t.usdaFoodId} is not null) + (${t.offFoodId} is not null) + (${t.createdFoodId} is not null) + (${t.recipeId} is not null) <= 1`
 		)
 	]
 );

@@ -10,6 +10,7 @@ import {
 	offFoods,
 	recipeIngredients,
 	recipes,
+	usdaFoods,
 	users
 } from '#lib/server/db/schema.ts';
 import { addUser } from '#lib/server/db/testing.ts';
@@ -93,7 +94,7 @@ async function answer(run: () => unknown) {
 	}
 }
 
-type Source = 'cofid' | 'off' | 'created' | 'recipe';
+type Source = 'cofid' | 'usda' | 'off' | 'created' | 'recipe';
 
 const part = (source: Source, foodId: number, amount: number) => ({ source, foodId, amount });
 
@@ -596,4 +597,18 @@ test.each([
 		new RegExp(` ${unit} `)
 	);
 	expect(body).not.toContain('Edit this food');
+});
+
+test('a USDA food is an ingredient in a recipe', async () => {
+	const cheese = db
+		.insert(usdaFoods)
+		.values({ code: 'fndds-1', name: 'Cheese, Swiss', per: 'g', calories: 390 })
+		.returning()
+		.get().id;
+
+	await chilli({}, [part('usda', cheese, 100)]);
+
+	expect(db.select().from(recipeIngredients).all()).toMatchObject([
+		{ usdaFoodId: cheese, cofidFoodId: null, amount: 100 }
+	]);
 });

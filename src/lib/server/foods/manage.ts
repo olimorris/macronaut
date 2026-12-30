@@ -1,6 +1,6 @@
 /**
  * Creating, changing and deleting foods, and one person's fixes to Open Food Facts foods. Every
- * change checks who's asking, so callers only pass the signed-in person's ID. CoFID foods can't be
+ * change checks who's asking, so callers only pass the signed-in person's ID. CoFID and USDA foods can't be
  * changed, so nothing here writes to them.
  *
  * Log entries keep their own copy of a food, so nothing here touches them.

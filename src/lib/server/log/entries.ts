@@ -7,7 +7,14 @@ import { and, asc, between, desc, eq, sql } from 'drizzle-orm';
 import { placeBack } from '../../ui/meal-order.ts';
 import { MEALS } from '../../ui/meals.ts';
 import type { Db } from '../db/index.ts';
-import { cofidFoods, createdFoods, logEntries, offFoods, recipes } from '../db/schema.ts';
+import {
+	cofidFoods,
+	createdFoods,
+	logEntries,
+	offFoods,
+	recipes,
+	usdaFoods
+} from '../db/schema.ts';
 import { NUTRIENTS, type Nutrition } from './nutrition.ts';
 
 export type LogEntry = typeof logEntries.$inferSelect;
@@ -83,7 +90,7 @@ export function entriesForMeal(db: Db, userId: number, meal: Meal): LogEntry[] {
 }
 
 /** The columns that say which food an entry came from. */
-export type FoodColumn = 'cofidFoodId' | 'offFoodId' | 'createdFoodId' | 'recipeId';
+export type FoodColumn = 'cofidFoodId' | 'usdaFoodId' | 'offFoodId' | 'createdFoodId' | 'recipeId';
 
 /**
  * The food links in a person's entries, at any meal and on any day, each once. The most recently
@@ -92,6 +99,7 @@ export type FoodColumn = 'cofidFoodId' | 'offFoodId' | 'createdFoodId' | 'recipe
 export function foodLinks(db: Db, userId: number): Pick<LogEntry, FoodColumn>[] {
 	const links = {
 		cofidFoodId: logEntries.cofidFoodId,
+		usdaFoodId: logEntries.usdaFoodId,
 		offFoodId: logEntries.offFoodId,
 		createdFoodId: logEntries.createdFoodId,
 		recipeId: logEntries.recipeId
@@ -250,6 +258,7 @@ export function removeEntry(db: Db, userId: number, id: string): boolean {
 /** Where each link to a food goes. */
 const FOODS = {
 	cofidFoodId: cofidFoods,
+	usdaFoodId: usdaFoods,
 	offFoodId: offFoods,
 	createdFoodId: createdFoods,
 	recipeId: recipes

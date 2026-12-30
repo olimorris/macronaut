@@ -15,7 +15,8 @@ import {
 	offFoods,
 	recipes,
 	savedMealItems,
-	savedMeals
+	savedMeals,
+	usdaFoods
 } from '../db/schema.ts';
 import { compareRanks, matcher } from '../foods/match.ts';
 import { keptFinder, type FoodResult } from '../foods/search.ts';
@@ -48,7 +49,7 @@ const typedItem = z
 
 const foodItem = z.object({
 	kind: z.literal('food'),
-	source: z.enum(['cofid', 'off', 'created', 'recipe']),
+	source: z.enum(['cofid', 'usda', 'off', 'created', 'recipe']),
 	foodId: z.number().int(),
 	amount: z.number().finite().positive()
 });
@@ -290,6 +291,7 @@ export function takeMeal(db: Db, userId: number, id: number): MealRows | undefin
 /** The table each of an item's food links points at. */
 const LINKED = {
 	cofidFoodId: cofidFoods,
+	usdaFoodId: usdaFoods,
 	offFoodId: offFoods,
 	createdFoodId: createdFoods,
 	recipeId: recipes
