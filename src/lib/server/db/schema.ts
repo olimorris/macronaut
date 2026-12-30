@@ -300,7 +300,7 @@ export const offFoods = sqliteTable(
 	(t) => [isGramsOrMl('off_foods_per', t.per)]
 );
 
-/** Both USDA datasets, told apart by the start of each food's code (ADR 0060). */
+/** Both USDA datasets, told apart by the start of each food's code (ADR 0061). */
 export const usdaFoods = sqliteTable(
 	'usda_foods',
 	{ ...food(), code: text('code').notNull().unique() },

@@ -1,4 +1,4 @@
-// Turns the USDA's FoodData Central downloads into the foods the app ships with. ADR 0060 says why
+// Turns the USDA's FoodData Central downloads into the foods the app ships with. ADR 0061 says why
 // each rule is as it is.
 
 import { inflateRawSync } from 'node:zlib';

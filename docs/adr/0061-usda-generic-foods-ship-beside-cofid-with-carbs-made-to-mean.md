@@ -40,7 +40,7 @@ CoFID ([0005](0005-cofid-ships-inside-the-app-and-every-food-source-joins-search
 
 **Search**
 
-- The two built-in datasets are narrowed by name in the database before `matcher` sees them, as 0005 suggested. The condition lets through more than `matcher` accepts, so results and their order don't change: each typed word without its plural ending, and every name with a character beyond plain ASCII. The old and new code gave the same results for 4,642 queries of CoFID, and a test compares narrowed and whole searches of both datasets
+- The two built-in datasets are narrowed by name in the database before `matcher` sees them, as 0005 suggested. The condition lets through more than `matcher` accepts, so results and their order don't change: the first eight typed words without their plural endings, cut to 50 characters because SQLite refuses very long conditions, and every name with a character beyond plain ASCII. The old and new code gave the same results for 4,642 queries of CoFID, and a test compares narrowed and whole searches of both datasets
 - Looking up one built-in food reads one row, not the whole table, which recipes would otherwise do on every search
 - Times of `searchFoods` with `loggedFirst`, 1,000 log entries, 50 runs of each query, on an 8-CPU AMD EPYC-Rome server with 16 GB and Node 26.15.1. `node scripts/search-timing.ts` measures them. Median / slowest, in ms:
 

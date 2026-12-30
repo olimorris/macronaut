@@ -54,7 +54,7 @@ export interface FoodSource {
 	name: string;
 	/**
 	 * Every food this person can find, as they should see it. A large source may leave out foods
-	 * whose names lack one of the `stems`, which search can't match (ADR 0060).
+	 * whose names lack one of the `stems`, which search can't match (ADR 0061).
 	 */
 	foods(db: Db, userId: number, stems?: string[]): SourceFood[];
 	/** For a large source: one food by its ID, without reading the rest. */
@@ -100,12 +100,21 @@ const portionsFrom =
 			.all();
 
 /**
+ * SQLite refuses a condition with about 1,000 parts, or a pattern over 50,000 bytes, which a pasted
+ * text can reach. Search still checks every word in full.
+ */
+const MOST_STEMS = 8;
+const LONGEST_STEM = 50;
+
+/**
  * True for every name that has all the stems, and also for some that don't: any with a character
  * beyond plain ASCII is kept, because SQLite can't strip its accents as search does.
  */
 function mayMatch(name: SQLiteColumn, stems: string[]) {
 	const bare = sql`replace(${name}, '''', '')`;
-	const each = stems.map((stem) => sql`${bare} like ${`%${stem}%`}`);
+	const each = stems
+		.slice(0, MOST_STEMS)
+		.map((stem) => sql`${bare} like ${`%${stem.slice(0, LONGEST_STEM)}%`}`);
 	return or(and(...each), sql`${name} glob '*[^ -~]*'`);
 }
 

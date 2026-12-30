@@ -206,6 +206,14 @@ describe('search', () => {
 		expect(names('farmers berries pie')).toEqual(["Farmers' berry pies"]);
 	});
 
+	test('a very long pasted text is searched like any other', () => {
+		const names = (query: string) => searchFoods(db, userId, query).map((f) => f.name);
+
+		expect(names('swiss cheese '.repeat(2000))).toContain('Cheese, Swiss');
+		expect(names(`${'swiss cheese '.repeat(2000)} xylophone`)).toEqual([]);
+		expect(names('a'.repeat(60_000))).toEqual([]);
+	});
+
 	test('looks up one food by its ID', () => {
 		const id = db.insert(createdFoods).values({ name: 'Mine', per: 'g' }).returning().get().id;
 		const usda = foodSources.find((source) => source.name === 'usda')!;

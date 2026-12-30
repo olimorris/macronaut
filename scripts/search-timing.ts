@@ -1,4 +1,4 @@
-// Times `searchFoods` on a database with CoFID only, then with the USDA's foods too (ADR 0060).
+// Times `searchFoods` on a database with CoFID only, then with the USDA's foods too (ADR 0061).
 // Usage: node scripts/search-timing.ts [--recipes]
 // With `--recipes`, there are also ten recipes of each dataset's foods, which search works out.
 
