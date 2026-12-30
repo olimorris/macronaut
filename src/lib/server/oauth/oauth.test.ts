@@ -256,6 +256,57 @@ describe('the 401', () => {
 	});
 });
 
+test('the only apps listed are Claude and ChatGPT', async () => {
+	const { allowedApps } = await vi.importActual<typeof import('./apps.ts')>('./apps.ts');
+
+	expect(allowedApps).toEqual([
+		'https://claude.ai/oauth/mcp-oauth-client-metadata',
+		'https://chatgpt.com/oauth/client.json'
+	]);
+});
+
+// ChatGPT only uses its one listed ID with a server that does all of this. See ADR 0060.
+describe('saying who issued an answer', () => {
+	const read = async (path: string) => (await appFetch(`${ORIGIN}${path}`)).json();
+	const issuer = async (): Promise<string> =>
+		(await read('/.well-known/oauth-authorization-server')).issuer;
+
+	test('the server says it does, under the name the protected resource gives', async () => {
+		const server = await read('/.well-known/oauth-authorization-server');
+		const resource = await read('/.well-known/oauth-protected-resource/mcp');
+
+		expect(server.authorization_response_iss_parameter_supported).toBe(true);
+		expect(resource.authorization_servers).toEqual([server.issuer]);
+	});
+
+	test.each([
+		['a code', 'allow', {}, null],
+		['a refusal', 'refuse', {}, 'access_denied'],
+		['no PKCE challenge', undefined, { code_challenge: null }, 'invalid_request'],
+		['a wrong resource', undefined, { resource: 'https://a.example/mcp' }, 'invalid_target'],
+		['an invalid scope', undefined, { scope: 'log:write' }, 'invalid_scope'],
+		['a token asked for', undefined, { response_type: 'token' }, 'unsupported_response_type'],
+		['being told not to ask', undefined, { prompt: 'none' }, 'login_required']
+	] as const)('the redirect for %s has it', async (_, press, changes, error) => {
+		const { device } = await signedIn();
+		const asked = await ask();
+		for (const [name, value] of Object.entries(changes)) {
+			if (value === null) asked.searchParams.delete(name);
+			else asked.searchParams.set(name, value);
+		}
+
+		const { to } = await visit(device, asked, press);
+
+		const { origin, pathname, search, hash } = new URL(to!);
+		expect(origin + pathname).toBe(app.redirectUrl);
+		// Asking for a token gets the answer after a #, where a token would have gone.
+		const answer = new URLSearchParams(search || hash.slice(1));
+		expect(answer.get('error')).toBe(error);
+		expect(answer.has('code')).toBe(error === null);
+		expect(answer.getAll('iss')).toEqual([await issuer()]);
+	});
+});
+
 describe('the approval page', () => {
 	test('says who is asking, where it leads and what it allows, and refuses to be framed', async () => {
 		const { device } = await signedIn();
