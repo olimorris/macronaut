@@ -16,6 +16,7 @@ import {
 	site,
 	startApp,
 	text,
+	today,
 	use
 } from '#lib/offline/testing.ts';
 import { createdFoods } from '#lib/server/db/schema.ts';
@@ -173,6 +174,41 @@ describe('a food waiting to send', () => {
 		await soon(() => expect(stored()).toEqual(['Rye', 'Kefir', 'Muesli']));
 		await seeListed('Rye', 'Kefir', 'Muesli');
 		await allSent();
+	});
+
+	test('shows once it is sent, when it is put back just as the server returns', async () => {
+		for (const name of ['Rye', 'Kefir', 'Muesli']) eatOften(ann, name);
+		await use();
+		await site.set('stopped');
+		for (const name of ['Rye', 'Kefir', 'Muesli']) await add(name);
+		await page.$$eval('a.food', (all) => all[1].click());
+		await see('Waiting to send.');
+		await press('.screen button.delete');
+		await see('Deleted Kefir');
+		await page.focus('button.undo');
+		await site.set('up');
+		await soon(() => expect(stored()).toEqual(['Rye', 'Muesli']));
+		await allSent();
+
+		// A page that's waiting for the next one can't be asked anything, so another tab watches it.
+		const tab = await page.browserContext().newPage({ background: true });
+		await tab.goto(`${site.origin}/health`);
+		// Holds Kefir back before it's sent, and Today's page once the server has made it.
+		const sending = site.hold('/health');
+		const reopened = site.hold(`/?day=${today}`);
+		await press('button.undo');
+		await reopened.answered;
+		expect(stored()).toEqual(['Rye', 'Muesli']);
+		sending.release();
+		await soon(() => expect(stored()).toEqual(['Rye', 'Kefir', 'Muesli']));
+		// Free once the page that sent Kefir has done all it will with the answer.
+		await tab.evaluate(() => navigator.locks.request('macronaut-send', () => {}));
+		reopened.release();
+
+		await seeListed('Rye', 'Kefir', 'Muesli');
+		// The page that arrives sends Kefir again, which the next test mustn't get.
+		await allSent();
+		expect(stored()).toEqual(['Rye', 'Kefir', 'Muesli']);
 	});
 
 	test('that was refused comes back with its reason, with or without a connection', async () => {

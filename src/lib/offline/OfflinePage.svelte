@@ -16,7 +16,7 @@
 	import SavedMeals from '#lib/ui/SavedMeals.svelte';
 	import type { Lists } from './format.ts';
 	import { dayAfter, localDay } from './moment.ts';
-	import { entriesOf, readWaiting } from './send.svelte.ts';
+	import { entriesOf, openAgain, readWaiting } from './send.svelte.ts';
 	import { readDays, readLists, type SavedDays } from './store.ts';
 	import { emptyDay, showsSince } from './waiting.ts';
 	import WaitingScreen from './WaitingScreen.svelte';
@@ -76,15 +76,6 @@
 		!!notice.added?.putBack && notice.added.day === day && notice.added.account === account
 	);
 
-	/**
-	 * Loads the page again. Opened again, not reloaded: a reload could send a form a second time. A
-	 * query that starts with a slash is the form's.
-	 */
-	function tryAgain() {
-		const { pathname, search } = page.url;
-		location.replace(pathname + (search.startsWith('?/') ? '' : search));
-	}
-
 	/** These work offline, once it's known whose log it is. */
 	let adds = $derived(path === '/add' || path === '/meals');
 </script>
@@ -94,7 +85,7 @@
 </svelte:head>
 
 {#snippet tryAgainButton()}
-	<Button size="large" onclick={tryAgain}>Try again</Button>
+	<Button size="large" onclick={() => openAgain(page.url)}>Try again</Button>
 {/snippet}
 
 {#if adds && saved === undefined}

@@ -9,7 +9,7 @@
 	import { canReachServer, connection, lostConnection } from './connection.svelte.ts';
 	import { updateLists } from './lists.ts';
 	import { momentText } from './moment.ts';
-	import { sendWaiting, watchWaiting } from './send.svelte.ts';
+	import { openAgain, sendWaiting, watchWaiting } from './send.svelte.ts';
 
 	/** How often to try the server, in milliseconds. */
 	const EVERY = 5000;
@@ -49,10 +49,7 @@
 
 	$effect(() => {
 		if (canReopen && page.error?.offline && !connection.busy) {
-			// Opened again, not reloaded: a reload could send a form a second time. A query that starts
-			// with a slash is the form's.
-			const { pathname, search } = page.url;
-			location.replace(pathname + (search.startsWith('?/') ? '' : search));
+			openAgain(page.url);
 		}
 	});
 
