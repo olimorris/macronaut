@@ -1,6 +1,8 @@
 import type { ActionResult } from '$app/forms';
+import { goto } from '$app/navigation';
 import { render } from 'svelte/server';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { connection } from '#lib/offline/connection.svelte.ts';
 import AddFood from './AddFood.svelte';
 import AmountPanel from './AmountPanel.svelte';
 import { latestOnly } from './latest.ts';
@@ -148,14 +150,37 @@ describe('the notice after an add', () => {
 		expect(shown()).toContain('>Undo</button>');
 	});
 
-	test('a failed undo can be tried again', async () => {
+	test('an undo with no answer can be tried again', async () => {
+		answer(saved);
+		await add();
+		vi.stubGlobal('fetch', async () => {
+			throw new Error('Connection lost');
+		});
+		await undoLastAdd();
+
+		expect(shown()).toContain("Couldn't undo. Check your connection, then try again.");
+		// Undo is offered once the connection is back.
+		connection.offline = false;
+		expect(shown()).toContain('>Undo</button>');
+	});
+
+	test('an undo that is refused says why', async () => {
 		answer(saved);
 		await add();
 		answer(refused);
 		await undoLastAdd();
 
-		expect(shown()).toContain("Couldn't undo");
+		expect(shown()).toContain('Not saved');
 		expect(shown()).toContain('>Undo</button>');
+	});
+
+	test('an undo after being signed out goes to sign in', async () => {
+		answer(saved);
+		await add();
+		answer({ type: 'redirect', status: 303, location: '/login' });
+		await undoLastAdd();
+
+		expect(goto).toHaveBeenCalledWith('/login');
 	});
 });
 

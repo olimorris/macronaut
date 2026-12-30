@@ -513,7 +513,7 @@ const UNDO_FAILED = "Couldn't undo. Check your connection, then try again.";
  * Removes entries added earlier, not only the last, so that nothing offers to undo them again.
  * Returns why it couldn't, or null once they're gone.
  */
-export async function undoAdded(ids: string[], account: string) {
+export async function undoAdded(ids: string[], account: string | undefined) {
 	const result = await sendUndo(ids, account);
 	if (result?.type !== 'success') {
 		// Signed out. The location comes from the server, so it's already resolved.
@@ -553,18 +553,12 @@ export async function undoLastAdd() {
 		return;
 	}
 
-	const result = await sendUndo(ids, added.account);
-
-	if (result?.type !== 'success') {
-		notice.problem = UNDO_FAILED;
+	const problem = await undoAdded(ids, added.account);
+	if (problem !== null) {
+		notice.problem = problem;
 		// Undo tries this one again, even if something else was added meanwhile.
 		notice.added = added;
-		if (!result) await lostConnection();
-		return;
 	}
-	unsend(ids);
-	if (notice.added === added) notice.added = null;
-	await invalidateAll();
 }
 
 /** Marks a day complete, or not. The page's data is up to date once it's done. */

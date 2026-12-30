@@ -1,5 +1,6 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { version } from '../../../../package.json';
 import { actions as addActions } from '../../../routes/add/+page.server.ts';
 import { Device, openTestDatabase } from '../auth/testing.ts';
 import { cofidFoods, createdFoods, offFoods, usdaFoods } from '../db/schema.ts';
@@ -256,6 +257,10 @@ test('every input that takes carbs says that they leave out fibre', async () => 
 	expect(taking.sort()).toEqual(
 		['create_food', 'edit_entry', 'edit_food', 'log_estimate', 'set_goals'].sort()
 	);
+});
+
+test("an app is told Macronaut's real version", async () => {
+	expect((await connect()).getServerVersion()?.version).toBe(version);
 });
 
 describe('a photo of a meal', () => {
