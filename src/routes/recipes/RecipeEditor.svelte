@@ -44,18 +44,18 @@
 	const unit = untrack(() => foodUnit);
 	const shownWeight = amountField(first?.cookedWeight ?? null, 'g', unit);
 	let cookedWeight = $state(shownWeight);
-	let made = 0;
+	let nextKey = 0;
 	let ingredients = $state.raw(
-		(first?.ingredients ?? []).map((ingredient) => ({ key: made++, ...ingredient }))
+		(first?.ingredients ?? []).map((ingredient) => ({ key: nextKey++, ...ingredient }))
 	);
 
-	/** What's open over the recipe. An `at` is the ingredient being changed, and none adds one. */
-	let open = $state<null | { view: 'search' } | { view: 'amount'; food: FoodResult; at?: number }>(
-		null
-	);
+	/** What's open over the recipe. With no `ingredientKey`, it adds an ingredient. */
+	let open = $state<
+		null | { view: 'search' } | { view: 'amount'; food: FoodResult; ingredientKey?: number }
+	>(null);
 	let query = $state('');
 
-	let sent = $derived(
+	let ingredientsJson = $derived(
 		JSON.stringify(
 			ingredients.map(({ food, amount }) => ({ source: food?.source, foodId: food?.id, amount }))
 		)
@@ -66,11 +66,13 @@
 	/** `food` is the one that's open, with any newer values from refreshing it. */
 	async function put(amount: number, food: FoodResult) {
 		if (open?.view !== 'amount') return;
-		const { at } = open;
+		const { ingredientKey } = open;
 		ingredients =
-			at === undefined
-				? [...ingredients, { key: made++, food, amount }]
-				: ingredients.map((old) => (old.key === at ? { key: at, food, amount } : old));
+			ingredientKey === undefined
+				? [...ingredients, { key: nextKey++, food, amount }]
+				: ingredients.map((old) =>
+						old.key === ingredientKey ? { key: ingredientKey, food, amount } : old
+					);
 		open = null;
 		query = '';
 	}
@@ -115,7 +117,7 @@
 			/>
 			<input type="hidden" name="unit" value={unit} />
 			<input type="hidden" name="shown-cookedWeight" value={shownWeight} />
-			<input type="hidden" name="ingredients" value={sent} />
+			<input type="hidden" name="ingredients" value={ingredientsJson} />
 		</form>
 
 		<section aria-labelledby="ingredients">
@@ -132,7 +134,9 @@
 								detail={food
 									? `${amountText(amount, food.per, unit)}, ${kcal(forAmount(food.calories, amount))}`
 									: 'Remove it to save the recipe'}
-								onclick={food ? () => (open = { view: 'amount', food, at: key }) : undefined}
+								onclick={food
+									? () => (open = { view: 'amount', food, ingredientKey: key })
+									: undefined}
 							>
 								{#snippet end()}
 									<Button
@@ -172,12 +176,12 @@
 		{#if open.view === 'search'}
 			<FoodSearch bind:query ingredientsOnly onpick={(food) => (open = { view: 'amount', food })} />
 		{:else}
-			{const at = $derived(open.at)}
+			{const ingredientKey = $derived(open.ingredientKey)}
 			<AmountPanel
 				food={open.food}
 				foodUnit={unit}
-				start={ingredients.find(({ key }) => key === at)?.amount}
-				label={at === undefined ? 'Add to recipe' : 'Change amount'}
+				start={ingredients.find(({ key }) => key === ingredientKey)?.amount}
+				label={ingredientKey === undefined ? 'Add to recipe' : 'Change amount'}
 				onadd={put}
 			/>
 		{/if}
