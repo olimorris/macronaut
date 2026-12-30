@@ -113,6 +113,22 @@ export async function forgetAccount(account: string) {
 	await changed();
 }
 
+/** Set once this page has asked for another to take its place. */
+let leaving = false;
+
+/**
+ * Opens a page again, at the same address. Not reloaded: a reload could send a form a second time. A
+ * query that starts with a slash is the form's.
+ *
+ * The next page can be made before the server has an entry that's being sent now, and arrive after
+ * the answer. It would leave out one marked as sent by then, so from here on none is: an answer
+ * counts as lost, and the next page sends the entry again.
+ */
+export function openAgain({ pathname, search }: Pick<URL, 'pathname' | 'search'>) {
+	leaving = true;
+	location.replace(pathname + (search.startsWith('?/') ? '' : search));
+}
+
 /** How long the server has to answer, in milliseconds. */
 const WAIT = 10_000;
 /** When to try again if the server is there but couldn't take an entry. */
@@ -170,6 +186,8 @@ async function sendAll(account: string) {
 
 		const removing = entry.state === 'removing';
 		const answer = await send(entry);
+		// See `openAgain`.
+		if (answer === 'done' && leaving) break;
 		if (answer === 'done') {
 			await (removing ? queue.removed(entry.id) : queue.stored(entry.id, entry.meal));
 			sent = true;
