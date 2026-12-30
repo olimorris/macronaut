@@ -11,7 +11,12 @@
 <TimeZone known={data.timeZone} />
 
 {#key page.params.id}
-	<WaitingScreen id={page.params.id!} account={data.account} today={data.today} />
+	<WaitingScreen
+		id={page.params.id!}
+		account={data.account}
+		today={data.today}
+		foodUnit={data.foodUnit}
+	/>
 {/key}
 
 <Notice />

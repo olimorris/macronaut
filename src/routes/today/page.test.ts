@@ -3,6 +3,7 @@ import { render } from 'svelte/server';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Device, redirectOf } from '#lib/server/auth/testing.ts';
 import { openDatabase, type Db } from '#lib/server/db/index.ts';
+import { setFoodUnit } from '#lib/server/food-unit/unit.ts';
 import { addUser } from '#lib/server/db/testing.ts';
 import { addLogEntry, entriesForDay, findEntry } from '#lib/server/log/entries.ts';
 import type { PageData } from './entry/[id]/$types';
@@ -84,6 +85,26 @@ test('saving a new amount alone scales the known values, then goes back to that 
 	expect(saved).toMatchObject({ amount: 30, carbs: null, meal: 'lunch' });
 	expect(saved.calories).toBeCloseTo(100 / 3);
 	expect(saved.protein).toBeCloseTo(10 / 3);
+});
+
+test('with ounces on, saving without touching the amount leaves it exactly', async () => {
+	setFoodUnit(db, ann, 'oz');
+	const form = await formWith({});
+	expect(form).toMatchObject({ amount: '3.17', unit: 'oz' });
+
+	await redirectOf(() => actions.save(event(ann, form)));
+
+	expect(findEntry(db, ann, id)).toMatchObject({ amount: 90, calories: 100 });
+});
+
+test('a form is read in the unit it was opened in, unrounded', async () => {
+	setFoodUnit(db, ann, 'oz');
+	const form = await formWith({ amount: '4' });
+	setFoodUnit(db, ann, 'g');
+
+	await redirectOf(() => actions.save(event(ann, form)));
+
+	expect(findEntry(db, ann, id)!.amount).toBe(113.3980925);
 });
 
 test('another meal puts it at the end of that one, and saving in the same meal leaves its place', async () => {

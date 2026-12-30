@@ -1,6 +1,7 @@
 /** Where someone opened a saved meal from, carried in the address and its form actions. */
 import { isDay } from '#lib/server/goals/days.ts';
 import { todayFor } from '#lib/server/goals/today.ts';
+import { foodUnit } from '#lib/server/food-unit/unit.ts';
 import type { Db } from '#lib/server/db/index.ts';
 import { isMeal } from '#lib/ui/meals.ts';
 import { TIME_ZONE_COOKIE } from '#lib/ui/time-zone.ts';
@@ -13,6 +14,7 @@ export function context(db: Db, userId: number, cookies: Cookies, url: URL) {
 	const at = {
 		timeZone,
 		today,
+		foodUnit: foodUnit(db, userId),
 		day: day && isDay(day) ? day : today,
 		/** Null to have the device pick one from its own clock. */
 		meal: isMeal(meal) ? meal : null

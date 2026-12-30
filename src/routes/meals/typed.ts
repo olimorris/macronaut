@@ -1,11 +1,12 @@
 /** A typed-in item going into the fields of `DirectEntry`, and coming back out. */
 import type { TypedItem } from '#lib/server/meals/index.ts';
+import { amountField, readAmount, type FoodUnit } from '#lib/ui/food-unit.ts';
 import { editable, parseNumber } from '#lib/ui/format.ts';
 import { NUTRIENTS, TYPED_IN } from '#lib/ui/nutrition.ts';
 
-export const startFields = (item: TypedItem) => ({
+export const startFields = (item: TypedItem, unit: FoodUnit = 'g') => ({
 	name: item.name ?? '',
-	amount: editable(item.amount),
+	amount: amountField(item.amount, item.amountUnit ?? 'g', unit),
 	...(Object.fromEntries(
 		TYPED_IN.map((nutrient) => [nutrient, editable(item[nutrient])])
 	) as Record<(typeof TYPED_IN)[number], string>)
@@ -15,11 +16,18 @@ export const startFields = (item: TypedItem) => ({
  * The item the fields make, changed from `old` if there was one. As on Today, a new amount scales
  * the values that weren't typed, and a field left as it was keeps its exact value.
  */
-export function typedFrom(fields: Record<string, string>, old?: TypedItem): TypedItem {
-	const shown: Record<string, string> = old ? startFields(old) : {};
+export function typedFrom(
+	fields: Record<string, string>,
+	old?: TypedItem,
+	unit: FoodUnit = 'g'
+): TypedItem {
+	const shown: Record<string, string> = old ? startFields(old, unit) : {};
 	const changed = (name: string) => fields[name] !== shown[name];
 
-	const amount = old?.amountUnit && changed('amount') ? parseNumber(fields.amount) : old?.amount;
+	const amount =
+		old?.amountUnit && changed('amount')
+			? readAmount(fields.amount, old.amountUnit, unit)
+			: old?.amount;
 	const scale = old?.amount && amount != null ? amount / old.amount : 1;
 
 	const item: TypedItem = {

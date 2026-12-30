@@ -11,12 +11,13 @@
 	import CloseIcon from '#lib/ui/CloseIcon.svelte';
 	import DirectEntry from '#lib/ui/DirectEntry.svelte';
 	import { foodName } from '#lib/ui/food-name.ts';
+	import { amountText, unitName, type FoodUnit } from '#lib/ui/food-unit.ts';
 	import FoodSearch from '#lib/ui/FoodSearch.svelte';
 	import { sendForm } from '#lib/ui/forms.ts';
 	import ListRow from '#lib/ui/ListRow.svelte';
 	import Notice from '#lib/ui/Notice.svelte';
 	import PageHeader from '#lib/ui/PageHeader.svelte';
-	import { forAmount, kcal, quantity } from '#lib/ui/portion.ts';
+	import { forAmount, kcal } from '#lib/ui/portion.ts';
 	import type { Fields } from '#lib/ui/sender.ts';
 	import TextField from '#lib/ui/TextField.svelte';
 	import WarningBox from '#lib/ui/WarningBox.svelte';
@@ -24,6 +25,8 @@
 
 	interface Props {
 		title: string;
+		/** What amounts are typed and shown in. */
+		foodUnit?: FoodUnit;
 		name?: string;
 		items?: Item[];
 		/** The form action that saves. */
@@ -38,6 +41,7 @@
 
 	let {
 		title,
+		foodUnit = 'g',
 		name: first = '',
 		items: given = [],
 		action,
@@ -50,6 +54,7 @@
 	let [place, search] = $derived(back.split(/(?=\?)/));
 
 	// The page makes this again for another meal, so these only need the first values.
+	const unit = untrack(() => foodUnit);
 	let name = $state(untrack(() => first));
 	let made = 0;
 	let items = $state.raw(untrack(() => given.map((item) => ({ key: made++, item }))));
@@ -95,10 +100,11 @@
 	function detail(item: Item) {
 		if (item.kind === 'food') {
 			return item.food
-				? `${quantity(item.amount, item.food.per)}, ${kcal(forAmount(item.food.calories, item.amount))}`
+				? `${amountText(item.amount, item.food.per, unit)}, ${kcal(forAmount(item.food.calories, item.amount))}`
 				: 'Remove it to save the meal';
 		}
-		const amount = item.amount === null ? '' : `${quantity(item.amount, item.amountUnit!)}, `;
+		const amount =
+			item.amount === null ? '' : `${amountText(item.amount, item.amountUnit!, unit)}, `;
 		return amount + kcal(item.calories);
 	}
 
@@ -126,7 +132,7 @@
 
 	async function putTyped(_: string, fields: Fields) {
 		const at = open?.view === 'typed' ? open.at : undefined;
-		put(typedFrom(Object.fromEntries(fields), changing), at);
+		put(typedFrom(Object.fromEntries(fields), changing, unit), at);
 	}
 </script>
 
@@ -210,6 +216,7 @@
 		{:else if open.view === 'amount'}
 			<AmountPanel
 				food={open.food}
+				foodUnit={unit}
 				start={amountStart(open.at)}
 				label={open.at === undefined ? 'Add to meal' : 'Change amount'}
 				onadd={putAmount}
@@ -217,9 +224,12 @@
 		{:else}
 			<DirectEntry
 				label={changing ? 'Change item' : 'Add to meal'}
-				start={changing && startFields(changing)}
+				start={changing && startFields(changing, unit)}
 				amount={changing?.amountUnit
-					? { start: startFields(changing).amount!, unit: changing.amountUnit }
+					? {
+							start: startFields(changing, unit).amount,
+							unit: unitName(changing.amountUnit, unit)
+						}
 					: undefined}
 				caloriesOptional={changing !== undefined && changing.calories === null}
 				onadd={putTyped}

@@ -126,6 +126,20 @@ const edit = (id: number, userId: number, form: Form) =>
 const remove = (id: number, userId: number) =>
 	answer(() => recipeActions.delete(event(userId, `/recipes/${id}`, { id: `${id}` }, [])));
 
+test('a cooked weight in ounces is saved unrounded, and left exactly if it is not typed over', async () => {
+	const ounces = { unit: 'oz', 'shown-cookedWeight': '' };
+	const id = await chilli({ ...ounces, cookedWeight: '4' });
+	expect(findRecipe(db, ann, id)!.cookedWeight).toBe(113.3980925);
+
+	await edit(id, ann, recipeForm({ cookedWeight: '700' }));
+	const shown = { unit: 'oz', 'shown-cookedWeight': '24.69' };
+	await edit(id, ann, recipeForm({ ...shown, cookedWeight: '24.69' }));
+	expect(findRecipe(db, ann, id)!.cookedWeight).toBe(700);
+
+	await edit(id, ann, recipeForm({ ...shown, cookedWeight: '' }));
+	expect(findRecipe(db, ann, id)!.cookedWeight).toBeNull();
+});
+
 const found = (userId = ann) => searchFoods(db, userId, 'chilli')[0];
 
 /** Logs grams of a recipe from Add food. */

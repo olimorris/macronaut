@@ -142,8 +142,10 @@
 		font-weight: 400;
 	}
 
+	/* "fl oz" is wider than the rest. */
 	.unit {
-		width: 1.875rem;
+		min-width: 1.875rem;
+		white-space: nowrap;
 		color: var(--color-quiet);
 	}
 

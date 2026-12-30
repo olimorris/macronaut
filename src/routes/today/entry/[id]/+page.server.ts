@@ -1,8 +1,10 @@
 import { error, fail, redirect } from '@sveltejs/kit';
 import { getDb } from '#lib/server/db/index.ts';
+import { foodUnit } from '#lib/server/food-unit/unit.ts';
 import { todayFor } from '#lib/server/goals/today.ts';
 import { findEntry, removeEntry, updateEntry, type Meal } from '#lib/server/log/entries.ts';
 import { NUTRIENTS, type Nutrition } from '#lib/server/log/nutrition.ts';
+import { readAmount } from '#lib/ui/food-unit.ts';
 import { parseNumber } from '#lib/ui/format.ts';
 import { TIME_ZONE_COOKIE } from '#lib/ui/time-zone.ts';
 import type { Actions, PageServerLoad, RequestEvent } from './$types';
@@ -23,7 +25,7 @@ export const load: PageServerLoad = (event) => {
 		event.locals.user!.id,
 		event.cookies.get(TIME_ZONE_COOKIE)
 	);
-	return { entry, today, timeZone };
+	return { entry, today, timeZone, foodUnit: foodUnit(getDb(), event.locals.user!.id) };
 };
 
 export const actions: Actions = {
@@ -40,7 +42,9 @@ export const actions: Actions = {
 
 		let amount: number | undefined;
 		if (entry.amount !== null && typed('amount')) {
-			const value = parseNumber(field('amount'));
+			// Read in the unit the field was in, which may not be the person's any more.
+			const unit = field('unit') === 'oz' ? 'oz' : 'g';
+			const value = readAmount(field('amount'), entry.amountUnit!, unit);
 			if (value === null || !(value > 0)) problems.amount = 'Enter an amount above 0.';
 			else amount = value;
 		}

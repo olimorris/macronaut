@@ -2,6 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { listPeople } from '#lib/server/auth/people.ts';
 import { endAllSessions, endSession } from '#lib/server/auth/sessions.ts';
 import { getDb, type Db } from '#lib/server/db/index.ts';
+import { foodUnit, setFoodUnit } from '#lib/server/food-unit/unit.ts';
 import { COUNTRIES, countryFor, setCountry } from '#lib/server/foods/country.ts';
 import { goalForDay, setGoal, type Targets } from '#lib/server/goals/goals.ts';
 import { mainNumber, setMainNumber } from '#lib/server/goals/preferences.ts';
@@ -10,6 +11,7 @@ import { openInvites } from '#lib/server/invites/index.ts';
 import { listKeys } from '#lib/server/keys/keys.ts';
 import { listWeightCodes } from '#lib/server/keys/weight-codes.ts';
 import { listConnections } from '#lib/server/oauth/connections.ts';
+import { FOOD_UNITS } from '#lib/ui/food-unit.ts';
 import { parseNumber } from '#lib/ui/format.ts';
 import { TIME_ZONE_COOKIE } from '#lib/ui/time-zone.ts';
 import { hasTwoFactor } from '#lib/server/two-factor/store.ts';
@@ -37,6 +39,7 @@ export const load: PageServerLoad = ({ locals, cookies }) => {
 		mainNumber: mainNumber(db, id),
 		weightUnit: weightUnit(db, id),
 		country: countryFor(db, id),
+		foodUnit: foodUnit(db, id),
 		targets: {
 			calories: goal?.calories ?? null,
 			protein: goal?.protein ?? null,
@@ -86,6 +89,13 @@ export const actions: Actions = {
 		const unit = WEIGHT_UNITS.find((unit) => unit === value);
 		if (!unit) return fail(400);
 		setWeightUnit(getDb(), locals.user!.id, unit);
+	},
+
+	async foodUnit({ request, locals }) {
+		const value = (await request.formData()).get('foodUnit');
+		const unit = FOOD_UNITS.find((unit) => unit === value);
+		if (!unit) return fail(400);
+		setFoodUnit(getDb(), locals.user!.id, unit);
 	},
 
 	async country({ request, locals }) {

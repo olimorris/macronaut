@@ -19,6 +19,7 @@
 	import { withMoves } from './drag-moves.ts';
 	import { readFolded } from './folded-meals.svelte.ts';
 	import { foodName } from './food-name.ts';
+	import { amountText } from './food-unit.ts';
 	import FoodSearch from './FoodSearch.svelte';
 	import FoodTags from './FoodTags.svelte';
 	import { whole } from './format.ts';
@@ -36,7 +37,6 @@
 	import MarkComplete from './MarkComplete.svelte';
 	import MealCard from './MealCard.svelte';
 	import { mealAt, type Meal } from './meals.ts';
-	import { quantity } from './portion.ts';
 	import RefusedElsewhere from './RefusedElsewhere.svelte';
 	import { createSwipe } from './swipe.svelte.ts';
 
@@ -73,6 +73,9 @@
 				.map(({ id }) => id)
 		)
 	);
+
+	// A day saved by an older version of the app has none.
+	let foodUnit = $derived(data.foodUnit ?? 'g');
 
 	$effect(() => rememberOrder(data.meals));
 
@@ -177,7 +180,7 @@
 			</Button>
 		</div>
 		{#key `${picked!.source}-${picked!.id}`}
-			<AmountPanel food={picked!} last={picked!.last} meal={meal!} onadd={addPicked} />
+			<AmountPanel food={picked!} {foodUnit} last={picked!.last} meal={meal!} onadd={addPicked} />
 		{/key}
 	</Card>
 {/snippet}
@@ -219,6 +222,7 @@
 				<MealCard
 					{meal}
 					day={data.day}
+					{foodUnit}
 					{offline}
 					moving={drag.current?.id}
 					landing={drag.current?.over === meal.meal}
@@ -250,7 +254,9 @@
 		<div>
 			<FoodTags
 				entry={carried}
-				amount={carried.amount === null ? '' : quantity(carried.amount, carried.amountUnit!)}
+				amount={carried.amount === null
+					? ''
+					: amountText(carried.amount, carried.amountUnit!, foodUnit)}
 			/>
 		</div>
 		<strong>{carried.calories === null ? 'Unknown' : whole(carried.calories)}</strong>

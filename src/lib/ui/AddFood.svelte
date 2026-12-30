@@ -20,6 +20,7 @@
 	import CloseIcon from './CloseIcon.svelte';
 	import DirectEntry from './DirectEntry.svelte';
 	import { foodName } from './food-name.ts';
+	import { amountText, type FoodUnit } from './food-unit.ts';
 	import FoodForm from './FoodForm.svelte';
 	import FoodSearch from './FoodSearch.svelte';
 	import { whole } from './format.ts';
@@ -28,7 +29,7 @@
 	import { addToLog, lastSent, notice } from './log.svelte.ts';
 	import { MEAL_LABELS, mealAt, type Meal } from './meals.ts';
 	import PlusIcon from './PlusIcon.svelte';
-	import { forAmount, kcal, quantity } from './portion.ts';
+	import { forAmount, kcal } from './portion.ts';
 	import type { Fields } from './sender.ts';
 	import Switch from './Switch.svelte';
 	import WarningBox from './WarningBox.svelte';
@@ -38,6 +39,8 @@
 		account: string;
 		day: string;
 		today: string;
+		/** What amounts are typed and shown in. */
+		foodUnit?: FoodUnit;
 		/** Null to have the device pick one from its own clock. */
 		meal: Meal | null;
 		/** Null if none are saved on this device. */
@@ -58,6 +61,7 @@
 		account,
 		day,
 		today,
+		foodUnit = 'g',
 		meal: asked,
 		often,
 		meals,
@@ -267,7 +271,7 @@
 			return recipes.map((food) => ({
 				key: `recipe-${food.id}`,
 				name: foodName(food),
-				detail: `1 portion, ${quantity(portionOf(food), food.per)}, ${kcal(forAmount(food.calories, portionOf(food)))}`,
+				detail: `1 portion, ${amountText(portionOf(food), food.per, foodUnit)}, ${kcal(forAmount(food.calories, portionOf(food)))}`,
 				open: () => openFood(food),
 				add: (row) =>
 					void addRow(row, foodToAdd(food, portionOf(food), false, lastOf(food, food.last)))
@@ -276,7 +280,7 @@
 		return (meal && listed ? listed[meal] : []).map((one) => ({
 			key: `often-${one.food.source}-${one.food.id}`,
 			name: foodName(one.food),
-			detail: `${quantity(one.amount, one.food.per)}, ${kcal(forAmount(one.food.calories, one.amount))}`,
+			detail: `${amountText(one.amount, one.food.per, foodUnit)}, ${kcal(forAmount(one.food.calories, one.amount))}`,
 			open: () => openOften(one),
 			add: (row) =>
 				void addRow(row, foodToAdd(one.food, one.amount, true, lastOf(one.food, one.last)))
@@ -428,6 +432,7 @@
 		{:else if meal && typeof open === 'object' && open}
 			<AmountPanel
 				food={open.food}
+				{foodUnit}
 				start={open.start}
 				last={open.last}
 				{meal}

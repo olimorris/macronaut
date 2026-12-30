@@ -34,6 +34,7 @@
 		account={data.account}
 		day={data.day}
 		today={data.today}
+		foodUnit={data.summary.foodUnit}
 		meal={data.meal}
 		often={data.often}
 		meals={data.meals}

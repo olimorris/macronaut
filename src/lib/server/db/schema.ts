@@ -101,7 +101,12 @@ export const users = sqliteTable(
 		/** The IANA time zone their browser last reported, such as Europe/London. Null until then. */
 		timeZone: text('time_zone'),
 		/** The country whose foods search puts first. Null until they pick, and then it's guessed. */
-		country: text('country', { enum: ['uk', 'us', 'other'] })
+		country: text('country', { enum: ['uk', 'us', 'other'] }),
+		/**
+		 * What amounts of food are shown and typed in: `oz` is ounces, and US fluid ounces for drinks.
+		 * They're always saved in g and ml. Null until they pick, and then it follows the country.
+		 */
+		foodUnit: text('food_unit', { enum: ['g', 'oz'] })
 	},
 	(t) => [check('users_role', sql`${t.role} in ('admin', 'member')`)]
 );

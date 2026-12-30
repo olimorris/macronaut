@@ -141,6 +141,13 @@
       "when": 1798630589711,
       "tag": "0019_add_country",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "6",
+      "when": 1798632613975,
+      "tag": "0020_add_food_unit",
+      "breakpoints": true
     }
   ]
 }

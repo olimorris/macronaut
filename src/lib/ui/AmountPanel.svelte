@@ -13,6 +13,14 @@
 	import Button from './Button.svelte';
 	import Chips from './Chips.svelte';
 	import { foodName } from './food-name.ts';
+	import {
+		amountText,
+		fromUnit,
+		inUnit,
+		unitName,
+		type FoodUnit,
+		type Measure
+	} from './food-unit.ts';
 	import { editable, parseNumber, whole } from './format.ts';
 	import { notice } from './log.svelte.ts';
 	import { MEAL_LABELS, type Meal } from './meals.ts';
@@ -25,6 +33,8 @@
 
 	interface Props {
 		food: FoodResult;
+		/** What amounts are typed and shown in. */
+		foodUnit?: FoodUnit;
 		/** The amount to start at. Without one it's the first portion, or 100. */
 		start?: number;
 		/** What the person last logged of it, if they have. It starts there, and says so. */
@@ -47,6 +57,7 @@
 
 	let {
 		food: given,
+		foodUnit = 'g',
 		start,
 		last,
 		meal = $bindable(),
@@ -84,64 +95,108 @@
 	/** As the stepper shows it, so that a chosen portion equals the amount: 1.1 * 100 isn't 110. */
 	const rounded = (value: number) => parseNumber(editable(value))!;
 
-	// The panel is made again for each food, so these only need the first values.
+	/** An amount in g or ml as the number in the stepper. */
+	const shownAs = (amount: number) => rounded(inUnit(amount, food.per, unit));
+
+	// The panel is made again for each food, so these only need the first values. The stepper stays in
+	// the unit it opened in.
+	const unit = untrack(() => foodUnit);
 	const first = untrack(() => last ?? start);
 	let measure = $state<'portions' | 'grams'>(
 		untrack(() =>
 			portionSize && (first === undefined || inPortions(first)) ? 'portions' : 'grams'
 		)
 	);
+	/** What it opens on by weight. */
+	const opening = untrack(() => first ?? rounded((food.portions[0]?.multiplier ?? 1) * 100));
 	/** The number in the stepper. Null while it isn't one above zero. */
 	let typed = $state<number | null>(
 		untrack(() =>
-			rounded(
-				measure === 'portions'
-					? (first ?? portionSize) / portionSize
-					: (first ?? (food.portions[0]?.multiplier ?? 1) * 100)
-			)
+			measure === 'portions' ? rounded((first ?? portionSize) / portionSize) : shownAs(opening)
 		)
+	);
+	/**
+	 * An amount that wasn't typed, with the number the stepper shows for it. It's used exactly while
+	 * the stepper still says that, as the number is rounded.
+	 */
+	let kept = $state.raw<{ shown: number; amount: number; per: Measure } | null>(
+		untrack(() => (measure === 'grams' ? { shown: typed!, amount: opening, per: food.per } : null))
 	);
 	let sending = $state(false);
 
-	/** What one of the number in the stepper weighs. */
-	let unit = $derived(measure === 'portions' ? portionSize : 1);
-	let amount = $derived(typed === null ? null : typed * unit);
+	/** In g or ml. */
+	let amount = $derived.by(() => {
+		if (typed === null) return null;
+		if (measure === 'portions') return typed * portionSize;
+		if (kept?.shown === typed && kept.per === food.per) return kept.amount;
+		return fromUnit(typed, food.per, unit);
+	});
+
+	/** Puts an amount in the stepper by weight, without changing it. */
+	function weigh(exact: number) {
+		typed = shownAs(exact);
+		kept = { shown: typed, amount: exact, per: food.per };
+	}
 
 	/** Keeps the amount when changing what it's measured in. */
 	function measureIn(next: 'portions' | 'grams') {
 		if (next === measure) return;
-		if (amount !== null) typed = rounded(next === 'portions' ? amount / portionSize : amount);
+		const held = amount;
 		measure = next;
+		kept = null;
+		if (held === null) return;
+		if (next === 'portions') typed = rounded(held / portionSize);
+		// In grams, the amount is what the stepper says.
+		else if (unit === 'g') typed = rounded(held);
+		else weigh(held);
 	}
 
+	/** Some foods come with their own "100 g". */
 	let hundred = $derived(quantity(100, food.per));
-	/** The amounts under the stepper, with the number each one puts in it. */
+
+	/** A portion's name and weight, without saying the weight twice. */
+	function chip(name: string, grams: number) {
+		const weight = amountText(grams, food.per, unit);
+		// "14 oz can" doesn't already say "4 oz".
+		const said =
+			unit === 'g'
+				? name.includes(weight)
+				: new RegExp(`(?<![\\d.,])${weight.replace('.', '\\.')}`).test(name);
+		return said ? name : `${name}, ${weight}`;
+	}
+
+	/** The amounts under the stepper, each in g or ml, or a number of portions. */
 	let portions = $derived(
 		measure === 'portions'
 			? [
-					{ label: '½ portion', amount: 0.5 },
-					{ label: '1 portion', amount: 1 },
-					{ label: '2 portions', amount: 2 }
-				]
+					{ label: '½ portion', count: 0.5 },
+					{ label: '1 portion', count: 1 },
+					{ label: '2 portions', count: 2 }
+				].map(({ label, count }) => ({ label, count, amount: count * portionSize }))
 			: [
-					{ label: hundred, amount: 100 },
+					{ label: amountText(100, food.per, unit), amount: 100 },
 					...food.portions
-						// Some foods come with their own "100 g".
 						.filter(({ name }) => name !== hundred)
 						.map(({ name, multiplier }) => {
 							const amount = rounded(multiplier * 100);
-							const weight = quantity(amount, food.per);
-							return { label: name.includes(weight) ? name : `${name}, ${weight}`, amount };
+							return { label: chip(name, amount), amount };
 						})
-				]
+				].map((portion) => ({ ...portion, count: null }))
 	);
 	/** The one that was pressed, as two can be the same amount. */
 	let pressed = $state(-1);
 	let chosen = $derived(
-		portions[pressed]?.amount === typed
+		portions[pressed]?.amount === amount
 			? pressed
-			: portions.findIndex(({ amount }) => amount === typed)
+			: portions.findIndex((portion) => portion.amount === amount)
 	);
+
+	function choose(index: number) {
+		pressed = index;
+		const { count, amount } = portions[index];
+		if (count === null) weigh(amount);
+		else typed = count;
+	}
 
 	let numbers = $derived(
 		(
@@ -163,10 +218,10 @@
 			per100(food) +
 				(SOURCES[food.source] ? `, from ${SOURCES[food.source]}` : '') +
 				(food.fixed ? ', with your fix' : ''),
-			portionSize ? `1 portion is ${quantity(portionSize, 'g')}` : '',
+			portionSize ? `1 portion is ${amountText(portionSize, 'g', unit)}` : '',
 			// A refresh can change its unit, and then the number means something else.
 			last !== undefined && food.per === given.per
-				? `Last time you had ${quantity(last, food.per)}`
+				? `Last time you had ${amountText(last, food.per, unit)}`
 				: ''
 		]
 			.filter(Boolean)
@@ -231,16 +286,18 @@
 				label="Measure in"
 				options={[
 					{ value: 'portions', label: 'Portions' },
-					{ value: 'grams', label: 'Grams' }
+					{ value: 'grams', label: unit === 'g' ? 'Grams' : 'Ounces' }
 				]}
 				bind:value={() => measure, (next) => measureIn(next!)}
 			/>
 		{/if}
 
 		<Stepper
-			label={measure === 'portions' ? 'Number of portions' : `Amount in ${food.per}`}
-			unit={measure === 'grams' ? food.per : typed === 1 ? 'portion' : 'portions'}
-			step={measure === 'portions' ? 0.5 : 10}
+			label={measure === 'portions'
+				? 'Number of portions'
+				: `Amount in ${unitName(food.per, unit)}`}
+			unit={measure === 'grams' ? unitName(food.per, unit) : typed === 1 ? 'portion' : 'portions'}
+			step={measure === 'portions' ? 0.5 : unit === 'g' ? 10 : 1}
 			bind:value={typed}
 		/>
 
@@ -248,10 +305,7 @@
 			label="Common amounts"
 			options={portions.map(({ label }, value) => ({ value, label }))}
 			value={chosen}
-			onchange={(index) => {
-				pressed = index;
-				typed = portions[index].amount;
-			}}
+			onchange={choose}
 		/>
 
 		<dl aria-live="polite">

@@ -8,13 +8,14 @@
 	import Button from '#lib/ui/Button.svelte';
 	import DirectEntry from '#lib/ui/DirectEntry.svelte';
 	import { foodName } from '#lib/ui/food-name.ts';
+	import { amountText } from '#lib/ui/food-unit.ts';
 	import FoodForm from '#lib/ui/FoodForm.svelte';
 	import { parseNumber } from '#lib/ui/format.ts';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { addToLog, notice, undoAdded } from '#lib/ui/log.svelte.ts';
 	import { MEAL_LABELS, mealAt, type Meal } from '#lib/ui/meals.ts';
 	import Notice from '#lib/ui/Notice.svelte';
-	import { forAmount, quantity } from '#lib/ui/portion.ts';
+	import { forAmount } from '#lib/ui/portion.ts';
 	import type { Fields } from '#lib/ui/sender.ts';
 	import SplitDay from '#lib/ui/SplitDay.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
@@ -183,7 +184,11 @@
 			['amount', String(amount)]
 		];
 		const calories = forAmount(food.calories, amount);
-		return log(name, fields, { name, amount: quantity(amount, food.per), calories });
+		return log(name, fields, {
+			name,
+			amount: amountText(amount, food.per, data.summary.foodUnit),
+			calories
+		});
 	}
 
 	function addTyped(what: string, fields: Fields) {
@@ -341,6 +346,7 @@
 							<AmountPanel
 								sheet
 								food={view.food}
+								foodUnit={data.summary.foodUnit}
 								last={view.amount}
 								bind:meal={() => meal!, (picked) => (meal = picked)}
 								{back}

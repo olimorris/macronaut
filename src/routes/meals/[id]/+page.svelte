@@ -34,6 +34,7 @@
 <!-- Keyed, so the fields start again if this page moves to another meal. -->
 {#key data.saved.id}
 	<MealEditor
+		foodUnit={data.foodUnit}
 		title="Edit saved meal"
 		name={data.saved.name}
 		items={data.saved.items}

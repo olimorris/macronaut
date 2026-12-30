@@ -284,6 +284,7 @@ export function emptyDay(day: string, today: string, newest: DayData | undefined
 			})),
 		average: newest?.average ?? null,
 		weight: newest?.weight ?? null,
-		weightUnit: newest?.weightUnit ?? 'kg'
+		weightUnit: newest?.weightUnit ?? 'kg',
+		foodUnit: newest?.foodUnit ?? 'g'
 	};
 }

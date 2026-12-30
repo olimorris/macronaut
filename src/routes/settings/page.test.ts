@@ -13,6 +13,7 @@ import { createWeightCode } from '#lib/server/keys/weight-codes.ts';
 import { startConnection } from '#lib/server/oauth/connections.ts';
 import { weightUnit } from '#lib/server/weight/unit.ts';
 import { countryFor } from '#lib/server/foods/country.ts';
+import { foodUnit } from '#lib/server/food-unit/unit.ts';
 import type { PageData } from './$types';
 import { actions, load } from './+page.server.ts';
 import Page from './+page.svelte';
@@ -310,6 +311,28 @@ test('the country is the guess until one is picked, and only a known one is save
 
 	expect(await chosen()).toContain('value="us"');
 	expect(countryFor(db, ben)).toBe('other');
+});
+
+test('food amounts follow the country until a unit is picked, and then stay', async () => {
+	const ben = addUser(db);
+	const chosen = async () =>
+		page(await open())
+			.match(/<input[^>]*>/g)
+			?.find((input) => input.includes('name="foodUnit"') && input.includes('checked'));
+	// Nothing saved, and no time zone to guess a country from.
+	expect(foodUnit(db, ben)).toBe('g');
+	expect(await chosen()).toContain('value="g"');
+
+	await actions.country(event({ country: 'us' }));
+	expect(await chosen()).toContain('value="oz"');
+	await actions.country(event({ country: 'other' }));
+	expect(await chosen()).toContain('value="g"');
+
+	await actions.foodUnit(event({ foodUnit: 'oz' }));
+	expect(await actions.foodUnit(event({ foodUnit: 'lb' }))).toMatchObject({ status: 400 });
+	await actions.country(event({ country: 'uk' }));
+	expect(await chosen()).toContain('value="oz"');
+	expect(foodUnit(db, ben)).toBe('g');
 });
 
 test('another person sees and changes only their own targets and main number', async () => {

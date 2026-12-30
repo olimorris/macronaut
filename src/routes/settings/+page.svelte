@@ -27,6 +27,11 @@
 	let weightUnit = $derived(data.weightUnit);
 	let savedWeightUnit = $derived(data.weightUnit);
 
+	let foodUnitForm: HTMLFormElement;
+	// Changing the country can change this, until one is picked.
+	let foodUnit = $derived(data.foodUnit);
+	let savedFoodUnit = $derived(data.foodUnit);
+
 	let countryForm: HTMLFormElement;
 	let country = $derived(data.country);
 	let savedCountry = $derived(data.country);
@@ -64,6 +69,13 @@
 		return {
 			saved: () => (savedWeightUnit = sent),
 			lost: () => (weightUnit = savedWeightUnit)
+		};
+	});
+	const sendFoodUnit = sendChoice(() => {
+		const sent = foodUnit;
+		return {
+			saved: () => (savedFoodUnit = sent),
+			lost: () => (foodUnit = savedFoodUnit)
 		};
 	});
 	const sendCountry = sendChoice(() => {
@@ -130,6 +142,22 @@
 						]}
 						bind:value={weightUnit}
 						onchange={() => weightUnitForm.requestSubmit()}
+					/>
+				</form>
+			</section>
+
+			<section>
+				<h2>Food amounts</h2>
+				<form method="POST" action="?/foodUnit" bind:this={foodUnitForm} {@attach sendFoodUnit}>
+					<Switch
+						label="Food amounts"
+						name="foodUnit"
+						options={[
+							{ value: 'g', label: 'Grams' },
+							{ value: 'oz', label: 'Ounces' }
+						]}
+						bind:value={foodUnit}
+						onchange={() => foodUnitForm.requestSubmit()}
 					/>
 				</form>
 			</section>

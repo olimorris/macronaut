@@ -49,11 +49,11 @@ To log the whole meal, press the `+` beside it on Add food. Your saved meals are
 ## Recipes
 
 1. On Add food, open the **Recipes** tab and press **New recipe**. Or on the Foods page, pick **Recipes** and press **Create**
-2. Fill in **Recipe name**, **Portions it makes** and, if you like, **Cooked weight (g), optional**
+2. Fill in **Recipe name**, **Portions it makes** and, if you like, **Cooked weight (g), optional** (**(oz)** if you use [ounces](#use-ounces))
 3. Press **Add an ingredient** for each ingredient
 4. Press **Save recipe**
 
-One portion is the total weight divided by the number of portions. Without a cooked weight, the ingredients' weights are added up, and 1 ml counts as 1 g. Cooking changes the weight, so weigh the cooked food and enter it if you want to log in grams accurately. You can log a recipe in **Portions** or **Grams**.
+One portion is the total weight divided by the number of portions. Without a cooked weight, the ingredients' weights are added up, and 1 ml counts as 1 g. Cooking changes the weight, so weigh the cooked food and enter it if you want to log in grams accurately. You can log a recipe in **Portions** or **Grams** (**Ounces** if you use them).
 
 Everyone on your install can see and log your recipes. Only you can change or delete them. To delete one, open it from Foods, press **Delete recipe**, then **Yes, delete it**. That deletes it for everyone and can't be undone. Entries already logged, and saved meals that include it, stay.
 
@@ -73,6 +73,12 @@ Your fixed foods are listed under **Fixed by you** on the Foods page. To remove 
 Macronaut has the UK's and the US's generic foods. In Settings, **Country** is UK, US or Other. Until you pick one, it's guessed from your device's time zone.
 
 In food search, generic foods from your country come above the other country's when their names match about as well. Foods you've logged still come first. With Other, neither country goes first. Nothing is hidden, so you can still find the other country's foods.
+
+## Use ounces
+
+In Settings, **Food amounts** is **Grams** or **Ounces**, beside **Weight unit**. With **Ounces**, you type and read amounts of food in oz, and drinks in US fl oz, including when you're offline. Until you pick one, it's ounces if your [country](#set-your-country) is US and grams otherwise.
+
+It doesn't change what's saved, which is always in grams and millilitres, so you can switch at any time. An amount you don't type over stays exactly as it was. These stay in g and ml: values per 100 g and per 100 ml, the forms for creating and fixing foods, the [export](#export-your-data) and what connected apps such as Claude send and receive.
 
 ## Who can see your log
 
