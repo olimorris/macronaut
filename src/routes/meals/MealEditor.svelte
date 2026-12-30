@@ -56,19 +56,19 @@
 	// The page makes this again for another meal, so these only need the first values.
 	const unit = untrack(() => foodUnit);
 	let name = $state(untrack(() => first));
-	let made = 0;
-	let items = $state.raw(untrack(() => given.map((item) => ({ key: made++, item }))));
+	let nextKey = 0;
+	let items = $state.raw(untrack(() => given.map((item) => ({ key: nextKey++, item }))));
 
-	/** What's open over the meal. An `at` is the item being changed, and none adds one. */
+	/** What's open over the meal. With no `itemKey`, it adds an item. */
 	let open = $state<
 		| null
 		| { view: 'search' }
-		| { view: 'amount'; food: FoodResult; at?: number }
-		| { view: 'typed'; at?: number }
+		| { view: 'amount'; food: FoodResult; itemKey?: number }
+		| { view: 'typed'; itemKey?: number }
 	>(null);
 	let query = $state('');
 
-	let sent = $derived(
+	let itemsJson = $derived(
 		JSON.stringify(
 			items.map(({ item }) =>
 				item.kind === 'food'
@@ -85,8 +85,8 @@
 	/** A food that's gone can't be saved again. */
 	let broken = $derived(items.some(({ item }) => item.kind === 'food' && !item.food));
 	let changing = $derived.by(() => {
-		if (open?.view !== 'typed' || open.at === undefined) return undefined;
-		const found = items.find(({ key }) => key === (open as { at: number }).at)!.item;
+		if (open?.view !== 'typed' || open.itemKey === undefined) return undefined;
+		const found = items.find(({ key }) => key === (open as { itemKey: number }).itemKey)!.item;
 		return found as TypedItem;
 	});
 
@@ -111,15 +111,15 @@
 	function put(item: Item, at: number | undefined) {
 		items =
 			at === undefined
-				? [...items, { key: made++, item }]
+				? [...items, { key: nextKey++, item }]
 				: items.map((old) => (old.key === at ? { key: at, item } : old));
 		open = null;
 		query = '';
 	}
 
 	function change(key: number, item: Item) {
-		if (item.kind === 'typed') open = { view: 'typed', at: key };
-		else if (item.food) open = { view: 'amount', food: item.food, at: key };
+		if (item.kind === 'typed') open = { view: 'typed', itemKey: key };
+		else if (item.food) open = { view: 'amount', food: item.food, itemKey: key };
 	}
 
 	const amountStart = (at: number | undefined) =>
@@ -127,12 +127,12 @@
 
 	/** `food` is the one that's open, with any newer values from refreshing it. */
 	async function putAmount(amount: number, food: FoodResult) {
-		if (open?.view === 'amount') put({ kind: 'food', food, amount }, open.at);
+		if (open?.view === 'amount') put({ kind: 'food', food, amount }, open.itemKey);
 	}
 
 	async function putTyped(_: string, fields: Fields) {
-		const at = open?.view === 'typed' ? open.at : undefined;
-		put(typedFrom(Object.fromEntries(fields), changing, unit), at);
+		const itemKey = open?.view === 'typed' ? open.itemKey : undefined;
+		put(typedFrom(Object.fromEntries(fields), changing, unit), itemKey);
 	}
 </script>
 
@@ -154,7 +154,7 @@
 				autocomplete="off"
 				bind:value={name}
 			/>
-			<input type="hidden" name="items" value={sent} />
+			<input type="hidden" name="items" value={itemsJson} />
 		</form>
 
 		<section aria-label="Items">
@@ -217,8 +217,8 @@
 			<AmountPanel
 				food={open.food}
 				foodUnit={unit}
-				start={amountStart(open.at)}
-				label={open.at === undefined ? 'Add to meal' : 'Change amount'}
+				start={amountStart(open.itemKey)}
+				label={open.itemKey === undefined ? 'Add to meal' : 'Change amount'}
 				onadd={putAmount}
 			/>
 		{:else}
