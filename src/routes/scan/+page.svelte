@@ -34,8 +34,8 @@
 	let view = $state.raw<
 		| { name: 'scan' }
 		| { name: 'looking' }
-		/** `amount` is what they last logged of it. */
-		| { name: 'found'; barcode: string; food: FoodResult; amount?: number }
+		/** `lastAmount` is what they last logged of it. */
+		| { name: 'found'; barcode: string; food: FoodResult; lastAmount?: number }
 		| { name: 'missing'; barcode: string }
 		| { name: 'create'; barcode: string }
 		| { name: 'calories'; barcode: string }
@@ -97,7 +97,7 @@
 	let back = $derived(`?day=${data.day}${meal ? `&meal=${meal}` : ''}` as `?${string}`);
 
 	// Today's own address has no day, so that it moves on at midnight.
-	let toDay = $derived(data.day === data.today ? '' : `?day=${data.day}`);
+	let dayQuery = $derived(data.day === data.today ? '' : `?day=${data.day}`);
 
 	async function lookUp(barcode: string) {
 		said = '';
@@ -115,7 +115,7 @@
 				name: 'found',
 				barcode: String(answer.data.barcode),
 				food: answer.data.food as FoodResult,
-				amount: answer.data.amount as number | undefined
+				lastAmount: answer.data.amount as number | undefined
 			};
 		} else {
 			view = { name: 'missing', barcode: String(answer.data.barcode) };
@@ -233,7 +233,7 @@
 			{#if problem && !noCamera}
 				<Button variant="outlined" size="large" onclick={scanAgain}>Scan again</Button>
 			{:else if added.length > 0}
-				<Button variant="outlined" size="large" href="/" query={toDay}>Done</Button>
+				<Button variant="outlined" size="large" href="/" query={dayQuery}>Done</Button>
 			{/if}
 			<Button type="submit" size="large" disabled={view.name === 'looking'}>
 				{view.name === 'looking' ? 'Looking it up…' : 'Look it up'}
@@ -347,7 +347,7 @@
 								sheet
 								food={view.food}
 								foodUnit={data.summary.foodUnit}
-								last={view.amount}
+								last={view.lastAmount}
 								bind:meal={() => meal!, (picked) => (meal = picked)}
 								{back}
 								onadd={add}
@@ -388,7 +388,7 @@
 								<ScanIcon name="keyboard" size={20} />
 								Type it
 							</Button>
-							<Button size="large" href="/" query={toDay}>Done</Button>
+							<Button size="large" href="/" query={dayQuery}>Done</Button>
 						</div>
 					{/if}
 				</div>
