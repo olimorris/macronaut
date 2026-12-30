@@ -45,7 +45,7 @@
 		/** Whose day it is, to add what they have waiting on this device. */
 		account: string;
 		/** Shown from the device, without the server. Only what's waiting can be changed. */
-		saved?: boolean;
+		fromDevice?: boolean;
 		/** When a saved day was loaded, in milliseconds. */
 		savedAt?: number;
 		/** The day was never loaded, so only what's waiting on this device is known. */
@@ -57,7 +57,7 @@
 	let {
 		data: loaded,
 		account,
-		saved = false,
+		fromDevice = false,
 		savedAt,
 		partial = false,
 		endsToday = true
@@ -79,7 +79,7 @@
 
 	$effect(() => rememberOrder(data.meals));
 
-	let offline = $derived(saved || connection.offline);
+	let offline = $derived(fromDevice || connection.offline);
 
 	const drag = createDrag({
 		canMove: ({ id }) => {
@@ -109,9 +109,9 @@
 
 	// Opening this page again, once the connection is back, would take away the undo of these.
 	$effect(() => {
-		if (!saved || !(notice.added?.move || notice.added?.putBack)) return;
-		connection.busy = true;
-		return () => (connection.busy = false);
+		if (!fromDevice || !(notice.lastChange?.move || notice.lastChange?.putBack)) return;
+		connection.keepPageOpen = true;
+		return () => (connection.keepPageOpen = false);
 	});
 
 	/** What's being dragged, to draw it under the pointer. */
@@ -198,7 +198,7 @@
 				<p class="quiet">Searching for food needs a connection.</p>
 			{/if}
 			<!-- Kept if the connection drops, with whatever was typed. -->
-			{#if !saved}
+			{#if !fromDevice}
 				<FoodSearch
 					bind:query
 					onpick={(food) => (picked = food)}

@@ -1,7 +1,7 @@
 <!-- Says what was just added, moved or deleted, with a way to undo it, or why it couldn't be. -->
 <script lang="ts">
 	import { connection } from '#lib/offline/connection.svelte.ts';
-	import { notice, undoLastAdd } from './log.svelte.ts';
+	import { notice, undoLastChange } from './log.svelte.ts';
 	import Message, { type Shown } from './Message.svelte';
 
 	/**
@@ -14,28 +14,28 @@
 		savedMeals = false
 	}: { day?: string; account?: string; savedMeals?: boolean } = $props();
 
-	let added = $derived.by(() => {
-		const { added } = notice;
-		if (!added || (added.savedMeal ? !savedMeals : added.day !== day)) return null;
+	let change = $derived.by(() => {
+		const change = notice.lastChange;
+		if (!change || (change.savedMeal ? !savedMeals : change.day !== day)) return null;
 		// Not every page says whose log it adds to.
-		return added.account === undefined || added.account === account ? added : null;
+		return change.account === undefined || change.account === account ? change : null;
 	});
-	let canUndo = $derived(added && (added.kept || !connection.offline));
+	let canUndo = $derived(change && (change.onDevice || !connection.offline));
 
 	let message = $derived.by((): Shown | null => {
 		const { problem } = notice;
-		if (!added) return problem === null ? null : { text: problem, problem: true };
+		if (!change) return problem === null ? null : { text: problem, problem: true };
 		// A problem is already a whole sentence.
-		const said = problem ?? (canUndo ? added.text : `${added.text}.`);
+		const said = problem ?? (canUndo ? change.text : `${change.text}.`);
 		return {
 			text: canUndo ? said : `${said} Undo needs a connection.`,
-			undo: canUndo ? undoLastAdd : undefined,
+			undo: canUndo ? undoLastChange : undefined,
 			problem: problem !== null
 		};
 	});
 
 	function dismiss() {
-		notice.added = null;
+		notice.lastChange = null;
 		notice.problem = null;
 	}
 </script>

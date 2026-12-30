@@ -6,7 +6,7 @@ import { connection } from '#lib/offline/connection.svelte.ts';
 import AddFood from './AddFood.svelte';
 import AmountPanel from './AmountPanel.svelte';
 import { latestOnly } from './latest.ts';
-import { addToLog, notice, undoAdded, undoLastAdd } from './log.svelte.ts';
+import { addToLog, notice, undoAdded, undoLastChange } from './log.svelte.ts';
 import Notice from './Notice.svelte';
 import { less, more } from './portion.ts';
 import { makeSender, type Post } from './sender.ts';
@@ -103,7 +103,7 @@ describe('the notice after an add', () => {
 	const shown = () => render(Notice, { props: { day } }).body;
 
 	beforeEach(() => {
-		notice.added = null;
+		notice.lastChange = null;
 		notice.problem = null;
 	});
 	afterEach(() => {
@@ -156,7 +156,7 @@ describe('the notice after an add', () => {
 		vi.stubGlobal('fetch', async () => {
 			throw new Error('Connection lost');
 		});
-		await undoLastAdd();
+		await undoLastChange();
 
 		expect(shown()).toContain("Couldn't undo. Check your connection, then try again.");
 		// Undo is offered once the connection is back.
@@ -168,7 +168,7 @@ describe('the notice after an add', () => {
 		answer(saved);
 		await add();
 		answer(refused);
-		await undoLastAdd();
+		await undoLastChange();
 
 		expect(shown()).toContain('Not saved');
 		expect(shown()).toContain('>Undo</button>');
@@ -178,7 +178,7 @@ describe('the notice after an add', () => {
 		answer(saved);
 		await add();
 		answer({ type: 'redirect', status: 303, location: '/login' });
-		await undoLastAdd();
+		await undoLastChange();
 
 		expect(goto).toHaveBeenCalledWith('/login');
 		// The sign-in page shows the notice too, with no day.

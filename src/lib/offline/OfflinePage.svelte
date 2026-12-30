@@ -73,7 +73,9 @@
 
 	/** Its last food was just deleted. The day stays until the message with Undo goes. */
 	let canPutBack = $derived(
-		!!notice.added?.putBack && notice.added.day === day && notice.added.account === account
+		!!notice.lastChange?.putBack &&
+			notice.lastChange.day === day &&
+			notice.lastChange.account === account
 	);
 
 	/** These work offline, once it's known whose log it is. */
@@ -100,12 +102,12 @@
 			{meal}
 			often={lists?.often ?? null}
 			meals={lists?.meals ?? null}
-			saved
+			fromDevice
 			savedAt={saved?.updatedAt ?? 0}
 		/>
 		<Notice {day} {account} />
 	{:else}
-		<SavedMeals {account} {day} {today} {meal} meals={lists?.meals ?? null} saved />
+		<SavedMeals {account} {day} {today} {meal} meals={lists?.meals ?? null} fromDevice />
 		<Notice />
 	{/if}
 {:else if path.startsWith(WAITING) && saved === undefined}
@@ -124,13 +126,13 @@
 		{/snippet}
 	</EmptyPage>
 {:else if data && account}
-	<Day {data} {account} saved savedAt={saved!.updatedAt} endsToday={newest?.day === today} />
+	<Day {data} {account} fromDevice savedAt={saved!.updatedAt} endsToday={newest?.day === today} />
 	<Notice {day} {account} />
 {:else if saved !== undefined && account && (hasWaiting || canPutBack)}
 	<Day
 		data={emptyDay(day, today, newest)}
 		{account}
-		saved
+		fromDevice
 		savedAt={saved?.updatedAt ?? 0}
 		partial
 		endsToday={newest ? newest.day === today : true}

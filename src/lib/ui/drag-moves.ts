@@ -8,7 +8,7 @@ export interface Moved {
 	id: string;
 	to: Meal;
 	/** Set for an undo: the meal's entry IDs, in order, from when it was there. */
-	back?: string[];
+	orderToRestore?: string[];
 	/** When the server answered. Days loaded after this have the move already. */
 	settledAt?: number;
 }
@@ -21,7 +21,7 @@ export interface Moved {
 export function withMoves(data: ShownDay, moves: Moved[], loadedAt: number): ShownDay {
 	let { meals } = data;
 
-	for (const { id, to, back, settledAt } of moves) {
+	for (const { id, to, orderToRestore, settledAt } of moves) {
 		if (settledAt !== undefined && settledAt <= loadedAt) continue;
 		const from = meals.find((meal) => meal.entries.some((entry) => entry.id === id));
 		if (!from || from.meal === to) continue;
@@ -33,7 +33,11 @@ export function withMoves(data: ShownDay, moves: Moved[], loadedAt: number): Sho
 			if (meal.meal === to) {
 				const waiting = entries.findIndex((entry) => entry.waiting);
 				const end = waiting < 0 ? entries.length : waiting;
-				entries = entries.toSpliced(back ? placeBack(entries, id, back) : end, 0, moved);
+				entries = entries.toSpliced(
+					orderToRestore ? placeBack(entries, id, orderToRestore) : end,
+					0,
+					moved
+				);
 			}
 			return { ...meal, entries, calories: total(entries, 'calories') };
 		});

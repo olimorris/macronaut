@@ -29,7 +29,7 @@
 		/** Null if none are saved on this device. */
 		meals: MealToLog[] | null;
 		/** Always so, as this only shows without the server. */
-		saved?: true;
+		fromDevice?: true;
 	}
 
 	let { account, day, today, meal: asked, meals }: Props = $props();
@@ -44,8 +44,8 @@
 	});
 
 	$effect(() => {
-		connection.busy = adding !== null;
-		return () => (connection.busy = false);
+		connection.keepPageOpen = adding !== null;
+		return () => (connection.keepPageOpen = false);
 	});
 
 	let query = $derived(`?day=${day}${meal ? `&meal=${meal}` : ''}`);

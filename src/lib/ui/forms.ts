@@ -54,6 +54,6 @@ export const wasLost = (result: ActionResult) =>
 
 export async function notSent(problem = NOT_SAVED) {
 	notice.problem = problem;
-	notice.added = null;
+	notice.lastChange = null;
 	await lostConnection();
 }

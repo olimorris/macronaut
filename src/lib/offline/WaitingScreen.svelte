@@ -89,13 +89,13 @@
 
 	// Opening the page again, once the connection is back, would lose what's been changed.
 	$effect(() => {
-		connection.busy = working || (!!entry && (meal !== entry.meal || resized));
-		return () => (connection.busy = false);
+		connection.keepPageOpen = working || (!!entry && (meal !== entry.meal || resized));
+		return () => (connection.keepPageOpen = false);
 	});
 
 	// The address is made with `resolve`, then given its query.
 	// eslint-disable-next-line svelte/no-navigation-without-resolve
-	const toDay = () => goto(`${resolve('/')}?day=${entry!.day}`);
+	const goToDay = () => goto(`${resolve('/')}?day=${entry!.day}`);
 
 	async function save(event: SubmitEvent) {
 		event.preventDefault();
@@ -116,7 +116,7 @@
 				});
 				if (!moved) return;
 			}
-			await toDay();
+			await goToDay();
 		} finally {
 			working = false;
 		}
@@ -125,7 +125,7 @@
 	async function remove() {
 		working = true;
 		try {
-			await deleteEntry({ account: account!, day: entry!.day, id, what }, toDay);
+			await deleteEntry({ account: account!, day: entry!.day, id, what }, goToDay);
 		} finally {
 			working = false;
 		}
