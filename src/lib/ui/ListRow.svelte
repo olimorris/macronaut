@@ -9,6 +9,8 @@
 		title: string;
 		/** The quieter second line. In two parts, it has a + between them, read out as "or more". */
 		detail?: string | [before: string, after: string];
+		/** More quiet lines under the title, each on its own. */
+		lines?: string[];
 		/** A value or button at the end of the row. */
 		end?: Snippet;
 		/** Makes the words a button. */
@@ -19,7 +21,7 @@
 		query?: string;
 	}
 
-	let { title, detail, end, onclick, href, query = '' }: Props = $props();
+	let { title, detail, lines = [], end, onclick, href, query = '' }: Props = $props();
 
 	let outside = $derived(href?.startsWith('https://'));
 </script>
@@ -36,6 +38,9 @@
 				{/if}
 			</span>
 		{/if}
+		{#each lines as line, i (i)}
+			<span class="detail">{line}</span>
+		{/each}
 	</span>
 {/snippet}
 

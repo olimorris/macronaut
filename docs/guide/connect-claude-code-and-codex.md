@@ -27,7 +27,7 @@ When the tool removes an entry, it can't be undone. When you delete one in the a
 ## Make a key
 
 1. In Macronaut, open Settings and press **Connections**
-2. Press **Make a key**
+2. Press **Make an API key**
 3. Give it a name that tells you where it's used, such as "Codex on my laptop"
 4. Pick **Read only**, **Read and add** or **Read, add and manage**. Read only is selected to start with
 5. Enter your password, and a 2FA code if you use one
@@ -178,7 +178,7 @@ For your weight, it works out the change from the first to the last one in the p
 ## End a key
 
 1. In Macronaut, open Settings and press **Connections**
-2. Find the key under **Keys** and press **End**. Macronaut says what it will no longer be able to do
+2. Find the key under **API keys** and press **End**. Macronaut says what it will no longer be able to do
 3. Press **End** again to confirm, or **Cancel** to keep it
 
 The tool is refused from its next request. Then take the setup out of the tool:

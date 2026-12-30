@@ -164,7 +164,7 @@ test('a mistake keeps all but the password, and a key made is gone after coming 
 
 	await page.type('input[name="password"]', PASSWORD);
 	await press('.foot button');
-	await see('Your new key');
+	await see('Your new API key');
 	const token = await page.$eval('pre', (pre) => pre.innerText);
 	const shown = () =>
 		page.$$eval('pre', (all) => all.filter((pre) => pre.checkVisibility()).length);
@@ -183,13 +183,13 @@ test('a mistake keeps all but the password, and a key made is gone after coming 
 
 	await page.goto(`${site.origin}/health`);
 	await page.goBack();
-	await see('Make a key');
+	await see('Make an API key');
 	expect(await page.content()).not.toContain(token);
 	expect(db.select().from(keys).all()).toHaveLength(1);
 });
 
 test.each([
-	['key', 'new-key', keys],
+	['API key', 'new-key', keys],
 	['weight code', 'new-scale', weightCodes]
 ])(
 	'a page the browser brings back hides the old %s, and shows the next',
