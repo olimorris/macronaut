@@ -12,6 +12,7 @@ import {
 	type ToolAnnotations
 } from '@modelcontextprotocol/server';
 import type { z } from 'zod';
+import { version } from '../../../../package.json';
 import { getDb, type Db } from '../db/index.ts';
 import { openWithKey, withoutKeys } from '../keys/keys.ts';
 import { appAddresses, appsAreOff } from '../oauth/address.ts';
@@ -196,7 +197,7 @@ function serverFor(userId: number, scopes: string[]) {
 	const can = (permission: keyof typeof NEEDS) =>
 		NEEDS[permission].every((scope) => scopes.includes(scope));
 	const server = new McpServer(
-		{ name: 'macronaut', title: 'Macronaut', version: '1.0.0' },
+		{ name: 'macronaut', title: 'Macronaut', version },
 		{
 			instructions:
 				INSTRUCTIONS +
