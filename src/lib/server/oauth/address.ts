@@ -31,7 +31,7 @@ export function reportIfAppsAreOff() {
 }
 
 /** The answer from every address an app calls while connecting apps is off. */
-export const appsAreOff = () =>
+export const appsOffResponse = () =>
 	Response.json(
 		{ error: 'temporarily_unavailable', error_description: 'Connecting apps is turned off here' },
 		{ status: 503 }

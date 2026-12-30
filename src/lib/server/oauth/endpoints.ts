@@ -1,12 +1,12 @@
 /** What the addresses that apps call directly answer. The pages people see are in `src/routes/`. */
-import { appAddresses, appsAreOff } from './address.ts';
+import { appAddresses, appsOffResponse } from './address.ts';
 import { askProvider } from './provider.ts';
 import { SCOPES } from './scopes.ts';
 
 /** Tells an app which server gives out tokens for `/mcp`. */
 export function describeMcp(): Response {
 	const addresses = appAddresses();
-	if (!addresses) return appsAreOff();
+	if (!addresses) return appsOffResponse();
 	return Response.json({
 		resource: addresses.mcp,
 		authorization_servers: [addresses.origin],
@@ -33,7 +33,7 @@ const DESCRIBED = [
 /** Tells an app how to ask for tokens. */
 export async function describeOAuth(): Promise<Response> {
 	const addresses = appAddresses();
-	if (!addresses) return appsAreOff();
+	if (!addresses) return appsOffResponse();
 	const path = '/.well-known/oauth-authorization-server';
 	const all = await (await askProvider(addresses, { method: 'GET', path })).json();
 	return Response.json({
@@ -65,7 +65,7 @@ export const revokeToken = async (request: Request) =>
 
 async function passOn(path: string, request: Request, body: string): Promise<Response> {
 	const addresses = appAddresses();
-	if (!addresses) return appsAreOff();
+	if (!addresses) return appsOffResponse();
 	const headers: Record<string, string> = { accept: 'application/json' };
 	for (const name of ['content-type', 'authorization']) {
 		const value = request.headers.get(name);
