@@ -193,7 +193,7 @@ function createProvider({ origin, mcp }: Addresses) {
 /**
  * Whether using an app's refresh token replaces it. An added app keeps its own, and using it also
  * takes the app's secret (ADR 0064). Gemini keeps its own with no secret, because Google's guide
- * says a server must return the same one (ADR 0065).
+ * says a server must return the same one (ADR 0066).
  */
 const replacesRefreshToken = (app: { clientId: string; clientAuthMethod?: string }) =>
 	app.clientAuthMethod === 'none' && !isGemini(app.clientId);

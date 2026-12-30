@@ -1,7 +1,7 @@
 /**
  * Gemini, the built-in app with no fixed ID. Google makes one for each connection or person, and
  * publishes a document at it, so it's known by the exact shape of its ID. Google doesn't document
- * any of this. See ADR 0065.
+ * any of this. See ADR 0066.
  */
 const ID =
 	/^https:\/\/accountlinking\.google\.com\/clientidmetadata\/user_bound_provider\/(user_bound_custom-mcp-[0-9a-f]{24})$/;
