@@ -3,7 +3,7 @@ import type { Db } from '../db/index.ts';
 import { createFood } from '../foods/manage.ts';
 import { foodFinder } from '../foods/search.ts';
 import { describeFood, foodOutput } from './search-foods.ts';
-import { amount, each, eachNutrient, givenNutrition, name, UNITS } from './values.ts';
+import { amount, CARBS, each, eachNutrient, givenNutrition, name, UNITS } from './values.ts';
 
 /** Everyone gets the food, so leaving one of these out has to be on purpose. */
 const REQUIRED = ['calories', 'protein', 'carbs', 'fat'] as const;
@@ -20,7 +20,9 @@ export const createFoodInput = z.strictObject({
 			.union([givenNutrition[nutrient].unwrap(), z.literal('unknown')], {
 				error: 'Give a number, or "unknown" if the label does not show it'
 			})
-			.describe('"unknown" if the label does not show it. Never 0 for that.')
+			.describe(
+				`${nutrient === 'carbs' ? `${CARBS} ` : ''}"unknown" if the label does not show it. Never 0 for that.`
+			)
 	),
 	portions: z
 		.array(z.strictObject({ name, amount }))

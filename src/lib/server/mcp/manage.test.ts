@@ -153,7 +153,7 @@ describe('permission', () => {
 			const client = await send(ann, scope, replies);
 			const calls: [string, Record<string, unknown>][] = [
 				['set_goals', { protein: 150 }],
-				['create_meal', mealCall()],
+				['create_saved_meal', mealCall()],
 				['create_recipe', recipeCall()],
 				['edit_food', { id: `created-${bread}`, calories: 1 }]
 			];
@@ -213,12 +213,12 @@ describe('set_goals', () => {
 	});
 });
 
-describe('create_meal', () => {
+describe('create_saved_meal', () => {
 	test('makes a meal that log_food takes, and that only its owner can find', async () => {
 		const { id: recipe } = (await call('create_recipe', recipeCall(), ben)).data.recipe;
 		const items = [...mealCall().items, { id: recipe, amount: 100 }];
 
-		const { data } = await call('create_meal', mealCall({ items }));
+		const { data } = await call('create_saved_meal', mealCall({ items }));
 		const log = { callId: 'call-0009', id: data.savedMeal.id, meal: 'lunch' };
 
 		expect(data).toMatchObject({ result: 'created', savedMeal: { name: 'Usual lunch' } });
@@ -247,7 +247,7 @@ describe('create_meal', () => {
 			}
 		]
 	])('with %s it is refused, and saves nothing', async (_, items) => {
-		expect((await call('create_meal', mealCall({ items: items() }))).isError).toBe(true);
+		expect((await call('create_saved_meal', mealCall({ items: items() }))).isError).toBe(true);
 		expect(listMeals(db, ann)).toEqual([]);
 	});
 });
@@ -283,7 +283,7 @@ describe('create_recipe', () => {
 describe('sending a create again', () => {
 	const kinds = [
 		{
-			tool: 'create_meal',
+			tool: 'create_saved_meal',
 			args: mealCall,
 			made: 'savedMeal',
 			table: savedMeals,
@@ -440,8 +440,8 @@ describe('a name that reads like an instruction', () => {
 		const { id } = (await call('create_recipe', recipeCall({ name: NAME, ingredients: [item] })))
 			.data.recipe;
 		const replies = [
-			await call('create_meal', mealCall({ name: NAME, items: [item] })),
-			await call('create_meal', mealCall()),
+			await call('create_saved_meal', mealCall({ name: NAME, items: [item] })),
+			await call('create_saved_meal', mealCall()),
 			await call('create_recipe', recipeCall()),
 			await call('edit_food', { id: `created-${bread}`, name: NAME }),
 			await call('edit_food', { id: item.id, name: NAME }),
@@ -466,7 +466,7 @@ test('a USDA food can be an item in a saved meal and an ingredient in a recipe',
 	const cheese = addUsda();
 	const items = [{ id: `usda-${cheese}`, amount: 50 }];
 
-	expect((await call('create_meal', mealCall({ items }))).isError).toBeFalsy();
+	expect((await call('create_saved_meal', mealCall({ items }))).isError).toBeFalsy();
 	expect((await call('create_recipe', recipeCall({ ingredients: items }))).isError).toBeFalsy();
 
 	expect(db.select().from(savedMealItems).all()).toMatchObject([{ usdaFoodId: cheese }]);

@@ -30,7 +30,7 @@ export const searchOffOutput = z.object({
 
 export const barcodeInput = z.object({
 	barcode: z.string().describe('The digits of the barcode'),
-	pickedFromSearch: z
+	fromOpenFoodFacts: z
 		.boolean()
 		.optional()
 		.describe(
@@ -66,7 +66,7 @@ export async function searchOff(
 				? ['Open Food Facts has nothing for those words.']
 				: [
 						'Nothing was saved. If one of these is what was eaten, send its barcode to ' +
-							'look_up_barcode with pickedFromSearch set to true.',
+							'look_up_barcode with fromOpenFoodFacts set to true.',
 						`These matches ${OFF_CREDIT}`
 					]
 	};
@@ -76,13 +76,13 @@ export async function searchOff(
 export async function lookUpBarcode(
 	db: Db,
 	userId: number,
-	{ barcode: given, pickedFromSearch }: z.infer<typeof barcodeInput>
+	{ barcode: given, fromOpenFoodFacts }: z.infer<typeof barcodeInput>
 ): Promise<z.infer<typeof barcodeOutput>> {
 	const barcode = readBarcode(given);
 	if (!barcode) {
 		throw new Refused("That isn't a barcode, so nothing was looked up. Check the digits.");
 	}
-	const found = await orRefused(lookUp(db, userId, barcode, { offOnly: pickedFromSearch }));
+	const found = await orRefused(lookUp(db, userId, barcode, { offOnly: fromOpenFoodFacts }));
 	if (!found) {
 		return {
 			units: UNITS,

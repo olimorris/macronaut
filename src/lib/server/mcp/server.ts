@@ -148,7 +148,7 @@ const CAN_ONLY_READ =
 	'a new key, and pick "Read and add". ';
 
 const CAN_MANAGE =
-	'When the person eats the same things together, offer to save them with create_meal, so that they ' +
+	'When the person eats the same things together, offer to save them with create_saved_meal, so that they ' +
 	'can log them by name from then on. A dish that is cooked and split into portions is a recipe, for ' +
 	'create_recipe. Before set_goals or edit_food, tell the person the old and new values.';
 
@@ -419,7 +419,7 @@ function serverFor(userId: number, scopes: string[]) {
 		run: setGoals
 	});
 
-	register('manage', 'create_meal', {
+	register('manage', 'create_saved_meal', {
 		title: 'Create a saved meal',
 		description:
 			'Saves foods and recipes that this person eats together, so that they can log them all in one ' +

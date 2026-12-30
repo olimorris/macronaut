@@ -157,7 +157,7 @@ describe('permission', () => {
 			edit_entry: { entryId, meal: 'dinner' },
 			remove_entry: { entryId }
 		};
-		const managing = ['set_goals', 'create_meal', 'create_recipe', 'edit_food'];
+		const managing = ['set_goals', 'create_saved_meal', 'create_recipe', 'edit_food'];
 		// Searching Open Food Facts saves nothing, but it's refused too.
 		const adding = tools.filter(
 			({ annotations }) => !annotations?.readOnlyHint || annotations.openWorldHint
@@ -231,11 +231,31 @@ describe('permission', () => {
 			edit_entry: 'destroys,repeats',
 			remove_entry: 'destroys,repeats',
 			set_goals: 'destroys,repeats',
-			create_meal: 'repeats',
+			create_saved_meal: 'repeats',
 			create_recipe: 'repeats',
 			edit_food: 'destroys,repeats'
 		});
 	});
+});
+
+test('every input that takes carbs says that they leave out fibre', async () => {
+	const { tools } = await (await connect()).listTools();
+	const taking: string[] = [];
+	const check = (tool: string, schema: object) => {
+		for (const [name, inner] of Object.entries(schema)) {
+			if (name === 'carbs') {
+				taking.push(tool);
+				expect((inner as { description?: string }).description, tool).toMatch(/leave out fibre/);
+			} else if (inner && typeof inner === 'object') {
+				check(tool, inner);
+			}
+		}
+	};
+	for (const { name, inputSchema } of tools) check(name, inputSchema);
+
+	expect(taking.sort()).toEqual(
+		['create_food', 'edit_entry', 'edit_food', 'log_estimate', 'set_goals'].sort()
+	);
 });
 
 describe('a photo of a meal', () => {
@@ -585,8 +605,8 @@ describe('mark_day_complete', () => {
 		const { data } = await call('read_summary', { from: TODAY, to: TODAY });
 
 		expect(isMarkedComplete(db, ben, TODAY)).toBe(true);
-		expect(data.loggedDays).toEqual([]);
-		expect(data.markedCompleteDays).toMatch(/^No logged day/);
+		expect(data.latestLoggedDays).toEqual([]);
+		expect(data.figuresForMarkedCompleteDays).toMatch(/^No logged day/);
 	});
 
 	test('a later day cannot be marked, but a mark left on one can be undone', async () => {

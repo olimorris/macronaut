@@ -37,7 +37,7 @@ const FILES = {
 type Path = keyof typeof FILES;
 
 const FOOD_HEADER =
-	'Day,Meal,Food,Amount,Amount unit,Calories (kcal),Protein (g),Carbs (g),Fat (g),' +
+	'Date,Meal,Food,Amount,Amount unit,Calories (kcal),Protein (g),Carbs (g),Fat (g),' +
 	'Saturated fat (g),Sugar (g),Fibre (g),Salt (g),Alcohol (g),Caffeine (mg),Estimate,Added by AI';
 const WEIGHT_HEADER = 'Date,Time,Weight (kg)';
 

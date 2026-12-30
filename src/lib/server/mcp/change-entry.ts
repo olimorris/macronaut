@@ -7,7 +7,7 @@ import {
 	amount,
 	describeLogged,
 	eachNutrient,
-	givenNutrition,
+	givenOrUnknown,
 	loggedOutput,
 	Refused
 } from './values.ts';
@@ -21,11 +21,7 @@ export const editInput = z.strictObject({
 		.optional()
 		.describe("The new amount, in the entry's own unit. Its values scale to match."),
 	nutrition: z
-		.strictObject(
-			eachNutrient((nutrient) =>
-				z.union([givenNutrition[nutrient].unwrap(), z.literal('unknown')]).optional()
-			)
-		)
+		.strictObject(eachNutrient((nutrient) => givenOrUnknown(nutrient).optional()))
 		.optional()
 		.describe(
 			'New values for all of what was eaten. Only for an entry whose isEstimate is true. Ones ' +
