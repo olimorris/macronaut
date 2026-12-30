@@ -121,18 +121,18 @@ export function createDrag({ ondrop, canMove, onrefuse }: Options) {
 
 		function move(to: { x: number; y: number }, event: Event) {
 			({ x, y } = to);
-			const gone = Math.hypot(x - start.x, y - start.y);
+			const distance = Math.hypot(x - start.x, y - start.y);
 			if (carried) {
 				event.preventDefault();
-				strayed ||= gone > HOLD_SLOP;
+				strayed ||= distance > HOLD_SLOP;
 				look();
 			} else if (touch) {
 				// It's a swipe, which can't become a drag any more.
-				if (gone > HOLD_SLOP) {
+				if (distance > HOLD_SLOP) {
 					end();
 					onstray?.({ id: food.id, row, target, start, event: event as TouchEvent });
 				}
-			} else if (gone > MOUSE_SLOP) {
+			} else if (distance > MOUSE_SLOP) {
 				strayed = true;
 				pickUp();
 			}
@@ -298,7 +298,9 @@ function scrollNearEdge(row: HTMLElement, y: number) {
 	const bar = own ? 0 : (document.querySelector<HTMLElement>('.bottom-bar')?.offsetHeight ?? 0);
 	const bottom = Math.min(bounds?.bottom ?? innerHeight, innerHeight) - bar;
 
-	const depth = y < top + EDGE ? y - (top + EDGE) : y > bottom - EDGE ? y - (bottom - EDGE) : 0;
+	let depth = 0;
+	if (y < top + EDGE) depth = y - (top + EDGE);
+	else if (y > bottom - EDGE) depth = y - (bottom - EDGE);
 	if (depth === 0) return;
 	const by = Math.sign(depth) * Math.ceil(Math.min(Math.abs(depth) / EDGE, 1) * SPEED);
 	(own ?? window).scrollBy({ top: by, behavior: 'instant' });

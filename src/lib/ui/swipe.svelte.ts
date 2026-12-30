@@ -25,7 +25,7 @@ const SLOP = 10;
 /** How far to swipe for the button to stay, or back for it to go. */
 const ENOUGH = 24;
 /** How far to swipe to delete without the button, unless half the food is less. */
-const PAST = 176;
+const MAX_DELETE_DISTANCE = 176;
 /** Touches that start this close to a side of the screen are the phone's own, such as going back. */
 const EDGE = 24;
 /** As long as the glide takes in `MealCard.svelte`, in milliseconds. */
@@ -40,7 +40,7 @@ export function createSwipe({ ondelete }: { ondelete: (id: string) => void }) {
 	}
 	/** Stops following the finger that's sliding a food. */
 	let stop: (() => void) | undefined;
-	let gone: ReturnType<typeof setTimeout> | undefined;
+	let clearTimer: ReturnType<typeof setTimeout> | undefined;
 
 	/** The button shows, and nothing is sliding it away. */
 	const isOpen = () => swiped !== null && swiped.x < 0;
@@ -49,13 +49,13 @@ export function createSwipe({ ondelete }: { ondelete: (id: string) => void }) {
 		stop?.();
 		if (!swiped) return;
 		set({ ...swiped, x: 0, held: false, past: false });
-		clearTimeout(gone);
-		gone = setTimeout(() => set(null), GLIDE);
+		clearTimeout(clearTimer);
+		clearTimer = setTimeout(() => set(null), GLIDE);
 	}
 
 	function remove(id: string) {
 		stop?.();
-		clearTimeout(gone);
+		clearTimeout(clearTimer);
 		set(null);
 		ondelete(id);
 	}
@@ -71,7 +71,7 @@ export function createSwipe({ ondelete }: { ondelete: (id: string) => void }) {
 		stop?.();
 		const from = swiped?.id === id ? swiped.x : 0;
 		if (from === 0 && (start.x < EDGE || start.x > innerWidth - EDGE)) return;
-		const past = Math.min(PAST, row.offsetWidth / 2);
+		const deleteDistance = Math.min(MAX_DELETE_DISTANCE, row.offsetWidth / 2);
 		/** The furthest left it has been, to tell when it's going back. */
 		let furthest = from;
 		let sliding = false;
@@ -92,14 +92,14 @@ export function createSwipe({ ondelete }: { ondelete: (id: string) => void }) {
 				// The browser scrolls with the rest. There's nothing to the right of a closed food.
 				if (Math.abs(dx) <= Math.abs(dy) || (from === 0 && dx > 0)) return from ? close() : end();
 				sliding = true;
-				clearTimeout(gone);
+				clearTimeout(clearTimer);
 			}
 			// Or it could still start scrolling.
 			if (event.cancelable) event.preventDefault();
 			const x = Math.min(from + dx, 0);
 			furthest = Math.min(furthest, x);
-			if (x <= -past && !swiped?.past) navigator.vibrate?.(10);
-			set({ id, x, held: true, past: x <= -past });
+			if (x <= -deleteDistance && !swiped?.past) navigator.vibrate?.(10);
+			set({ id, x, held: true, past: x <= -deleteDistance });
 		}
 
 		const options = { signal: gesture.signal, passive: false };
@@ -112,7 +112,7 @@ export function createSwipe({ ondelete }: { ondelete: (id: string) => void }) {
 				// Letting go mustn't also tap what's under the finger.
 				if (event.cancelable) event.preventDefault();
 				const { x } = swiped;
-				if (x <= -past) remove(id);
+				if (x <= -deleteDistance) remove(id);
 				else if (x - furthest > ENOUGH || x > -ENOUGH) close();
 				else set({ id, x: -OPEN, held: false, past: false });
 			},
@@ -178,7 +178,7 @@ export function createSwipe({ ondelete }: { ondelete: (id: string) => void }) {
 			return () => {
 				own.abort();
 				stop?.();
-				clearTimeout(gone);
+				clearTimeout(clearTimer);
 			};
 		}) satisfies Attachment<HTMLElement>
 	};
