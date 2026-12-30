@@ -68,7 +68,7 @@ export interface FoodSource {
 	 * For a source that can hide foods: every food it has a row for, hidden ones too. What already
 	 * has one, such as a saved meal, keeps working.
 	 */
-	kept?(db: Db, userId: number): SourceFood[];
+	foodsWithDeleted?(db: Db, userId: number): SourceFood[];
 	/** The portions of the given foods. */
 	portions(db: Db, foodIds: number[]): (Portion & { foodId: number })[];
 }
@@ -199,7 +199,7 @@ const created: FoodSource = {
 			.from(createdFoods)
 			.where(isNull(createdFoods.deletedAt))
 			.all(),
-	kept: (db) => db.select(columns(createdFoods)).from(createdFoods).all(),
+	foodsWithDeleted: (db) => db.select(columns(createdFoods)).from(createdFoods).all(),
 	portions: portionsFrom(createdServings)
 };
 

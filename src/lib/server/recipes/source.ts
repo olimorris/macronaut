@@ -21,7 +21,7 @@ export function readRecipes(db: Db, rows: RecipeRow[], ingredientSources: FoodSo
 		const userId = creator ?? 0;
 		let find = finders.get(userId);
 		if (!find) {
-			find = finder(db, userId, ingredientSources, { kept: true });
+			find = finder(db, userId, ingredientSources, { includeDeleted: true });
 			finders.set(userId, find);
 		}
 		return find;
@@ -71,7 +71,7 @@ export function recipeSource(ingredientSources: FoodSource[]): FoodSource {
 		name: 'recipe',
 		foods: (db, userId) =>
 			foods(db, userId, db.select().from(recipes).where(isNull(recipes.deletedAt)).all()),
-		kept: (db, userId) => foods(db, userId, db.select().from(recipes).all()),
+		foodsWithDeleted: (db, userId) => foods(db, userId, db.select().from(recipes).all()),
 		// How much a portion weighs doesn't depend on the foods' values, so they aren't read.
 		portions: (db, ids) =>
 			ids.flatMap((id) => {

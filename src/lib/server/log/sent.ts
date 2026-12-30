@@ -2,7 +2,7 @@
 import { z } from 'zod';
 import { MEALS } from '../../ui/meals.ts';
 import type { Db } from '../db/index.ts';
-import { foodFinder, keptFinder } from '../foods/search.ts';
+import { foodFinder, finderWithDeleted } from '../foods/search.ts';
 import { isDay } from '../goals/days.ts';
 import { itemsSchema, logItem } from '../meals/index.ts';
 import { findEntry, putInPlace, updateEntry } from './entries.ts';
@@ -55,7 +55,7 @@ export function storeSentEntry(db: Db, userId: number, sent: unknown): Refusal |
 				return;
 			}
 
-			const find = (kept ? keptFinder : foodFinder)(db, userId);
+			const find = (kept ? finderWithDeleted : foodFinder)(db, userId);
 			const food = find(item.source, item.foodId);
 			if (!food) return { refused: "This food doesn't exist any more.", gone: true };
 			logItem(db, to, { kind: 'food', amount: item.amount, food });

@@ -19,7 +19,7 @@ import {
 	usdaFoods
 } from '../db/schema.ts';
 import { compareRanks, matcher } from '../foods/match.ts';
-import { keptFinder, type FoodResult } from '../foods/search.ts';
+import { finderWithDeleted, type FoodResult } from '../foods/search.ts';
 import { addLogEntry, entriesForDay, findEntry, type LogEntry } from '../log/entries.ts';
 import { eaten, foodOf, linkTo, type FoodRef } from '../log/foods.ts';
 import { NUTRIENTS, total, type Nutrition } from '../log/nutrition.ts';
@@ -77,7 +77,7 @@ export interface SavedMeal {
 
 type Row = typeof savedMealItems.$inferSelect;
 
-function item(find: ReturnType<typeof keptFinder>, row: Row): SavedItem {
+function toSavedItem(find: ReturnType<typeof finderWithDeleted>, row: Row): SavedItem {
 	if (row.kind === 'food') {
 		const ref = foodOf(row);
 		const food = (ref && find(ref.source, ref.foodId)) ?? null;
@@ -101,14 +101,18 @@ const rowsOf = (db: Db, mealId: number) =>
 
 /** A person's saved meals, by name. */
 export function listMeals(db: Db, userId: number): SavedMeal[] {
-	const find = keptFinder(db, userId);
+	const find = finderWithDeleted(db, userId);
 	return db
 		.select()
 		.from(savedMeals)
 		.where(eq(savedMeals.userId, userId))
 		.all()
 		.sort((a, b) => a.name.localeCompare(b.name, 'en') || a.id - b.id)
-		.map(({ id, name }) => ({ id, name, items: rowsOf(db, id).map((row) => item(find, row)) }));
+		.map(({ id, name }) => ({
+			id,
+			name,
+			items: rowsOf(db, id).map((row) => toSavedItem(find, row))
+		}));
 }
 
 /** A person's saved meals as the list shows them, with what logging each one now would add. */
@@ -163,8 +167,8 @@ export function logItem(
 export function findMeal(db: Db, userId: number, id: number): SavedMeal | undefined {
 	const meal = db.select().from(savedMeals).where(owned(userId, id)).get();
 	if (!meal) return;
-	const find = keptFinder(db, userId);
-	return { id, name: meal.name, items: rowsOf(db, id).map((row) => item(find, row)) };
+	const find = finderWithDeleted(db, userId);
+	return { id, name: meal.name, items: rowsOf(db, id).map((row) => toSavedItem(find, row)) };
 }
 
 /** The saved meal that a person's AI created with this call, if they still have it. */
@@ -191,13 +195,13 @@ export function searchMeals(db: Db, userId: number, query: string): SavedMeal[] 
 
 /** The items that would save a logged meal. The entries aren't changed. */
 export function itemsFromEntries(db: Db, userId: number, day: string, meal: Meal): Item[] {
-	const find = keptFinder(db, userId);
+	const find = finderWithDeleted(db, userId);
 	return entriesForDay(db, userId, day)
 		.filter((entry) => entry.meal === meal)
 		.map((entry) => fromEntry(find, entry));
 }
 
-function fromEntry(find: ReturnType<typeof keptFinder>, entry: LogEntry): Item {
+function fromEntry(find: ReturnType<typeof finderWithDeleted>, entry: LogEntry): Item {
 	const ref = foodOf(entry);
 	const food = ref && find(ref.source, ref.foodId);
 	if (food && entry.amount !== null && entry.amount > 0) {
@@ -231,7 +235,7 @@ export function saveMeal(
 			if (id !== undefined && !db.select().from(savedMeals).where(owned(userId, id)).get()) {
 				return;
 			}
-			const find = keptFinder(db, userId);
+			const find = finderWithDeleted(db, userId);
 			if (items.some((item) => item.kind === 'food' && !find(item.source, item.foodId))) {
 				return { problem: "A food in this meal doesn't exist any more. Remove it." };
 			}
