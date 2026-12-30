@@ -4,7 +4,7 @@ import { readBarcode } from '../../ui/barcode.ts';
 import type { Db } from '../db/index.ts';
 import { lookUp, NoAnswer, searchOpenFoodFacts } from '../open-food-facts/index.ts';
 import { brand, creditFor, describeFood, foodOutput, OFF_CREDIT } from './search-foods.ts';
-import { known, orUnknown, Refused, UNITS } from './values.ts';
+import { numberOrUnknown, orUnknown, Refused, UNITS } from './values.ts';
 
 export const searchOffInput = z.object({
 	query: z
@@ -22,7 +22,7 @@ export const searchOffOutput = z.object({
 			name: z.string(),
 			brand,
 			unit: z.enum(['g', 'ml']),
-			caloriesPer100: known.describe('In kcal, for 100 of the unit')
+			caloriesPer100: numberOrUnknown.describe('In kcal, for 100 of the unit')
 		})
 	),
 	notes: z.array(z.string())

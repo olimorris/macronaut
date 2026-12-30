@@ -13,17 +13,17 @@ import {
 	each,
 	GOALS,
 	goalsOutput,
-	known,
+	numberOrUnknown,
 	round,
 	totalOutput,
 	UNITS
 } from './values.ts';
 
 /** How many of the most-logged foods it lists. */
-const MOST_LOGGED = 10;
+const MAX_LISTED_FOODS = 10;
 
 /** How many days it lists. Any calendar month fits. */
-const MOST_DAYS = 31;
+const MAX_LISTED_DAYS = 31;
 
 export const summaryInput = z
 	.object({
@@ -43,7 +43,7 @@ const figuresOutput = z.object({
 		z.object(
 			each(GOALS, () =>
 				z.object({
-					value: known,
+					value: numberOrUnknown,
 					incomplete: z
 						.boolean()
 						.describe(
@@ -94,17 +94,17 @@ export const summaryOutput = z.object({
 					.describe('True when the person said they had finished logging this day')
 			})
 		)
-		.describe(`The most recent logged days, up to ${MOST_DAYS}, oldest first`),
+		.describe(`The most recent logged days, up to ${MAX_LISTED_DAYS}, oldest first`),
 	figuresForAllLoggedDays: figuresOutput.describe('For every logged day, marked complete or not'),
 	figuresForMarkedCompleteDays: z
 		.union([figuresOutput, z.literal(NONE_MARKED)])
 		.describe('The same, for only the logged days that the person marked complete'),
 	macroSplit: z
 		.object({
-			proteinPercent: known,
-			carbsPercent: known,
-			fatPercent: known,
-			alcoholPercent: known.describe(
+			proteinPercent: numberOrUnknown,
+			carbsPercent: numberOrUnknown,
+			fatPercent: numberOrUnknown,
+			alcoholPercent: numberOrUnknown.describe(
 				'Counts only the entries that give their alcohol, so the real share may be higher. ' +
 					'Unknown when none of them does.'
 			),
@@ -169,10 +169,10 @@ export function readSummary(
 				'goal counts.'
 		);
 	}
-	const unlisted = days.length - MOST_DAYS;
+	const unlisted = days.length - MAX_LISTED_DAYS;
 	if (unlisted > 0) {
 		notes.push(
-			`Only the most recent ${MOST_DAYS} logged days are listed. The averages and counts also ` +
+			`Only the most recent ${MAX_LISTED_DAYS} logged days are listed. The averages and counts also ` +
 				`cover the earlier ones, and this many were left out of the list: ${unlisted}.`
 		);
 	}
@@ -189,17 +189,19 @@ export function readSummary(
 		to,
 		units: UNITS,
 		days: { counted: dayCount, logged: days.length, nothingLogged: dayCount - days.length },
-		latestLoggedDays: days.slice(-MOST_DAYS).map(({ day, entries, goal, markedComplete }) => ({
-			date: day,
-			...each(GOALS, (nutrient) => totalOf(entries, nutrient)),
-			goals: describeGoals(goal),
-			markedComplete
-		})),
+		latestLoggedDays: days
+			.slice(-MAX_LISTED_DAYS)
+			.map(({ day, entries, goal, markedComplete }) => ({
+				date: day,
+				...each(GOALS, (nutrient) => totalOf(entries, nutrient)),
+				goals: describeGoals(goal),
+				markedComplete
+			})),
 		figuresForAllLoggedDays: figuresFor(days),
 		figuresForMarkedCompleteDays: markedDays.length > 0 ? figuresFor(markedDays) : NONE_MARKED,
 		macroSplit: macroSplit(counted),
 		mostLogged: mostLogged(all)
-			.slice(0, MOST_LOGGED)
+			.slice(0, MAX_LISTED_FOODS)
 			.map(({ source, foodId, name, times }) => ({
 				foodId: `${source}-${foodId}`,
 				name: name ?? 'unknown',

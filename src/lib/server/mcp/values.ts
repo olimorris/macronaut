@@ -13,7 +13,7 @@ import { NUTRIENTS, type Nutrient, type Nutrition } from '../log/nutrition.ts';
 export class Refused extends Error {}
 
 /** The model reads these, so a gap is a word. A null is easy to take for zero. */
-export const known = z.union([z.number(), z.literal('unknown')]);
+export const numberOrUnknown = z.union([z.number(), z.literal('unknown')]);
 
 export const orUnknown = (value: number | null) =>
 	value === null ? ('unknown' as const) : round(value);
@@ -79,7 +79,7 @@ export const name = z.string().trim().min(1).max(200);
 /** What tells a repeat of a call from a new one. */
 const callId = z.string().min(8).max(100);
 
-export const creating = callId.describe(
+export const createCallId = callId.describe(
 	'A new random UUID that you make for each thing you create. If you have to send the same call ' +
 		'again, send the same callId, so that it is not created twice.'
 );
@@ -100,8 +100,8 @@ export const entryOutput = z.object({
 	entryId: z.string().describe('What edit_entry and remove_entry take'),
 	name: z.string(),
 	amount: z.string(),
-	...eachNutrient(() => known),
-	caffeine: known.describe('In milligrams'),
+	...eachNutrient(() => numberOrUnknown),
+	caffeine: numberOrUnknown.describe('In milligrams'),
 	isEstimate: z.boolean().describe('True when its values are a guess'),
 	addedByAi: z.boolean()
 });
@@ -126,7 +126,7 @@ export const describeLogged = (entry: LogEntry): z.infer<typeof loggedOutput> =>
 
 /** A total of some entries. It's unknown only if every value in it is. */
 export const totalOutput = z.object({
-	value: known,
+	value: numberOrUnknown,
 	incomplete: z
 		.boolean()
 		.describe('True when an entry has no value for this, so the real total may be higher')
