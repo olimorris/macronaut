@@ -5,6 +5,8 @@
 	const COFID =
 		'https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid';
 	const OGL = 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/';
+	const FDC = 'https://fdc.nal.usda.gov/';
+	const CC0 = 'https://creativecommons.org/publicdomain/zero/1.0/';
 </script>
 
 <svelte:head>
@@ -22,6 +24,15 @@
 				Composition of Foods Integrated Dataset (CoFID) 2021
 			</a>. Crown copyright. Contains public sector information licensed under the
 			<a href={OGL} target="_blank" rel="noreferrer">Open Government Licence v3.0</a>.
+		</p>
+	</Card>
+	<Card as="section">
+		<h2>FoodData Central</h2>
+		<p>
+			US generic foods come from the U.S. Department of Agriculture's
+			<a href={FDC} target="_blank" rel="noreferrer">FoodData Central</a>. The data is in the public
+			domain, under
+			<a href={CC0} target="_blank" rel="noreferrer">CC0 1.0</a>.
 		</p>
 	</Card>
 	<Card as="section">

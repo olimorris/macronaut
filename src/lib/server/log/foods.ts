@@ -7,12 +7,13 @@ import { entriesForMeal, foodLinks, latestAmount, type LogEntry } from './entrie
 
 /** A food's ID is only unique within its source. */
 export interface FoodRef {
-	source: 'cofid' | 'off' | 'created' | 'recipe';
+	source: 'cofid' | 'usda' | 'off' | 'created' | 'recipe';
 	foodId: number;
 }
 
 const LINKS = {
 	cofid: 'cofidFoodId',
+	usda: 'usdaFoodId',
 	off: 'offFoodId',
 	created: 'createdFoodId',
 	recipe: 'recipeId'

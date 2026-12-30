@@ -15,7 +15,7 @@ import { readRecipes, type RecipeRow } from './source.ts';
 /** An ingredient as the editor sends it. A recipe is let through here to be refused by name. */
 export const ingredientsSchema = z.array(
 	z.object({
-		source: z.enum(['cofid', 'off', 'created', 'recipe']),
+		source: z.enum(['cofid', 'usda', 'off', 'created', 'recipe']),
 		foodId: z.number().int(),
 		amount: z.number()
 	})

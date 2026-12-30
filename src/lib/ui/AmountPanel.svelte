@@ -64,7 +64,11 @@
 	/** How the refresh went. */
 	let outcome = $state('');
 
-	const SOURCES: Record<string, string> = { cofid: 'CoFID', off: 'Open Food Facts' };
+	const SOURCES: Record<string, string> = {
+		cofid: 'CoFID',
+		usda: 'FoodData Central',
+		off: 'Open Food Facts'
+	};
 
 	/** A recipe can be measured in its portions, and starts that way. This is one, in grams. */
 	let portionSize = $derived(

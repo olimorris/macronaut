@@ -98,7 +98,7 @@ const brandOf = (food?: FoodResult | null) => (food?.brand ? { brand: food.brand
 
 /** What an ID from a search is for, or undefined if it's no ID of ours. */
 export function readId(given: string) {
-	const [, source, number] = /^(cofid|off|created|recipe|meal)-(\d{1,15})$/.exec(given) ?? [];
+	const [, source, number] = /^(cofid|usda|off|created|recipe|meal)-(\d{1,15})$/.exec(given) ?? [];
 	return source ? { source: source as FoodRef['source'] | 'meal', id: Number(number) } : undefined;
 }
 

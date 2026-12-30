@@ -19,7 +19,7 @@ Tracking what you eat usually means handing your food log to someone else's serv
 - :fork_and_knife: Shows your calories and macros beside your daily targets
 - :camera: Scans barcodes with your phone's camera to fill in a food's nutrition
 - :robot: Lets Claude, ChatGPT or Codex log what you ate through its MCP server
-- :mag_right: Searches about 2,900 generic UK foods
+- :mag_right: Searches about 2,900 generic UK foods and 5,800 US ones
 - :iphone: Logs your usual food without a connection
 - :lock: Sends no usage statistics. The [privacy page](docs/privacy.md) says what can leave your box
 
@@ -50,5 +50,6 @@ Macronaut is one SvelteKit app, written in TypeScript, built with Bun, and run o
 
 Macronaut's code is released under the [MIT licence](LICENSE). The food data keeps its own licences:
 
-- **Generic foods** come from McCance and Widdowson's [Composition of Foods Integrated Dataset (CoFID) 2021](https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid), [adapted for Macronaut](data/cofid/README.md#changes-made-to-the-data). Crown copyright. Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)
+- **UK generic foods** come from McCance and Widdowson's [Composition of Foods Integrated Dataset (CoFID) 2021](https://www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid), [adapted for Macronaut](data/cofid/README.md#changes-made-to-the-data). Crown copyright. Contains public sector information licensed under the [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/)
+- **US generic foods** come from the U.S. Department of Agriculture's [FoodData Central](https://fdc.nal.usda.gov/), [adapted for Macronaut](data/usda/README.md#changes-made-to-the-data). The data is in the public domain, under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **Scanned and searched products** come from [Open Food Facts](https://world.openfoodfacts.org). Its database is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/), and its contents under the [Database Contents License](https://opendatacommons.org/licenses/dbcl/1-0/)

@@ -2,7 +2,14 @@ import { render } from 'svelte/server';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { Device } from '#lib/server/auth/testing.ts';
 import { openDatabase, type Db } from '#lib/server/db/index.ts';
-import { cofidFoods, cofidServings, createdFoods, offFoods } from '#lib/server/db/schema.ts';
+import {
+	cofidFoods,
+	cofidServings,
+	createdFoods,
+	offFoods,
+	usdaFoods,
+	usdaServings
+} from '#lib/server/db/schema.ts';
 import { addUser } from '#lib/server/db/testing.ts';
 import { addLogEntry, entriesBetween, entriesForDay } from '#lib/server/log/entries.ts';
 import { mealAt, type Meal } from '#lib/ui/meals.ts';
@@ -64,7 +71,7 @@ const open = async (path = '/add', userId = ann) => (await load(event(userId, pa
 
 const uuid = () => crypto.randomUUID();
 
-type Target = { day: string; meal: Meal; source: 'cofid' | 'created' | 'off' };
+type Target = { day: string; meal: Meal; source: 'cofid' | 'usda' | 'created' | 'off' };
 
 const food = (id: string, foodId: number, amount: number, extra: Partial<Target> = {}): Form => {
 	const { day = TODAY, meal = 'dinner', source = 'cofid' } = extra;
@@ -368,6 +375,31 @@ test('search finds foods with their portions', async () => {
 	expect(result).toMatchObject({
 		foods: [{ source: 'cofid', name: 'Rice, boiled', portions: [{ name: '1 bowl' }] }]
 	});
+});
+
+test('a USDA food is logged with its link, then comes first in search and is often logged', async () => {
+	const cheese = db
+		.insert(usdaFoods)
+		.values({ code: 'fndds-1', name: 'Rice cheese', per: 'g', calories: 390, carbs: null })
+		.returning()
+		.get().id;
+	db.insert(usdaServings).values({ foodId: cheese, name: '1 cup', multiplier: 1.32 }).run();
+	const found = async () => {
+		const result = (await send('search', [['q', 'rice']])) as { foods: { name: string }[] };
+		return result.foods.map((food) => food.name);
+	};
+
+	await log(cheese, 132, { source: 'usda' });
+
+	expect(entries()).toMatchObject([
+		{ name: 'Rice cheese', usdaFoodId: cheese, cofidFoodId: null, calories: 514.8, carbs: null }
+	]);
+	expect(await found()).toEqual(['Rice cheese', 'Rice, boiled']);
+	expect(await often('dinner')).toEqual([['Rice cheese', 132]]);
+
+	const data = await open(`/add?meal=dinner&food=usda-${cheese}`);
+	const { body } = render(Page, { props: { data } });
+	expect(body.replace(/<!--.*?-->/g, '')).toContain(', from FoodData Central');
 });
 
 describe('searching for foods logged before', () => {

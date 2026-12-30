@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { SQLiteColumn } from 'drizzle-orm/sqlite-core';
 import type { Db } from '../db';
 import {
@@ -8,7 +8,9 @@ import {
 	createdServings,
 	offFixes,
 	offFoods,
-	offServings
+	offServings,
+	usdaFoods,
+	usdaServings
 } from '../db/schema';
 import type { Nutrient } from '../log/nutrition';
 import { recipeSource } from '../recipes/source';
@@ -50,8 +52,13 @@ export type Portion = { name: string; multiplier: number };
 export interface FoodSource {
 	/** Says which source a result is from. A food's ID is only unique within it. */
 	name: string;
-	/** Every food this person can find, as they should see it. */
-	foods(db: Db, userId: number): SourceFood[];
+	/**
+	 * Every food this person can find, as they should see it. A large source may leave out foods
+	 * whose names lack one of the `stems`, which search can't match (ADR 0061).
+	 */
+	foods(db: Db, userId: number, stems?: string[]): SourceFood[];
+	/** For a large source: one food by its ID, without reading the rest. */
+	food?(db: Db, id: number): SourceFood | undefined;
 	/**
 	 * For a source that can hide foods: every food it has a row for, hidden ones too. What already
 	 * has one, such as a saved meal, keeps working.
@@ -61,7 +68,7 @@ export interface FoodSource {
 	portions(db: Db, foodIds: number[]): (Portion & { foodId: number })[];
 }
 
-type FoodTable = typeof cofidFoods | typeof offFoods | typeof createdFoods;
+type FoodTable = typeof cofidFoods | typeof usdaFoods | typeof offFoods | typeof createdFoods;
 
 /** The columns of a food table that a result is made of. */
 const columns = (table: FoodTable) => ({
@@ -81,7 +88,9 @@ const columns = (table: FoodTable) => ({
 });
 
 const portionsFrom =
-	(table: typeof cofidServings | typeof offServings | typeof createdServings) =>
+	(
+		table: typeof cofidServings | typeof usdaServings | typeof offServings | typeof createdServings
+	) =>
 	(db: Db, foodIds: number[]) =>
 		db
 			.select({ foodId: table.foodId, name: table.name, multiplier: table.multiplier })
@@ -90,11 +99,44 @@ const portionsFrom =
 			.orderBy(table.id)
 			.all();
 
-const cofid: FoodSource = {
-	name: 'cofid',
-	foods: (db) => db.select(columns(cofidFoods)).from(cofidFoods).all(),
-	portions: portionsFrom(cofidServings)
-};
+/**
+ * SQLite refuses a condition with about 1,000 parts, or a pattern over 50,000 bytes, which a pasted
+ * text can reach. Search still checks every word in full.
+ */
+const MOST_STEMS = 8;
+const LONGEST_STEM = 50;
+
+/**
+ * True for every name that has all the stems, and also for some that don't: any with a character
+ * beyond plain ASCII is kept, because SQLite can't strip its accents as search does.
+ */
+function mayMatch(name: SQLiteColumn, stems: string[]) {
+	const bare = sql`replace(${name}, '''', '')`;
+	const each = stems
+		.slice(0, MOST_STEMS)
+		.map((stem) => sql`${bare} like ${`%${stem.slice(0, LONGEST_STEM)}%`}`);
+	return or(and(...each), sql`${name} glob '*[^ -~]*'`);
+}
+
+/**
+ * A source whose foods ship with the app. There are thousands of them, and their names have no
+ * brand, so the database can narrow them by name.
+ */
+const builtIn = (
+	name: string,
+	table: typeof cofidFoods | typeof usdaFoods,
+	servings: typeof cofidServings | typeof usdaServings
+): FoodSource => ({
+	name,
+	foods: (db, _userId, stems) =>
+		db
+			.select(columns(table))
+			.from(table)
+			.where(stems && mayMatch(table.name, stems))
+			.all(),
+	food: (db, id) => db.select(columns(table)).from(table).where(eq(table.id, id)).get(),
+	portions: portionsFrom(servings)
+});
 
 /** The person's correction if they made one, and otherwise the food's own value. */
 const fixed = <T>(fix: SQLiteColumn, original: SQLiteColumn): SQL<T> =>
@@ -155,7 +197,12 @@ const created: FoodSource = {
 };
 
 /** What a recipe can be made of. Recipes aren't among them. */
-export const ingredientSources: FoodSource[] = [cofid, openFoodFacts, created];
+export const ingredientSources: FoodSource[] = [
+	builtIn('cofid', cofidFoods, cofidServings),
+	builtIn('usda', usdaFoods, usdaServings),
+	openFoodFacts,
+	created
+];
 
 /** What search looks through. A new kind of food joins by adding its source here. */
 export const foodSources: FoodSource[] = [...ingredientSources, recipeSource(ingredientSources)];

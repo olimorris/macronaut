@@ -1,4 +1,4 @@
-import { foodName } from '../../ui/food-name';
+import { foodName, words } from '../../ui/food-name';
 import type { Db } from '../db';
 import { loggedFoods } from '../log/foods.ts';
 import { finder, type FoodResult } from './finder';
@@ -6,6 +6,23 @@ import { compareRanks, matcher } from './match';
 import { foodSources, type FoodSource } from './sources';
 
 export type { FoodResult };
+
+/**
+ * The start of a typed word that any name it matches has in it. `matcher` also matches a plural
+ * with its singular, so the ending that differs between them is left off: "berries" and "berry"
+ * both have "berr".
+ */
+function stemOf(word: string) {
+	const ending =
+		word.length > 4 && word.endsWith('ies')
+			? 3
+			: word.length > 4 && word.endsWith('es')
+				? 2
+				: word.length > 3 && word.endsWith('s')
+					? 1
+					: 0;
+	return word.slice(0, word.length - ending).replace(/y$/, '');
+}
 
 /**
  * Finds foods by brand and name in every source, best first, as the given person should see them.
@@ -23,9 +40,11 @@ export function searchFoods(
 	}: { limit?: number; sources?: FoodSource[]; loggedFirst?: boolean } = {}
 ): FoodResult[] {
 	const rank = matcher(query);
+	const stems = words(query).map(stemOf);
+	if (stems.length === 0) return [];
 
 	const matches = sources.flatMap((source) => {
-		const found = source.foods(db, userId).filter((food) => rank(foodName(food), false));
+		const found = source.foods(db, userId, stems).filter((food) => rank(foodName(food), false));
 		if (found.length === 0) return [];
 		const portions = Map.groupBy(
 			source.portions(

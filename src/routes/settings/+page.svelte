@@ -180,7 +180,7 @@
 				<li>
 					<ListRow
 						title="Food data and licences"
-						detail="CoFID and Open Food Facts"
+						detail="CoFID, FoodData Central and Open Food Facts"
 						href="/settings/food-data"
 					/>
 				</li>

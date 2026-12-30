@@ -6,7 +6,7 @@ paths:
   - 'data/cofid/**'
   - 'scripts/**'
   - 'src/hooks.server.ts'
-amended_by: [28, 53]
+amended_by: [28, 53, 61]
 ---
 
 # CoFID ships inside the app, and every food source joins search through one interface

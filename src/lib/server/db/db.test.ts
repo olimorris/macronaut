@@ -156,6 +156,9 @@ describe('opening the database', () => {
 	/** What a later migration adds to log entries. */
 	const unmoved = { place: null };
 
+	/** What a later migration adds to every table that links to foods. */
+	const unlinked = { usda_food_id: null };
+
 	const statements = (...sql: string[]) => sql.join('\n--> statement-breakpoint\n');
 
 	test.each([undefined, ''])('fails when the path is %j', (path) => {
@@ -247,7 +250,7 @@ describe('opening the database', () => {
 		after.close();
 
 		const linked = (list: unknown[]) =>
-			list.map((row) => ({ ...(row as object), recipe_id: null, ...newer }));
+			list.map((row) => ({ ...(row as object), recipe_id: null, ...newer, ...unlinked }));
 		// A later migration adds this one.
 		const meals = had[1].map((row) => ({ ...(row as object), call_id: null }));
 		const logged = linked(had[0]).map((row) => ({ ...row, ...unmoved }));
@@ -285,7 +288,7 @@ describe('opening the database', () => {
 
 		expect(has).toEqual([
 			users.map((user) => ({ ...user, weight_unit: 'kg' })),
-			logged.map((entry) => ({ ...entry, ...newer, ...unmoved }))
+			logged.map((entry) => ({ ...entry, ...newer, ...unmoved, ...unlinked }))
 		]);
 	});
 
@@ -336,8 +339,8 @@ describe('opening the database', () => {
 			added(cofid),
 			added(off).map((row) => ({ ...row, asked_alcohol_caffeine: 0 })),
 			...[added(fixes), added(made)],
-			added(logged).map((row) => ({ ...row, ...unmoved })),
-			...[named, added(items)]
+			added(logged).map((row) => ({ ...row, ...unmoved, ...unlinked })),
+			...[named, added(items).map((row) => ({ ...row, ...unlinked }))]
 		]);
 
 		loadCofidFoods(upgraded);
@@ -456,7 +459,7 @@ describe('opening the database', () => {
 		const listed = entriesForDay(upgraded, 1, '2026-12-26');
 		upgraded.$client.close();
 
-		expect(has).toEqual(had.map((row) => ({ ...row, ...unmoved })));
+		expect(has).toEqual(had.map((row) => ({ ...row, ...unmoved, ...unlinked })));
 		for (const meal of ['lunch', 'dinner']) {
 			const ids = (list: { id: string; meal: string }[]) =>
 				list.filter((entry) => entry.meal === meal).map(({ id }) => id);

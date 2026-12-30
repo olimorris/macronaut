@@ -111,7 +111,11 @@ test('each row opens its page, and a member has none for People', async () => {
 		['Two-factor sign-in', 'Off', '/settings/two-factor'],
 		['Connections', 'Nothing is connected', '/settings/connections'],
 		['Export your data', '/settings/export'],
-		['Food data and licences', 'CoFID and Open Food Facts', '/settings/food-data'],
+		[
+			'Food data and licences',
+			'CoFID, FoodData Central and Open Food Facts',
+			'/settings/food-data'
+		],
 		['Help', HELP]
 	]);
 });
@@ -186,9 +190,12 @@ test('the food data page needs sign-in, and has the links its licences ask for',
 
 	const { body } = render(FoodDataPage);
 	expect(body).toContain('Contains public sector information licensed under the');
+	expect(body).toMatch(/U\.S\. Department of Agriculture's/);
 	for (const link of [
 		'www.gov.uk/government/publications/composition-of-foods-integrated-dataset-cofid',
 		'www.nationalarchives.gov.uk/doc/open-government-licence/version/3/',
+		'fdc.nal.usda.gov/',
+		'creativecommons.org/publicdomain/zero/1.0/',
 		'world.openfoodfacts.org',
 		'opendatacommons.org/licenses/odbl/1-0/',
 		'opendatacommons.org/licenses/dbcl/1-0/'

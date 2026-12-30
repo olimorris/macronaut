@@ -2,7 +2,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { actions as addActions } from '../../../routes/add/+page.server.ts';
 import { Device, openTestDatabase } from '../auth/testing.ts';
-import { cofidFoods, createdFoods, offFoods } from '../db/schema.ts';
+import { cofidFoods, createdFoods, offFoods, usdaFoods } from '../db/schema.ts';
 import { addUser } from '../db/testing.ts';
 import { saveFix } from '../foods/manage.ts';
 import { createKey } from '../keys/keys.ts';
@@ -346,6 +346,20 @@ describe('search_foods', () => {
 		expect(await notes('oat bar')).toContain('Open Database License');
 		expect(await notes('rice')).not.toContain('Open Food Facts');
 	});
+});
+
+test('search_foods gives a USDA food an ID that log_food takes', async () => {
+	const { id } = db
+		.insert(usdaFoods)
+		.values({ code: 'fndds-1', name: 'Cheese, Swiss', per: 'g', calories: 390 })
+		.returning()
+		.get();
+
+	const found = await call('search_foods', { query: 'swiss' });
+	expect(found.data).toMatchObject({ foods: [{ id: `usda-${id}`, name: 'Cheese, Swiss' }] });
+
+	await call('log_food', riceCall({ id: `usda-${id}`, amount: 50 }));
+	expect(everything()[0]).toMatchObject([{ usdaFoodId: id, calories: 195, addedBy: 'ai' }]);
 });
 
 describe('log_food', () => {

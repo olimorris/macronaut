@@ -1,6 +1,6 @@
 import type { Page } from 'puppeteer-core';
 import { expect, test, vi } from 'vitest';
-import { offFoods } from '#lib/server/db/schema.ts';
+import { offFoods, usdaFoods } from '#lib/server/db/schema.ts';
 import { addLogEntry } from '#lib/server/log/entries.ts';
 import { saveMeal } from '#lib/server/meals/index.ts';
 import {
@@ -112,6 +112,39 @@ test('a food added offline shows in Today, survives closing the app, and is stor
 	);
 	expect(names).toEqual(['Toast', 'Flat white']);
 	expect(onServer(ann)).toHaveLength(2);
+});
+
+test('a USDA food logged before can be added offline, and is stored once', async () => {
+	const usdaFoodId = db
+		.insert(usdaFoods)
+		.values({ code: 'fndds-99999999', name: 'Test cheese', per: 'g', calories: 400 })
+		.returning()
+		.get().id;
+	addLogEntry(db, {
+		id: crypto.randomUUID(),
+		userId: ann,
+		day: ago(2),
+		meal: 'breakfast',
+		addedBy: 'person',
+		isEstimate: false,
+		name: 'Test cheese',
+		usdaFoodId,
+		amount: 50,
+		amountUnit: 'g',
+		calories: 200
+	});
+	await use();
+	await site.set('stopped');
+	await reopen();
+	await add('Test cheese');
+	await see('Waiting to send');
+
+	await site.set('up');
+	await stored([{ name: 'Test cheese', usdaFoodId, amount: 50, calories: 200 }]);
+	await gone('Waiting to send');
+	await reopen();
+	await see('Test cheese');
+	expect(onServer(ann)).toHaveLength(1);
 });
 
 test('"Often at" credits Open Food Facts offline, for a meal that lists a food from it', async () => {
