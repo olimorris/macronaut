@@ -6,13 +6,15 @@
  * page do that part, in `approval.ts`.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { generateKeyPairSync } from 'node:crypto';
+import { generateKeyPairSync, timingSafeEqual } from 'node:crypto';
 import { ServerResponse, type IncomingMessage } from 'node:http';
 import { Readable } from 'node:stream';
 import { eq } from 'drizzle-orm';
 import Provider, { errors, type Adapter, type AdapterPayload } from 'oidc-provider';
+import { sha256 } from '../auth/tokens.ts';
 import { getDb } from '../db/index.ts';
 import { users } from '../db/schema.ts';
+import { findAddedApp } from './added-apps.ts';
 import type { Addresses } from './address.ts';
 import { allowedApps } from './apps.ts';
 import {
@@ -43,6 +45,9 @@ export interface AppRequest {
 
 /** What one exchange with the library leaves behind. Nothing here is stored. */
 export class Exchange {
+	/** Who's signed in, for a request from their browser. Only they can approve the apps they added. */
+	constructor(readonly userId?: number) {}
+
 	/** The library's own session and request records, which it expects to find again. */
 	records = new Map<string, AdapterPayload>();
 	cookies = new Map<string, string>();
@@ -103,7 +108,8 @@ function createProvider({ origin, mcp }: Addresses) {
 		},
 		scopes: [],
 		responseTypes: ['code'],
-		clientAuthMethods: ['none'],
+		// Built-in apps send no secret. Added apps send theirs either way.
+		clientAuthMethods: ['none', 'client_secret_basic', 'client_secret_post'],
 		clientDefaults: {
 			token_endpoint_auth_method: 'none',
 			id_token_signed_response_alg: 'ES256'
@@ -115,12 +121,16 @@ function createProvider({ origin, mcp }: Addresses) {
 			AuthorizationCode: 5 * MINUTE,
 			AccessToken: HOUR,
 			// The connection ends first. The spare day covers use of the last access token.
-			RefreshToken: 91 * DAY,
+			// One that isn't replaced has to last as long as a connection can.
+			RefreshToken: (_ctx, _token, client) =>
+				client.clientAuthMethod === 'none' ? 91 * DAY : 366 * DAY,
 			Interaction: MINUTE,
 			Session: MINUTE
 		},
 		issueRefreshToken: (_ctx, client) => client.grantTypeAllowed('refresh_token'),
-		rotateRefreshToken: true,
+		// An added app keeps its refresh token, as Google's guide for Gemini asks. Using it also takes
+		// the app's secret. The others have no secret, so theirs are replaced (ADR 0064).
+		rotateRefreshToken: (ctx) => ctx.oidc.client!.clientAuthMethod === 'none',
 		expiresWithSession: () => false,
 		revokeGrantPolicy: () => true,
 		findAccount(_ctx, id) {
@@ -159,6 +169,13 @@ function createProvider({ origin, mcp }: Addresses) {
 		renderError(ctx, _out, error) {
 			exchanges.getStore()!.problem = error as errors.OIDCProviderError;
 			ctx.body = '';
+		}
+	});
+
+	// Only the hash of a secret is stored, so the app is given that, and what it sends is hashed.
+	Object.assign(provider.Client.prototype, {
+		compareClientSecret(this: { clientSecret: string }, sent: string) {
+			return timingSafeEqual(Buffer.from(sha256(sent)), Buffer.from(this.clientSecret));
 		}
 	});
 
@@ -251,18 +268,33 @@ const connectionAdapter = (resource: string): Partial<Adapter> => ({
 });
 
 /**
- * An app as the token and revocation endpoints need it. Its published details were checked when the
- * person approved it, and the code remembers the redirect address. So these need no fetch, and an
- * app whose connection has ended still gets the error that tells it to ask again.
+ * An app the library doesn't have to fetch.
+ *
+ * A built-in app is answered here only for the token and revocation endpoints. Its published details
+ * were checked when the person approved it, and the code remembers the redirect address. So these
+ * need no fetch, and an app whose connection has ended still gets the error that tells it to ask
+ * again. An added app is answered everywhere, but for a request to connect only to its owner. To
+ * anyone else it doesn't exist, so they're never sent to its address.
  */
 function storedApp(id: string): AdapterPayload | undefined {
 	const route = Provider.ctx?.oidc.route;
-	if (!route || isApproval(route) || !allowedApps.includes(id)) return;
+	if (!route) return;
+	const grant_types = ['authorization_code', 'refresh_token'];
+	const details = { client_id: id, response_types: ['code' as const], grant_types };
+	if (allowedApps.includes(id)) {
+		return isApproval(route) ? undefined : { ...details, redirect_uris: [id] };
+	}
+
+	const added = findAddedApp(getDb(), id);
+	if (!added?.redirectUri) return;
+	if (isApproval(route) && added.userId !== exchanges.getStore()!.userId) return;
 	return {
-		client_id: id,
-		redirect_uris: [id],
-		response_types: ['code'],
-		grant_types: ['authorization_code', 'refresh_token']
+		...details,
+		client_name: added.name,
+		redirect_uris: [added.redirectUri],
+		// Either way of sending the secret is then accepted.
+		token_endpoint_auth_method: 'client_secret_basic',
+		client_secret: added.secretHash
 	};
 }
 

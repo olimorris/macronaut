@@ -239,7 +239,12 @@ describe('the 401', () => {
 			token_endpoint: `${ORIGIN}/oauth/token`,
 			revocation_endpoint: `${ORIGIN}/oauth/revoke`,
 			client_id_metadata_document_supported: true,
-			token_endpoint_auth_methods_supported: ['none'],
+			token_endpoint_auth_methods_supported: ['none', 'client_secret_basic', 'client_secret_post'],
+			revocation_endpoint_auth_methods_supported: [
+				'none',
+				'client_secret_basic',
+				'client_secret_post'
+			],
 			code_challenge_methods_supported: ['S256']
 		});
 		expect(oauth).not.toHaveProperty('registration_endpoint');

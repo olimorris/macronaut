@@ -40,7 +40,8 @@ export async function describeOAuth(): Promise<Response> {
 		...Object.fromEntries(DESCRIBED.map((name) => [name, all[name]])),
 		scopes_supported: SCOPES,
 		response_modes_supported: ['query'],
-		revocation_endpoint_auth_methods_supported: ['none']
+		// The revocation endpoint takes the same ways of proving who's asking as the token one.
+		revocation_endpoint_auth_methods_supported: all.token_endpoint_auth_methods_supported
 	});
 }
 

@@ -148,6 +148,13 @@
       "when": 1798632613975,
       "tag": "0020_add_food_unit",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1798634443528,
+      "tag": "0021_add_added_apps",
+      "breakpoints": true
     }
   ]
 }

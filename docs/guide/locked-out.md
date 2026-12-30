@@ -13,7 +13,7 @@ If you know your password, you can change it yourself:
 3. If you have two-factor sign-in (2FA) on, enter a code from your authenticator app, or press **Use a recovery code** and enter one of those
 4. Enter the new password, which needs at least 15 characters, then press **Change password**
 
-The device you're using stays signed in, and 2FA stays on. Every other device is signed out, and all your connections, keys and weight codes end, so you have to connect [Claude](connect-claude.md) or [ChatGPT](connect-chatgpt.md) again, [make new keys](connect-claude-code-and-codex.md#make-a-key) and [make new weight codes](scale.md#make-a-weight-code).
+The device you're using stays signed in, and 2FA stays on. Every other device is signed out, and all your connections, keys and weight codes end, and the [apps you added](connect-another-app.md) are removed. So you have to connect [Claude](connect-claude.md) or [ChatGPT](connect-chatgpt.md) again, [add your other apps again](connect-another-app.md#after-a-password-change), [make new keys](connect-claude-code-and-codex.md#make-a-key) and [make new weight codes](scale.md#make-a-weight-code).
 
 If you've forgotten your password, whoever runs the server can [set a new one](#forgotten-password).
 
@@ -27,7 +27,7 @@ docker compose exec app node scripts/reset-password.ts ann
 
 It asks for the new password, which needs at least 15 characters, and doesn't show what you type. Run it yourself, in your own terminal, so that the password never passes through an AI agent.
 
-The person is signed out on every device, and all their connections, keys and weight codes end, so they have to connect [Claude](connect-claude.md) or [ChatGPT](connect-chatgpt.md) again, [make new keys](connect-claude-code-and-codex.md#make-a-key) and [make new weight codes](scale.md#make-a-weight-code). Any wait after too many wrong passwords for their account is cleared. If they have two-factor sign-in (2FA) on, it stays on.
+The person is signed out on every device, and all their connections, keys and weight codes end, and the [apps they added](connect-another-app.md) are removed. So they have to connect [Claude](connect-claude.md) or [ChatGPT](connect-chatgpt.md) again, [add their other apps again](connect-another-app.md#after-a-password-change), [make new keys](connect-claude-code-and-codex.md#make-a-key) and [make new weight codes](scale.md#make-a-weight-code). Any wait after too many wrong passwords for their account is cleared. If they have two-factor sign-in (2FA) on, it stays on.
 
 ## Too many wrong guesses
 

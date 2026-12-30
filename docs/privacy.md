@@ -23,6 +23,7 @@ It's all in one SQLite database file on your box. With Docker it's on a volume c
 - **Signing in:** which devices are signed in or have signed in before, and counts of wrong guesses. Devices, and the usernames and addresses that guesses are counted against, are stored as hashes
 - **Two-factor sign-in:** the key your authenticator app uses, **unencrypted**, and hashes of your unused recovery codes
 - **Invites, connected apps and keys:** hashes of the links, codes, tokens and keys, so a copy of the database can't be used to get in. Also each app's or key's name, what it may do, and when it was added and last used
+- **Apps you add:** for each [app you add yourself](guide/connect-another-app.md), the name you gave it, its redirect address, the ID it was given, a hash of its secret (never the secret itself) and when you added it
 - **Weight codes:** a hash of each code that lets a scale send weights, never the code itself. Also its name, the username you had when you made it, and when it was made and last used
 
 Macronaut keeps no log of requests. Its own log, which `docker compose logs app` shows, has the setup code before the first account exists, backup messages and errors. Errors can include details of what went wrong. The bundled Caddy keeps no access log, though its error messages can include a visitor's address.
@@ -38,7 +39,7 @@ Copies you make yourself, such as [copies off the box](guide/backups.md#copy-bac
 
 ## Removing someone
 
-Removing a person deletes their account, log, days marked complete, weights, targets, saved meals, fixes, sign-ins, connections, keys and weight codes from the database. Foods and recipes they created stay, without their name. Backups taken before still hold their data: nightly ones until 14 newer ones replace them, and pre-upgrade ones until you delete them.
+Removing a person deletes their account, log, days marked complete, weights, targets, saved meals, fixes, sign-ins, connections, added apps, keys and weight codes from the database. Foods and recipes they created stay, without their name. Backups taken before still hold their data: nightly ones until 14 newer ones replace them, and pre-upgrade ones until you delete them.
 
 ## What's stored on your phone or computer
 
@@ -82,7 +83,7 @@ Nothing, unless you [set up a scale](guide/scale.md). If you set one up through 
 
 ## Sent to an AI company
 
-Nothing, until someone connects one to their own account. Then what the AI reads or adds goes to the company that runs it: Anthropic for Claude and Claude Code, OpenAI for ChatGPT and Codex, or whoever runs the model behind another tool. Their privacy terms cover it from there.
+Nothing, until someone connects one to their own account. Then what the AI reads or adds goes to the company that runs it: Anthropic for Claude and Claude Code, OpenAI for ChatGPT and Codex, the company that runs an app you [added](guide/connect-another-app.md) (Google for Gemini), or whoever runs the model behind another tool. Their privacy terms cover it from there.
 
 Depending on what you ask, that's:
 
@@ -97,7 +98,7 @@ Depending on what you ask, that's:
 
 Any connection or key can read your weights, including a **Read only** one. None can add, change or delete a weight.
 
-The log, days marked complete, targets, saved meals and weights it gets are only those of the person who connected it. It also gets foods and recipes that everyone on your install can find. It isn't given your username, email or password. A **Read and add** connection can change your log and mark days complete. A **Read, add and manage** one can also set your targets, create saved meals and recipes, and correct foods. Everyone on your install sees the recipes, and corrections to foods you created. To move to it, [approve Claude](guide/connect-claude.md#change-what-claude-can-do) or [ChatGPT](guide/connect-chatgpt.md#change-what-chatgpt-can-do) again, or [make a new key](guide/connect-claude-code-and-codex.md#change-what-a-tool-can-do). You can end any connection or key in Settings, under Connections. That stops new reading, but what was already read stays with the company.
+The log, days marked complete, targets, saved meals and weights it gets are only those of the person who connected it. It also gets foods and recipes that everyone on your install can find. It isn't given your username, email or password. A **Read and add** connection can change your log and mark days complete. A **Read, add and manage** one can also set your targets, create saved meals and recipes, and correct foods. Everyone on your install sees the recipes, and corrections to foods you created. To move to it, [approve Claude](guide/connect-claude.md#change-what-claude-can-do) or [ChatGPT](guide/connect-chatgpt.md#change-what-chatgpt-can-do) again, or [make a new key](guide/connect-claude-code-and-codex.md#change-what-a-tool-can-do). You can end any connection or key in Settings, under Connections, and remove an app you added there. That stops new reading, but what was already read stays with the company.
 
 When someone connects the Claude app or ChatGPT, your server also fetches a description of that app, from `claude.ai` or `chatgpt.com`. The request says nothing about you.
 
