@@ -56,7 +56,7 @@ export type Recipe =
  * be private fixes too, so only the creator is sent those (ADRs 0019 and 0042).
  */
 function shown(db: Db, userId: number, rows: RecipeRow[]): Recipe[] {
-	const find = finder(db, userId, ingredientSources, { kept: true });
+	const find = finder(db, userId, ingredientSources, { includeDeleted: true });
 	const nameOf = (food: FoodResult) => find(food.source, food.id)?.name ?? food.name;
 	return readRecipes(db, rows, ingredientSources).map(({ recipe, ingredients, ...nutrition }) => {
 		const base = {

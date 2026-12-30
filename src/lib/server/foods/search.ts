@@ -110,5 +110,5 @@ export const foodFinder = (db: Db, userId: number, sources = foodSources) =>
 	finder(db, userId, sources);
 
 /** As `foodFinder`, and deleted foods too, for what was saved with them. */
-export const keptFinder = (db: Db, userId: number) =>
-	finder(db, userId, foodSources, { kept: true });
+export const finderWithDeleted = (db: Db, userId: number) =>
+	finder(db, userId, foodSources, { includeDeleted: true });

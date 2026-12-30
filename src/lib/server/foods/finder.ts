@@ -5,18 +5,18 @@ import type { FoodSource, Portion, SourceFood } from './sources.ts';
 export type FoodResult = SourceFood & { source: string; portions: Portion[] };
 
 /**
- * The food with this ID in a source, as the person should see it. With `kept`, a food that search no
- * longer returns is found too, for whatever already has it.
+ * The food with this ID in a source, as the person should see it. With `includeDeleted`, a food that
+ * search no longer returns is found too, for whatever already has it.
  */
 export function finder(
 	db: Db,
 	userId: number,
 	sources: FoodSource[],
-	{ kept = false }: { kept?: boolean } = {}
+	{ includeDeleted = false }: { includeDeleted?: boolean } = {}
 ) {
 	// A source that's read whole is only read once, however many of its foods are asked for.
 	const read = new Map<string, Map<number, SourceFood>>();
-	const readKept = new Map<string, Map<number, SourceFood>>();
+	const readWithDeleted = new Map<string, Map<number, SourceFood>>();
 	const byId = (foods: SourceFood[]) => new Map(foods.map((food) => [food.id, food]));
 
 	return (sourceName: string, id: number): FoodResult | undefined => {
@@ -29,9 +29,10 @@ export function finder(
 			if (!foods) read.set(sourceName, (foods = byId(source.foods(db, userId))));
 			food = foods.get(id);
 		}
-		if (!food && kept && source.kept) {
-			let rows = readKept.get(sourceName);
-			if (!rows) readKept.set(sourceName, (rows = byId(source.kept(db, userId))));
+		if (!food && includeDeleted && source.foodsWithDeleted) {
+			let rows = readWithDeleted.get(sourceName);
+			if (!rows)
+				readWithDeleted.set(sourceName, (rows = byId(source.foodsWithDeleted(db, userId))));
 			food = rows.get(id);
 		}
 		if (!food) return;

@@ -142,7 +142,7 @@ const LEAST_MACROS = 10;
  * what the macros come to. `alcoholPercent` has no upper limit, because alcohol has calories the
  * macros don't show.
  */
-function fromKilojoules(
+function correctKilojoules(
 	calories: number | null,
 	{ protein, carbs, fat, fibre }: Pick<Nutrition, 'protein' | 'carbs' | 'fat' | 'fibre'>,
 	alcoholPercent: number | null,
@@ -152,10 +152,10 @@ function fromKilojoules(
 	// A drink that doesn't say may well have some.
 	if (alcoholPercent === null ? per === 'ml' : alcoholPercent > 0) return calories;
 	const macros = protein * 4 + carbs * 4 + fat * 9 + (fibre ?? 0) * 2;
-	const fits =
+	const looksLikeKilojoules =
 		macros >= LEAST_MACROS &&
 		Math.abs(calories / macros - KJ_PER_KCAL) <= KJ_PER_KCAL * KJ_TOLERANCE;
-	return fits ? tidy(calories / KJ_PER_KCAL) : calories;
+	return looksLikeKilojoules ? tidy(calories / KJ_PER_KCAL) : calories;
 }
 
 /**
@@ -182,7 +182,7 @@ export function readProduct(product: RawProduct, per = readPer(product)): Produc
 	// Corrected before the limit, which would otherwise drop the kilojoules in a biscuit.
 	// A negative alcohol value says nothing, but one over 100 still says there's some.
 	const percent = raw('alcohol');
-	const calories = fromKilojoules(
+	const calories = correctKilojoules(
 		raw('energy-kcal'),
 		macros,
 		percent !== null && percent < 0 ? null : percent,
