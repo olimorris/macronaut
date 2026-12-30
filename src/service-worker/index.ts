@@ -9,7 +9,7 @@ import { version } from '$app/env';
 import { assets, immutable } from '$app/manifest';
 import { self } from '$app/service-worker';
 import { ACCOUNT_HEADER, FORMAT, type DaysReply } from '#lib/offline/format.ts';
-import { forgetDays, owner, saveDays, seen, type Owner } from '#lib/offline/store.ts';
+import { forgetDays, owner, saveDays, updateOwner, type Owner } from '#lib/offline/store.ts';
 import { isFromGateway, unreachableData } from '#lib/offline/unreachable.ts';
 
 const CACHES = 'macronaut-files-';
@@ -142,7 +142,7 @@ async function takeIn(request: Request, url: URL, reply: Response, before: Owner
 	// A browser hides where a page redirects to. Signing out does, and so does having been signed
 	// out. If it was neither, Today saves the days again.
 	if (reply.type === 'opaqueredirect' || signsIn) await forgetDays();
-	else if (account) await seen(account, before);
+	else if (account) await updateOwner(account, before);
 	else if (await sendsToSignIn(reply)) await forgetDays();
 }
 
@@ -195,7 +195,7 @@ async function fetchDays() {
 	const reply = await fetch('/api/days', { cache: 'no-store', signal: AbortSignal.timeout(WAIT) });
 	const account = reply.headers.get(ACCOUNT_HEADER);
 	if (!account) return;
-	const current = await seen(account, before);
+	const current = await updateOwner(account, before);
 	if (!current || !reply.ok) return;
 	const { format, days } = (await reply.json()) as DaysReply;
 	// A newer server's days are left for the newer service worker.
