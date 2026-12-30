@@ -15,7 +15,7 @@ import type { z } from 'zod';
 import { version } from '../../../../package.json';
 import { getDb, type Db } from '../db/index.ts';
 import { openWithKey, withoutKeys } from '../keys/keys.ts';
-import { appAddresses, appsAreOff } from '../oauth/address.ts';
+import { appAddresses, appsOffResponse } from '../oauth/address.ts';
 import { openWithAccessToken } from '../oauth/connections.ts';
 import { ADD_LOG, MANAGE_LOG, READ_LOG } from '../oauth/scopes.ts';
 import {
@@ -71,7 +71,8 @@ export async function answerMcp(request: Request): Promise<Response> {
 	}
 
 	const addresses = appAddresses();
-	if (!addresses) return token ? bearerAuthChallengeResponse(noLongerWorks()) : appsAreOff();
+	if (!addresses)
+		return token ? bearerAuthChallengeResponse(invalidTokenError()) : appsOffResponse();
 
 	const auth = await requireBearerAuth({
 		verifier: { verifyAccessToken },
@@ -84,12 +85,12 @@ export async function answerMcp(request: Request): Promise<Response> {
 const bearerToken = (request: Request) =>
 	/^Bearer +([^\s,]+)/i.exec(request.headers.get('authorization') ?? '')?.[1];
 
-const noLongerWorks = () =>
+const invalidTokenError = () =>
 	new OAuthError(OAuthErrorCode.InvalidToken, 'This token no longer works');
 
 async function verifyAccessToken(token: string): Promise<AuthInfo> {
 	const opened = openWithAccessToken(getDb(), token);
-	if (!opened) throw noLongerWorks();
+	if (!opened) throw invalidTokenError();
 	const { connection, details, expiresAt } = opened;
 
 	// An app can ask for a token that does less than its connection, but never more.
