@@ -27,6 +27,10 @@
 	let weightUnit = $derived(data.weightUnit);
 	let savedWeightUnit = $derived(data.weightUnit);
 
+	let countryForm: HTMLFormElement;
+	let country = $derived(data.country);
+	let savedCountry = $derived(data.country);
+
 	/** How long the server has to answer, in milliseconds. */
 	const WAIT = 10_000;
 
@@ -60,6 +64,13 @@
 		return {
 			saved: () => (savedWeightUnit = sent),
 			lost: () => (weightUnit = savedWeightUnit)
+		};
+	});
+	const sendCountry = sendChoice(() => {
+		const sent = country;
+		return {
+			saved: () => (savedCountry = sent),
+			lost: () => (country = savedCountry)
 		};
 	});
 	const sendMainNumber = sendChoice(() => {
@@ -119,6 +130,23 @@
 						]}
 						bind:value={weightUnit}
 						onchange={() => weightUnitForm.requestSubmit()}
+					/>
+				</form>
+			</section>
+
+			<section>
+				<h2>Country</h2>
+				<form method="POST" action="?/country" bind:this={countryForm} {@attach sendCountry}>
+					<Switch
+						label="Country"
+						name="country"
+						options={[
+							{ value: 'uk', label: 'UK' },
+							{ value: 'us', label: 'US' },
+							{ value: 'other', label: 'Other' }
+						]}
+						bind:value={country}
+						onchange={() => countryForm.requestSubmit()}
 					/>
 				</form>
 			</section>

@@ -68,7 +68,8 @@ export function matcher(query: string) {
 	};
 }
 
-export function compareRanks(a: Rank, b: Rank): number {
+/** Compares two ranks, or two lists made from them, part by part. */
+export function compareRanks(a: number[], b: number[]): number {
 	for (let i = 0; i < a.length; i++) {
 		if (a[i] !== b[i]) return a[i] - b[i];
 	}

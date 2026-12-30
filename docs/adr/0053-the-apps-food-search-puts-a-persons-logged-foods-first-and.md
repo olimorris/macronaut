@@ -3,6 +3,7 @@ date: 2026-12-28
 topics: ["foods"]
 paths: ["src/lib/server/foods/search.ts", "src/lib/server/mcp/search-foods.ts", "src/routes/add/+page.server.ts"]
 amends: [5]
+amended_by: [62]
 ---
 
 # The app's food search puts a person's logged foods first, and Claude's doesn't

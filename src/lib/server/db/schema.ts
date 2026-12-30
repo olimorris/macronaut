@@ -99,7 +99,9 @@ export const users = sqliteTable(
 			.notNull()
 			.default('kg'),
 		/** The IANA time zone their browser last reported, such as Europe/London. Null until then. */
-		timeZone: text('time_zone')
+		timeZone: text('time_zone'),
+		/** The country whose foods search puts first. Null until they pick, and then it's guessed. */
+		country: text('country', { enum: ['uk', 'us', 'other'] })
 	},
 	(t) => [check('users_role', sql`${t.role} in ('admin', 'member')`)]
 );
