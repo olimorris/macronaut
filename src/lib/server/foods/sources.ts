@@ -53,6 +53,11 @@ export interface FoodSource {
 	/** Says which source a result is from. A food's ID is only unique within it. */
 	name: string;
 	/**
+	 * For a source of one country's generic foods. Search puts them below the rest for someone from
+	 * the other country (ADR 0062).
+	 */
+	country?: 'uk' | 'us';
+	/**
 	 * Every food this person can find, as they should see it. A large source may leave out foods
 	 * whose names lack one of the `stems`, which search can't match (ADR 0061).
 	 */
@@ -124,10 +129,12 @@ function mayMatch(name: SQLiteColumn, stems: string[]) {
  */
 const builtIn = (
 	name: string,
+	country: 'uk' | 'us',
 	table: typeof cofidFoods | typeof usdaFoods,
 	servings: typeof cofidServings | typeof usdaServings
 ): FoodSource => ({
 	name,
+	country,
 	foods: (db, _userId, stems) =>
 		db
 			.select(columns(table))
@@ -198,8 +205,8 @@ const created: FoodSource = {
 
 /** What a recipe can be made of. Recipes aren't among them. */
 export const ingredientSources: FoodSource[] = [
-	builtIn('cofid', cofidFoods, cofidServings),
-	builtIn('usda', usdaFoods, usdaServings),
+	builtIn('cofid', 'uk', cofidFoods, cofidServings),
+	builtIn('usda', 'us', usdaFoods, usdaServings),
 	openFoodFacts,
 	created
 ];

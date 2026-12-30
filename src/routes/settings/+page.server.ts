@@ -2,6 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { listPeople } from '#lib/server/auth/people.ts';
 import { endAllSessions, endSession } from '#lib/server/auth/sessions.ts';
 import { getDb, type Db } from '#lib/server/db/index.ts';
+import { COUNTRIES, countryFor, setCountry } from '#lib/server/foods/country.ts';
 import { goalForDay, setGoal, type Targets } from '#lib/server/goals/goals.ts';
 import { mainNumber, setMainNumber } from '#lib/server/goals/preferences.ts';
 import { todayFor } from '#lib/server/goals/today.ts';
@@ -35,6 +36,7 @@ export const load: PageServerLoad = ({ locals, cookies }) => {
 		timeZone,
 		mainNumber: mainNumber(db, id),
 		weightUnit: weightUnit(db, id),
+		country: countryFor(db, id),
 		targets: {
 			calories: goal?.calories ?? null,
 			protein: goal?.protein ?? null,
@@ -84,6 +86,13 @@ export const actions: Actions = {
 		const unit = WEIGHT_UNITS.find((unit) => unit === value);
 		if (!unit) return fail(400);
 		setWeightUnit(getDb(), locals.user!.id, unit);
+	},
+
+	async country({ request, locals }) {
+		const value = (await request.formData()).get('country');
+		const country = COUNTRIES.find((country) => country === value);
+		if (!country) return fail(400);
+		setCountry(getDb(), locals.user!.id, country);
 	},
 
 	async targets({ request, locals, cookies }) {

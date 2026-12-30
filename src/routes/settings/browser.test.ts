@@ -35,7 +35,9 @@ startApp([
 beforeEach(async () => {
 	for (const table of [authenticators, recoveryCodes, invites]) db.delete(table).run();
 	changeUsername(db, ann, 'Ann');
-	db.update(users).set({ role: 'admin', weightUnit: 'kg', mainNumber: 'left' }).run();
+	db.update(users)
+		.set({ role: 'admin', weightUnit: 'kg', mainNumber: 'left', country: 'uk' })
+		.run();
 	await signIn('Ann');
 });
 
@@ -162,6 +164,26 @@ test('the weight unit saves when tapped, and goes back if the server cannot be r
 	expect(saved()).toBe('st');
 });
 
+test('the country saves when tapped, and goes back if the server cannot be reached', async () => {
+	const saved = () =>
+		db
+			.select()
+			.from(users)
+			.all()
+			.find(({ id }) => id === ann)?.country;
+	await open('/settings');
+	const reload = reloaded('/settings');
+	await press('input[value="us"]');
+	await vi.waitFor(() => expect(saved()).toBe('us'));
+	await reload;
+
+	await site.set(502);
+	await press('input[value="other"]');
+	await see("That wasn't saved.");
+	await page.waitForSelector('input[value="us"]:checked');
+	expect(saved()).toBe('us');
+});
+
 test('a new username shows in Settings and People without a reload, once it is accepted', async () => {
 	const field = 'input[name="username"]';
 	const typed = () => page.$eval(field, (input) => (input as HTMLInputElement).value);
@@ -192,7 +214,8 @@ test('a new username shows in Settings and People without a reload, once it is a
 
 test.each([
 	{ setting: 'the weight unit', from: 'kg', to: 'st', next: 'lb' },
-	{ setting: 'the main number', from: 'left', to: 'eaten', next: 'left' }
+	{ setting: 'the main number', from: 'left', to: 'eaten', next: 'left' },
+	{ setting: 'the country', from: 'uk', to: 'us', next: 'other' }
 ])(
 	'$setting goes back to what was saved last, even if the page has not loaded again since',
 	async ({ from, to, next }) => {

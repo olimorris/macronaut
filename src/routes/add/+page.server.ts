@@ -103,7 +103,11 @@ export const actions: Actions = {
 		const sources = field('ingredients') ? ingredientSources : undefined;
 		const db = getDb();
 		const userId = locals.user!.id;
-		const foods = searchFoods(db, userId, field('q'), { sources, loggedFirst: true });
+		const foods = searchFoods(db, userId, field('q'), {
+			sources,
+			loggedFirst: true,
+			countryAfter: 'head'
+		});
 		return { foods: foods.map((food) => withLast(db, userId, food)) };
 	},
 

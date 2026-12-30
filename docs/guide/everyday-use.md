@@ -68,6 +68,12 @@ Only you see your fix on the food. But a recipe you created uses your fix, so th
 
 Your fixed foods are listed under **Fixed by you** on the Foods page. To remove a fix, open the food and press **Go back to the original values**. It goes straight away, with no **Undo**.
 
+## Set your country
+
+Macronaut has the UK's and the US's generic foods. In Settings, **Country** is UK, US or Other. Until you pick one, it's guessed from your device's time zone.
+
+In food search, generic foods from your country come above the other country's when their names match about as well. Foods you've logged still come first. With Other, neither country goes first. Nothing is hidden, so you can still find the other country's foods.
+
 ## Who can see your log
 
 Each person has their own log, so your log entries aren't shared with other people on your install. See [Add and remove people](people.md).

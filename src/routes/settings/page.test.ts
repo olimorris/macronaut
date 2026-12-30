@@ -12,6 +12,7 @@ import { createKey } from '#lib/server/keys/keys.ts';
 import { createWeightCode } from '#lib/server/keys/weight-codes.ts';
 import { startConnection } from '#lib/server/oauth/connections.ts';
 import { weightUnit } from '#lib/server/weight/unit.ts';
+import { countryFor } from '#lib/server/foods/country.ts';
 import type { PageData } from './$types';
 import { actions, load } from './+page.server.ts';
 import Page from './+page.svelte';
@@ -73,6 +74,7 @@ test('Settings has its groups in order, then the rows, then the account', async 
 		'>Settings</h1>',
 		'>Daily targets</h2>',
 		'>Weight unit</h2>',
+		'>Country</h2>',
 		'>Appearance</h2>',
 		'>Main number on Today</h2>',
 		'>Password<',
@@ -292,6 +294,22 @@ test('the weight unit starts at kg, and only a known one is saved to the account
 
 	expect((await open()).weightUnit).toBe('st');
 	expect(weightUnit(db, ben)).toBe('kg');
+});
+
+test('the country is the guess until one is picked, and only a known one is saved to the account', async () => {
+	const ben = addUser(db);
+	const chosen = async () =>
+		page(await open())
+			.match(/<input[^>]*>/g)
+			?.find((input) => input.includes('name="country"') && input.includes('checked'));
+	expect(await chosen()).toContain('value="uk"');
+
+	await actions.country(event({ country: 'us' }));
+	expect(await actions.country(event({ country: 'france' }))).toMatchObject({ status: 400 });
+	expect(await actions.country(event({}))).toMatchObject({ status: 400 });
+
+	expect(await chosen()).toContain('value="us"');
+	expect(countryFor(db, ben)).toBe('other');
 });
 
 test('another person sees and changes only their own targets and main number', async () => {
