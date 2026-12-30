@@ -16,6 +16,7 @@ import {
 	standIn,
 	UNKNOWN
 } from '#lib/server/open-food-facts/testing.ts';
+import { searchLimit } from '#lib/server/open-food-facts/limits.ts';
 import AmountPanel from '#lib/ui/AmountPanel.svelte';
 import { actions } from '../add/+page.server.ts';
 import type { PageData } from './$types';
@@ -452,6 +453,178 @@ describe('searching Open Food Facts', () => {
 		expect(savedFoods()).toMatchObject([{ barcode: BEANS }]);
 	});
 
+	const NEWER = 'https://search.openfoodfacts.org/search';
+
+	/** What `search.pl` sends when it refuses an anonymous search. */
+	const refused = () =>
+		new Response('<!DOCTYPE html><title>Page accessible to users with an account</title>', {
+			status: 503,
+			headers: { 'content-type': 'text/html' }
+		});
+
+	const unreachable = () => Promise.reject(new TypeError('fetch failed'));
+
+	const never = (signal: AbortSignal) =>
+		new Promise<Response>((_, stop) => signal.addEventListener('abort', () => stop(signal.reason)));
+
+	/** Every timeout runs ten times as fast. */
+	const hurry = () =>
+		vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms) => {
+			const soon = new AbortController();
+			setTimeout(() => soon.abort(new DOMException('Too slow', 'TimeoutError')), ms / 10);
+			return soon.signal;
+		});
+
+	const asked = (requests: { url: URL }[]) =>
+		requests.map(({ url }) => `${url.origin}${url.pathname}`);
+
+	test.each([
+		['refuses with a web page', refused],
+		['breaks', () => new Response('Sorry', { status: 500 })],
+		['answers with an error', () => Response.json({ products: [] }, { status: 403 })],
+		['sends a web page', () => new Response('<html>Back soon</html>')],
+		['sends no products', () => Response.json({})],
+		['cannot be reached', unreachable]
+	])('when the old search %s, the newer one is asked once', async (_, oldSearch) => {
+		const requests = standIn({ oldSearch });
+
+		const { matches } = await send('searchOff', { q: 'sainsburys houmous' });
+
+		expect(asked(requests)).toEqual(['https://world.openfoodfacts.org/cgi/search.pl', NEWER]);
+		expect(matches).toContainEqual({
+			barcode: '00390804',
+			name: 'Seeded Houmous',
+			brand: "Sainsbury's",
+			per: 'g',
+			calories: 232
+		});
+		expect(savedFoods()).toEqual([]);
+	});
+
+	test('an old search that finds nothing is believed', async () => {
+		const requests = standIn({ oldSearch: () => Response.json({ products: [] }) });
+
+		expect(await send('searchOff', { q: 'beans' })).toEqual({ matches: [] });
+		expect(requests).toHaveLength(1);
+	});
+
+	test('the newer search is asked for each word in the name or the brand', async () => {
+		const requests = standIn({ oldSearch: refused });
+
+		await send('searchOff', { q: 'Sainsburys houmous' });
+
+		expect(Object.fromEntries(requests[1].url.searchParams)).toEqual({
+			q:
+				'("sainsburys" OR brands:"xx:sainsburys" OR brands:"xx:sainsbury-s" OR brands:"xx:sainsbury") ' +
+				'("houmous" OR brands:"xx:houmous" OR brands:"xx:houmou-s" OR brands:"xx:houmou")',
+			page_size: '20',
+			fields: requests[0].url.searchParams.get('fields')
+		});
+	});
+
+	test.each(['sainsburys', "sainsbury's", 'Sainsbury’s', 'sainsbury'])(
+		'"%s" asks for the brand as the newer search writes it',
+		async (q) => {
+			const requests = standIn({ oldSearch: refused });
+			await send('searchOff', { q });
+			expect(requests[1].url.searchParams.get('q')).toContain('brands:"xx:sainsbury-s"');
+		}
+	);
+
+	test('what is typed reaches the newer search only as quoted words', async () => {
+		const requests = standIn({ oldSearch: refused });
+
+		await send('searchOff', { q: 'houmous: ( AND "tea* brands:x' });
+
+		const quoted = (word: string, ...brands: string[]) =>
+			`("${word}" OR ${brands.map((brand) => `brands:"xx:${brand}"`).join(' OR ')})`;
+		expect(requests[1].url.searchParams.get('q')).toBe(
+			[
+				quoted('houmous', 'houmous', 'houmou-s', 'houmou'),
+				quoted('and', 'and', 'and-s'),
+				quoted('tea', 'tea', 'tea-s'),
+				quoted('brands', 'brands', 'brand-s', 'brand'),
+				quoted('x', 'x', 'x-s')
+			].join(' ')
+		);
+	});
+
+	test('words with no letter or digit are not sent to the newer search', async () => {
+		const requests = standIn({ oldSearch: refused });
+
+		expect(await send('searchOff', { q: '*:()' })).toMatchObject({ status: 503 });
+		expect(requests).toHaveLength(1);
+	});
+
+	test.each<[unknown, string]>([
+		[['xx:sainsbury-s', 'xx:so-organic'], "Sainsbury's"],
+		[['xx:tesco'], 'Tesco'],
+		[['xx:Tesco Finest'], 'Tesco Finest'],
+		[[], ''],
+		[undefined, '']
+	])('the brands %j from the newer search show as "%s"', async (brands, brand) => {
+		const hit = { code: BEANS, product_name: 'Beans', brands };
+		const requests: unknown[] = standIn({
+			instead: () => (requests.length === 1 ? refused() : Response.json({ hits: [hit], count: 1 }))
+		});
+
+		expect((await send('searchOff', { q: 'beans' })).matches).toMatchObject([{ brand }]);
+	});
+
+	test.each([
+		['refuses the words', () => Response.json({ errors: [] }, { status: 400 })],
+		['refuses with a web page', refused],
+		['cannot be reached', unreachable]
+	])('when the newer search also %s, it is down and not empty', async (_, answer) => {
+		const requests = standIn({ instead: answer });
+
+		const reply = await send('searchOff', { q: 'beans' });
+
+		expect(reply).toMatchObject({ status: 503 });
+		expect(reply).not.toHaveProperty('matches');
+		expect(requests).toHaveLength(2);
+	});
+
+	test('a slow old search leaves time for the newer one', async () => {
+		const timeout = hurry();
+		const requests = standIn({ oldSearch: never });
+
+		expect((await send('searchOff', { q: 'houmous' })).matches).not.toEqual([]);
+
+		expect(requests).toHaveLength(2);
+		const [both, old] = timeout.mock.calls.map(([ms]) => ms);
+		expect(both).toBe(7000);
+		expect(both - old).toBeGreaterThanOrEqual(2000);
+	});
+
+	test('two slow searches are given up on together', async () => {
+		const timeout = hurry();
+		const signals: AbortSignal[] = [];
+		standIn({
+			instead: (signal) => {
+				signals.push(signal);
+				return never(signal);
+			}
+		});
+
+		expect(await send('searchOff', { q: 'beans' })).toMatchObject({ status: 503 });
+
+		// The newer search has no time of its own, only what's left of the 7 seconds.
+		expect(timeout).toHaveBeenCalledTimes(2);
+		expect(signals[1]).toBe(timeout.mock.results[0].value);
+	});
+
+	test('the newer search is told no more than the old one', async () => {
+		vi.stubEnv('OPEN_FOOD_FACTS_CONTACT', 'food@example.com');
+		const requests = standIn({ oldSearch: refused });
+
+		await send('searchOff', { q: 'beans' });
+
+		expect([...requests[1].headers]).toEqual([...requests[0].headers]);
+		expect([...requests[1].headers.keys()]).toEqual(['user-agent']);
+		expect([...requests[1].url.searchParams.keys()]).toEqual(['q', 'page_size', 'fields']);
+	});
+
 	test("the app's own search never asks it", async () => {
 		const requests = standIn();
 		await send('search', { q: 'beans' });
@@ -494,6 +667,29 @@ describe('being a good guest', () => {
 
 		vi.advanceTimersByTime(60_001);
 		expect((await send('searchOff', { q: 'beans' })).matches).toBeTruthy();
+	});
+
+	test('a refused search uses two of the 10, and the newer one is not sent without one', async () => {
+		vi.useFakeTimers({ toFake: ['performance'] });
+		const requests = standIn({ oldSearch: () => new Response('Sorry', { status: 503 }) });
+		for (let i = 0; i < 4; i++) await send('searchOff', { q: 'beans' });
+		expect(requests).toHaveLength(8);
+		searchLimit.take();
+
+		const last = await send('searchOff', { q: 'beans' });
+
+		expect(last).toMatchObject({ status: 429 });
+		expect(last.data?.message).toContain('Try again in a minute');
+		expect(requests).toHaveLength(9);
+		expect(await send('searchOff', { q: 'beans' })).toMatchObject({ status: 429 });
+		expect(requests).toHaveLength(9);
+	});
+
+	test('a search that is told there were too many requests is not asked elsewhere', async () => {
+		const requests = standIn({ oldSearch: () => new Response('', { status: 429 }) });
+
+		expect(await send('searchOff', { q: 'beans' })).toMatchObject({ status: 429 });
+		expect(requests).toHaveLength(1);
 	});
 
 	test.each([

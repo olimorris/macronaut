@@ -62,6 +62,8 @@ Your server, not your phone, asks [Open Food Facts](https://world.openfoodfacts.
 
 It sends the barcode or the words searched for, which details it wants back, Macronaut's name and version, and your `OPEN_FOOD_FACTS_CONTACT` if you set one. They also see your server's address, as any site would. They don't get anyone's name, account or log.
 
+A search by name may also go to `search.openfoodfacts.org`, when the first address refuses it or doesn't answer. It's Open Food Facts' own service, and it gets the same things.
+
 If you press a link to Open Food Facts in the app, your browser visits their site like any other.
 
 ## Sent to a mail service

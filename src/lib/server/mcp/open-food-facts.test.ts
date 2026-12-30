@@ -126,6 +126,29 @@ test('a search with no matches says so, and a match with no brand leaves it out'
 	expect(match).toEqual({ barcode: BEANS, name: 'Beans', unit: 'g', caloriesPer100: 'unknown' });
 });
 
+test("a search that the old address refuses is answered by Open Food Facts' newer one", async () => {
+	const requests = standIn({
+		oldSearch: () => new Response('<html>Sign in</html>', { status: 503 })
+	});
+
+	const { isError, data } = await call('search_open_food_facts', { query: 'sainsburys houmous' });
+
+	expect(isError).toBeFalsy();
+	expect(data.matches).toContainEqual({
+		barcode: '00390804',
+		name: 'Seeded Houmous',
+		brand: "Sainsbury's",
+		unit: 'g',
+		caloriesPer100: 232
+	});
+	expect(data.notes.join()).toContain('Open Database License');
+	expect(requests.map(({ url }) => url.host)).toEqual([
+		'world.openfoodfacts.org',
+		'search.openfoodfacts.org'
+	]);
+	expect(saved()).toEqual([]);
+});
+
 describe('look_up_barcode', () => {
 	test('gives a saved product without asking again', async () => {
 		const requests = standIn();
