@@ -27,6 +27,7 @@ import {
 	useToken,
 	type TokenKind
 } from './connections.ts';
+import { fetchDetails, isGemini } from './gemini.ts';
 import { knownScopes, permissionsWithin, SCOPES } from './scopes.ts';
 
 const MINUTE = 60;
@@ -34,6 +35,9 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 export const AUTHORIZE_PATH = '/oauth/authorize';
+
+/** Whether anyone here can be asked to approve this app: Claude, ChatGPT or Gemini. */
+export const isBuiltIn = (id: string) => allowedApps.includes(id) || isGemini(id);
 
 /** What an app is asking for, once the library has checked the request. */
 export interface AppRequest {
@@ -80,8 +84,8 @@ function createProvider({ origin, mcp }: Addresses) {
 				enabled: true,
 				ack: 'draft-03',
 				// The token and revocation endpoints are public, so they never cause a fetch.
-				allowFetch: (ctx, id) => isApproval(ctx.oidc.route) && allowedApps.includes(id),
-				allowClient: (_ctx, client) => allowedApps.includes(client.clientId)
+				allowFetch: (ctx, id) => isApproval(ctx.oidc.route) && isBuiltIn(id),
+				allowClient: (_ctx, client) => isBuiltIn(client.clientId)
 			},
 			resourceIndicators: {
 				enabled: true,
@@ -106,7 +110,9 @@ function createProvider({ origin, mcp }: Addresses) {
 				generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ format: 'jwk' })
 			]
 		},
+		// Naming ours here would make Allow lead back to the approval page. See `fetchDetails` too.
 		scopes: [],
+		fetch: fetchDetails,
 		responseTypes: ['code'],
 		// Built-in apps send no secret. Added apps send theirs either way.
 		clientAuthMethods: ['none', 'client_secret_basic', 'client_secret_post'],
@@ -122,15 +128,12 @@ function createProvider({ origin, mcp }: Addresses) {
 			AccessToken: HOUR,
 			// The connection ends first. The spare day covers use of the last access token.
 			// One that isn't replaced has to last as long as a connection can.
-			RefreshToken: (_ctx, _token, client) =>
-				client.clientAuthMethod === 'none' ? 91 * DAY : 366 * DAY,
+			RefreshToken: (_ctx, _token, client) => (replacesRefreshToken(client) ? 91 * DAY : 366 * DAY),
 			Interaction: MINUTE,
 			Session: MINUTE
 		},
 		issueRefreshToken: (_ctx, client) => client.grantTypeAllowed('refresh_token'),
-		// An added app keeps its refresh token, as Google's guide for Gemini asks. Using it also takes
-		// the app's secret. The others have no secret, so theirs are replaced (ADR 0064).
-		rotateRefreshToken: (ctx) => ctx.oidc.client!.clientAuthMethod === 'none',
+		rotateRefreshToken: (ctx) => replacesRefreshToken(ctx.oidc.client!),
 		expiresWithSession: () => false,
 		revokeGrantPolicy: () => true,
 		findAccount(_ctx, id) {
@@ -186,6 +189,14 @@ function createProvider({ origin, mcp }: Addresses) {
 	});
 	return provider;
 }
+
+/**
+ * Whether using an app's refresh token replaces it. An added app keeps its own, and using it also
+ * takes the app's secret (ADR 0064). Gemini keeps its own with no secret, because Google's guide
+ * says a server must return the same one (ADR 0066).
+ */
+const replacesRefreshToken = (app: { clientId: string; clientAuthMethod?: string }) =>
+	app.clientAuthMethod === 'none' && !isGemini(app.clientId);
 
 const isApproval = (route: string) => route === 'authorization' || route === 'resume';
 
@@ -281,7 +292,7 @@ function storedApp(id: string): AdapterPayload | undefined {
 	if (!route) return;
 	const grant_types = ['authorization_code', 'refresh_token'];
 	const details = { client_id: id, response_types: ['code' as const], grant_types };
-	if (allowedApps.includes(id)) {
+	if (isBuiltIn(id)) {
 		return isApproval(route) ? undefined : { ...details, redirect_uris: [id] };
 	}
 

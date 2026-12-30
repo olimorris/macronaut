@@ -8,9 +8,15 @@ import { getDb, type Db } from '../db/index.ts';
 import { withOwnProof, type Proof, type ProofProblems } from '../two-factor/manage.ts';
 import { findOwnAddedApp } from './added-apps.ts';
 import type { Addresses } from './address.ts';
-import { allowedApps } from './apps.ts';
 import { endConnection, startConnection } from './connections.ts';
-import { askProvider, AUTHORIZE_PATH, decide, Exchange, type AppRequest } from './provider.ts';
+import {
+	askProvider,
+	AUTHORIZE_PATH,
+	decide,
+	Exchange,
+	isBuiltIn,
+	type AppRequest
+} from './provider.ts';
 import { permissionsWithin, SCOPES } from './scopes.ts';
 
 export type Approval =
@@ -92,7 +98,7 @@ export async function answerApproval(
 }
 
 const isStillThere = (db: Db, userId: number, appId: string) =>
-	allowedApps.includes(appId) || findOwnAddedApp(db, userId, appId) !== undefined;
+	isBuiltIn(appId) || findOwnAddedApp(db, userId, appId) !== undefined;
 
 /** Whether an address takes a code to the app. The library's own addresses are only paths. */
 const givesCode = ({ origin }: Addresses, address: string) =>
@@ -146,7 +152,7 @@ function outcome({ problem }: Exchange, response: Response): Outcome {
 function explain(error: string | undefined) {
 	switch (error) {
 		case 'invalid_client':
-			return "Macronaut doesn't know this app, or couldn't read its details. Only Claude's web, desktop and phone apps, and ChatGPT, can connect. Add any other app first, in Settings under Connections.";
+			return "Macronaut doesn't know this app, or couldn't read its details. Only Claude's web, desktop and phone apps, ChatGPT and Gemini can connect. Add any other app first, in Settings under Connections.";
 		case 'invalid_redirect_uri':
 			return "It asked to send you to an address that isn't one of its own.";
 		default:

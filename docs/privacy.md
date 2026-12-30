@@ -85,7 +85,7 @@ Nothing, unless you [set up a scale](guide/scale.md). If you set one up through 
 
 ## Sent to an AI company
 
-Nothing, until someone connects one to their own account. Then what the AI reads or adds goes to the company that runs it: Anthropic for Claude and Claude Code, OpenAI for ChatGPT and Codex, the company that runs an app you [added](guide/connect-another-app.md) (Google for Gemini), or whoever runs the model behind another tool. Their privacy terms cover it from there.
+Nothing, until someone connects one to their own account. Then what the AI reads or adds goes to the company that runs it: Anthropic for Claude and Claude Code, OpenAI for ChatGPT and Codex, Google for Gemini, the company that runs an app you [added](guide/connect-another-app.md), or whoever runs the model behind another tool. Their privacy terms cover it from there.
 
 Depending on what you ask, that's:
 
@@ -100,9 +100,11 @@ Depending on what you ask, that's:
 
 Any connection or key can read your weights, including a **Read only** one. None can add, change or delete a weight.
 
-The log, days marked complete, targets, saved meals and weights it gets are only those of the person who connected it. It also gets foods and recipes that everyone on your install can find. It isn't given your username, email or password. A **Read and add** connection can change your log and mark days complete. A **Read, add and manage** one can also set your targets, create saved meals and recipes, and correct foods. Everyone on your install sees the recipes, and corrections to foods you created. To move to it, [approve Claude](guide/connect-claude.md#change-what-claude-can-do) or [ChatGPT](guide/connect-chatgpt.md#change-what-chatgpt-can-do) again, or [make a new key](guide/connect-claude-code-and-codex.md#change-what-a-tool-can-do). You can end any connection or key in Settings, under Connections, and remove an app you added there. That stops new reading, but what was already read stays with the company.
+The log, days marked complete, targets, saved meals and weights it gets are only those of the person who connected it. It also gets foods and recipes that everyone on your install can find. It isn't given your username, email or password. A **Read and add** connection can change your log and mark days complete. A **Read, add and manage** one can also set your targets, create saved meals and recipes, and correct foods. Everyone on your install sees the recipes, and corrections to foods you created. To move to it, [approve Claude](guide/connect-claude.md#change-what-claude-can-do), [ChatGPT](guide/connect-chatgpt.md#change-what-chatgpt-can-do) or [Gemini](guide/connect-gemini.md#change-what-gemini-can-do) again, or [make a new key](guide/connect-claude-code-and-codex.md#change-what-a-tool-can-do). You can end any connection or key in Settings, under Connections, and remove an app you added there. That stops new reading, but what was already read stays with the company.
 
 When someone connects the Claude app or ChatGPT, your server also fetches a description of that app, from `claude.ai` or `chatgpt.com`. The request says nothing about you.
+
+When someone connects Gemini, your server fetches its description from `accountlinking.google.com`. The address it asks for contains an ID that Google made for that connection or person, so Google can tell which one the request is for.
 
 ## What Cloudflare can see
 

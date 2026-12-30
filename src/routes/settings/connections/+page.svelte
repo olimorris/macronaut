@@ -19,6 +19,8 @@
 		'https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude.md';
 	const CHATGPT_GUIDE =
 		'https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-chatgpt.md';
+	const GEMINI_GUIDE =
+		'https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-gemini.md';
 	const OTHER_GUIDE =
 		'https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-another-app.md';
 
@@ -187,14 +189,17 @@
 		<div class="nothing">
 			<h2 tabindex="-1" bind:this={nothing}>Nothing is connected</h2>
 			<p class="quiet">
-				Tell Claude or ChatGPT what you ate and it logs it for you, or make a key for Claude Code or
-				Codex.
+				Tell Claude, ChatGPT or Gemini what you ate and it logs it for you, or make a key for Claude
+				Code or Codex.
 			</p>
 			<a class="guide" href={CLAUDE_GUIDE} target="_blank" rel="noreferrer">
 				How to connect Claude
 			</a>
 			<a class="guide second" href={CHATGPT_GUIDE} target="_blank" rel="noreferrer">
 				How to connect ChatGPT
+			</a>
+			<a class="guide second" href={GEMINI_GUIDE} target="_blank" rel="noreferrer">
+				How to connect Gemini
 			</a>
 			<Button variant="soft" size="large" href="/settings/connections/new-app">
 				Add another app
@@ -218,6 +223,7 @@
 			<a class="more" href={CHATGPT_GUIDE} target="_blank" rel="noreferrer">
 				How to connect ChatGPT
 			</a>
+			<a class="more" href={GEMINI_GUIDE} target="_blank" rel="noreferrer">How to connect Gemini</a>
 		</section>
 		<section>
 			{@render added()}

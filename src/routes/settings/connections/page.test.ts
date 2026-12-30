@@ -211,6 +211,7 @@ test('with nothing connected, it offers the guide, a key and a scale', async () 
 		'/settings',
 		'https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude.md',
 		'https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-chatgpt.md',
+		'https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-gemini.md',
 		'/settings/connections/new-app',
 		'https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-another-app.md',
 		'/settings/connections/new-key',
@@ -220,7 +221,8 @@ test('with nothing connected, it offers the guide, a key and a scale', async () 
 
 const APP_GUIDES = [
 	['How to connect Claude', `${GUIDES}connect-claude.md`, true],
-	['How to connect ChatGPT', `${GUIDES}connect-chatgpt.md`, true]
+	['How to connect ChatGPT', `${GUIDES}connect-chatgpt.md`, true],
+	['How to connect Gemini', `${GUIDES}connect-gemini.md`, true]
 ];
 
 test('with nothing connected, the guides open in a new tab', async () => {

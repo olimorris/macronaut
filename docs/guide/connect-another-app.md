@@ -1,13 +1,14 @@
 # Connect another app
 
-Claude and ChatGPT are built in. Any other app can connect too, if it speaks MCP, signs in with OAuth and lets you type in a client ID and secret. You add it in Macronaut first, which gives you the ID and secret to paste into the app. This guide uses Google's Gemini as the example.
+[Claude](connect-claude.md), [ChatGPT](connect-chatgpt.md) and [Gemini](connect-gemini.md) are built in, so follow their own guides instead. If you've already added Gemini here with an ID and secret, it keeps working.
 
-**This is untested with the real Gemini.** Macronaut has been tested with a stand-in that behaves as the standards say. If a step here doesn't match what you see, follow [Google's help page](https://support.google.com/gemini/answer/17209137), which may have changed.
+Any other app can connect too, if it speaks MCP, signs in with OAuth and lets you type in a client ID and secret. You add it in Macronaut first, which gives you the ID and secret to paste into the app.
+
+The real Gemini connected this way on 30 December 2026, before it was built in. Logging a food, and staying connected past the first hour, weren't confirmed with it. Those have only been tested with a stand-in that behaves as the standards say. The names of the buttons and fields in yours will differ, so follow its own help too.
 
 ## Before you start
 
-- For Gemini, Google's [help page](https://support.google.com/gemini/answer/17209137) says you have to be 18 or over, in the US, and using a personal Google Account (work and school accounts aren't supported), with History turned on. You add a custom app in the Gemini web app, and can then use it in the mobile app too
-- Macronaut has to be reachable from the public internet over HTTPS. Gemini connects from Google's servers, not from your computer, so an address that only works at home or over a VPN won't do
+- Macronaut has to be reachable from the public internet over HTTPS. Many apps connect from their company's servers, not from your computer. An address that only works at home or over a VPN won't do for those
 - `ORIGIN` has to be set. In `.env`, give it the address people open, then run `docker compose up -d`:
 
   ```sh
@@ -16,33 +17,30 @@ Claude and ChatGPT are built in. Any other app can connect too, if it speaks MCP
 
   Without it, connecting apps is off, and Macronaut says so when you try to add an app
 
-- What the app reads is sent to the company that runs it, which is Google for Gemini. That's the days you ask about, with what you ate, the totals and your goals. If you ask about your weight, it's your weights and their dates too. When it searches, it's also the foods, recipes and saved meals it finds, and any matches from Open Food Facts. The company sees what the app logs too
+- What the app reads is sent to the company that runs it. That's the days you ask about, with what you ate, the totals and your goals. If you ask about your weight, it's your weights and their dates too. When it searches, it's also the foods, recipes and saved meals it finds, and any matches from Open Food Facts. The company sees what the app logs too
 
 ## Add it
 
 The app has a **redirect address**, which is where Macronaut sends you back after you allow it. Macronaut only ever sends you to the exact address you give it. Some apps show it before they ask for an ID, and some only after. Either order works.
 
-In the app, start adding a custom app. For Gemini, on [gemini.google.com](https://gemini.google.com):
+In the app:
 
-1. Open **Settings**, then **Connected Apps**
-2. Press **Add a custom app**
-3. Enter your Macronaut address with `/mcp` on the end:
+1. Start adding an MCP server. Some apps call it a custom app or a connector
+2. Enter your Macronaut address with `/mcp` on the end:
 
    ```
    https://macronaut.example.com/mcp
    ```
 
-4. Press **Show more** next to "Advanced features", which is where the ID and secret go
-
-Google's help page doesn't say where Gemini shows its redirect address. People using it with other servers have reported a **Copy redirect URI** button in this dialog that works before anything else is filled in, and an address that's different for each Google account. Neither is Google's own documentation.
+3. Find where the client ID and secret go. They may be under advanced settings
 
 ### If you can copy the redirect address first
 
 1. In Macronaut, open Settings, press **Connections**, then **Add another app**
-2. Enter a name, such as Gemini, and paste the redirect address
+2. Enter a name, and paste the redirect address
 3. Press **Add app**
 4. Copy the **ID** and **Secret** into the app. The secret is only shown once
-5. Carry on in the app. For Gemini, press **Next**
+5. Carry on in the app
 
 ### If the app only shows it after you enter an ID
 
@@ -87,7 +85,7 @@ Changing or resetting your password ends every connection, and **removes every a
 ## If it doesn't connect
 
 - **Macronaut says the app still needs its redirect address**: add it under **Apps you added**
-- **Macronaut says it asked to send you to an address that isn't one of its own**: the saved redirect address differs from the app's. Copy it again and use **Change its redirect address**. Two people, or two Google accounts, can have different ones
+- **Macronaut says it asked to send you to an address that isn't one of its own**: the saved redirect address differs from the app's. Copy it again and use **Change its redirect address**. Two people using the same kind of app can have different ones
 - **Macronaut says it doesn't know the app**: check the ID, and that you're signed in to Macronaut as the person who added it
 - **The app says the ID or secret is wrong**: paste them again, or remove the app and add it again
 - **The app can't reach the server**: open `https://macronaut.example.com/.well-known/oauth-protected-resource/mcp` on your phone with Wi-Fi off. You should see a few lines that include your address
