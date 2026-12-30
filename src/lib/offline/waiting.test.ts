@@ -166,11 +166,11 @@ test('a food that moves goes after the saved ones and before those still waiting
 		withMoves(shown, moves, LOADED).meals[1].entries.map(({ id }) => id);
 
 	expect(ids([{ id: 'toast', to: 'lunch' }])).toEqual(['stew', 'toast', 'soup']);
-	const undone = { id: 'stew', to: 'lunch', back: ['stew', 'soup'] } as const;
+	const undone = { id: 'stew', to: 'lunch', orderToRestore: ['stew', 'soup'] } as const;
 	expect(
 		ids([
 			{ id: 'stew', to: 'dinner' },
-			{ ...undone, back: [...undone.back] }
+			{ ...undone, orderToRestore: [...undone.orderToRestore] }
 		])
 	).toEqual(['stew', 'soup']);
 	expect(ids([{ id: 'toast', to: 'lunch', settledAt: LOADED - 1 }])).toEqual(['stew', 'soup']);

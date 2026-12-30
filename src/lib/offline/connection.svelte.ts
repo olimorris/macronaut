@@ -5,11 +5,11 @@ import { readDays } from './store.ts';
 export const connection = $state<{
 	offline: boolean;
 	updatedAt: number | null;
-	busy: boolean;
+	keepPageOpen: boolean;
 }>({
 	offline: false,
 	/** Set while something on an offline page would be lost by opening the page again. */
-	busy: false,
+	keepPageOpen: false,
 	/** When the saved days were last updated, if there are any. */
 	updatedAt: null
 });

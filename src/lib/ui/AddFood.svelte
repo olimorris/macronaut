@@ -52,7 +52,7 @@
 		/** A food to open the amount panel on. */
 		picked?: FoundFood | null;
 		/** Shown without the server, from what's saved. */
-		saved?: boolean;
+		fromDevice?: boolean;
 		/** When that was saved, in milliseconds. */
 		savedAt?: number;
 	}
@@ -67,11 +67,11 @@
 		meals,
 		recipes = [],
 		picked = null,
-		saved = false,
+		fromDevice = false,
 		savedAt
 	}: Props = $props();
 
-	let offline = $derived(saved || connection.offline);
+	let offline = $derived(fromDevice || connection.offline);
 
 	/** Null until the device has picked one, unless the address says. */
 	let meal = $state<Meal | null>(untrack(() => asked));
@@ -104,15 +104,15 @@
 
 	// An amount that's being chosen would be lost if the page was opened again, and so would Undo.
 	$effect(() => {
-		const canUndo = notice.added?.kept === true && notice.added.day === day;
-		connection.busy = open !== null || adding.length > 0 || canUndo;
-		return () => (connection.busy = false);
+		const canUndo = notice.lastChange?.onDevice === true && notice.lastChange.day === day;
+		connection.keepPageOpen = open !== null || adding.length > 0 || canUndo;
+		return () => (connection.keepPageOpen = false);
 	});
 
 	let title = $derived(meal ? `Add to ${MEAL_LABELS[meal].toLowerCase()}` : 'Add food');
-	let toMeal = $derived(`?day=${day}${meal ? `&meal=${meal}` : ''}`);
+	let mealQuery = $derived(`?day=${day}${meal ? `&meal=${meal}` : ''}`);
 	// Today's own address has no day, so that it moves on at midnight.
-	let toDay = $derived(day === today ? '' : `?day=${day}`);
+	let dayQuery = $derived(day === today ? '' : `?day=${day}`);
 
 	/** Brings someone back here from editing the food that's open. */
 	let back = $derived(`?meal=${meal}${day === today ? '' : `&day=${day}`}` as `?${string}`);
@@ -159,7 +159,11 @@
 	type Add = Omit<Parameters<typeof addToLog>[0], 'account' | 'day' | 'meal'>;
 
 	/** Only an often-logged food can wait on the device. Any other has to be saved straight away. */
-	const foodToAdd = (food: FoodResult, amount: number, isOften = false, before?: number): Add => ({
+	const foodToAdd = (
+		food: FoodResult,
+		amount: number,
+		{ isOften = false, previousAmount }: { isOften?: boolean; previousAmount?: number }
+	): Add => ({
 		action: 'add',
 		what: foodName(food),
 		fields: [
@@ -168,7 +172,7 @@
 			['amount', String(amount)]
 		],
 		items: isOften ? [toLog(food, amount)] : undefined,
-		eaten: { food, amount, before }
+		eaten: { food, amount, previousAmount }
 	});
 
 	const mealToAdd = ({ id, name, itemIds, toLog }: MealToLog): Add => ({
@@ -186,14 +190,16 @@
 	async function addAndLeave(add: Add) {
 		if (await addToLog({ account, day, meal: meal!, ...add })) {
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
-			await goto(resolve('/') + toDay);
+			await goto(resolve('/') + dayQuery);
 		}
 	}
 
 	/** `food` is the one that was opened, with any newer values from refreshing it. */
 	async function addOpened(amount: number, food: FoodResult) {
 		if (open === null || typeof open !== 'object') return;
-		await addAndLeave(foodToAdd(food, amount, open.often, lastOf(food, open.last)));
+		await addAndLeave(
+			foodToAdd(food, amount, { isOften: open.often, previousAmount: lastOf(food, open.last) })
+		);
 	}
 
 	const addTyped = (what: string, fields: Fields) => addAndLeave({ action: 'add', what, fields });
@@ -220,12 +226,12 @@
 	}
 
 	const isAdded = (row: string) =>
-		(adding.includes(row) && notice.added?.kept) ||
-		(added?.row === row && notice.added?.ids[0] === added.ids[0]);
+		(adding.includes(row) && notice.lastChange?.onDevice) ||
+		(added?.row === row && notice.lastChange?.ids[0] === added.ids[0]);
 
 	function addMeal(row: string, saved: MealToLog) {
 		if (!saved.broken) return void addRow(row, mealToAdd(saved));
-		notice.added = null;
+		notice.lastChange = null;
 		notice.problem = `${saved.name} has a food that no longer exists. Edit the meal to remove it.`;
 	}
 
@@ -263,7 +269,7 @@
 				open: offline
 					? undefined
 					: // eslint-disable-next-line svelte/no-navigation-without-resolve
-						() => void goto(resolve('/meals/[id]', { id: `${one.id}` }) + toMeal),
+						() => void goto(resolve('/meals/[id]', { id: `${one.id}` }) + mealQuery),
 				add: (row) => addMeal(row, one)
 			}));
 		}
@@ -274,7 +280,10 @@
 				detail: `1 portion, ${amountText(portionOf(food), food.per, foodUnit)}, ${kcal(forAmount(food.calories, portionOf(food)))}`,
 				open: () => openFood(food),
 				add: (row) =>
-					void addRow(row, foodToAdd(food, portionOf(food), false, lastOf(food, food.last)))
+					void addRow(
+						row,
+						foodToAdd(food, portionOf(food), { previousAmount: lastOf(food, food.last) })
+					)
 			}));
 		}
 		return (meal && listed ? listed[meal] : []).map((one) => ({
@@ -283,7 +292,13 @@
 			detail: `${amountText(one.amount, one.food.per, foodUnit)}, ${kcal(forAmount(one.food.calories, one.amount))}`,
 			open: () => openOften(one),
 			add: (row) =>
-				void addRow(row, foodToAdd(one.food, one.amount, true, lastOf(one.food, one.last)))
+				void addRow(
+					row,
+					foodToAdd(one.food, one.amount, {
+						isOften: true,
+						previousAmount: lastOf(one.food, one.last)
+					})
+				)
 		}));
 	});
 
@@ -295,7 +310,7 @@
 	);
 
 	/** Said when there are no rows. */
-	let nothing = $derived.by(() => {
+	let emptyMessage = $derived.by(() => {
 		if (showing === 'recipes')
 			return 'Recipes will show here. Everyone on this install can log them.';
 		if (!(showing === 'meals' ? meals : listed)) {
@@ -351,8 +366,8 @@
 		{#if showing === 'meals' && meals?.some(hasGap)}
 			<p class="small">+ means a food's calories are unknown, so the total may be higher.</p>
 		{/if}
-	{:else if nothing}
-		<p>{nothing}</p>
+	{:else if emptyMessage}
+		<p>{emptyMessage}</p>
 	{/if}
 {/snippet}
 
@@ -369,7 +384,7 @@
 	<div class="screen">
 		<header>
 			<h1><AddMealPicker bind:meal /></h1>
-			<Button variant="round" label="Close" href="/" query={toDay}><CloseIcon /></Button>
+			<Button variant="round" label="Close" href="/" query={dayQuery}><CloseIcon /></Button>
 		</header>
 
 		{#if offline}
@@ -386,7 +401,7 @@
 				advice="You can add it yourself with the buttons below."
 			>
 				{#snippet beside()}
-					<Button variant="soft" size="large" href="/scan" query={toMeal}>
+					<Button variant="soft" size="large" href="/scan" query={mealQuery}>
 						<BarcodeIcon />
 						Scan
 					</Button>
@@ -413,7 +428,7 @@
 						Create a food
 					</Button>
 				{:else if showing === 'meals'}
-					<Button variant="outlined" size="large" href="/meals/new" query={toMeal}>
+					<Button variant="outlined" size="large" href="/meals/new" query={mealQuery}>
 						<PlusIcon />
 						New saved meal
 					</Button>

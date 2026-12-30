@@ -48,7 +48,7 @@
 	let canReopen = $state(false);
 
 	$effect(() => {
-		if (canReopen && page.error?.offline && !connection.busy) {
+		if (canReopen && page.error?.offline && !connection.keepPageOpen) {
 			openAgain(page.url);
 		}
 	});

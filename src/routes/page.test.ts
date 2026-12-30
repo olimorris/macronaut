@@ -322,7 +322,7 @@ describe('marking a day complete', () => {
 	});
 
 	test('a day that was never saved on the device says nothing about it', async () => {
-		const props = { data: await open(), account: String(ann), saved: true, partial: true };
+		const props = { data: await open(), account: String(ann), fromDevice: true, partial: true };
 
 		expect(text(render(Day, { props }).body)).not.toMatch(/mark(ed|ing)/i);
 	});

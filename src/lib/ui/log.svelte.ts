@@ -52,7 +52,7 @@ export interface Move {
 	/** The IDs in the meal it's leaving, in order, so that Undo can put it back in its place. */
 	order?: string[];
 	/** Set for an undo: the `order` from when it was in `to`. */
-	back?: string[];
+	orderToRestore?: string[];
 	/** Its place among what's waiting on this device, if it was moved there. */
 	place?: number;
 }
@@ -68,7 +68,7 @@ export interface Eaten {
 	food: Pick<FoodResult, 'source' | 'id' | 'per'>;
 	amount: number;
 	/** What was last logged of it until then, if anything was. */
-	before?: number;
+	previousAmount?: number;
 }
 
 /**
@@ -99,11 +99,11 @@ export function lastSent(
 			one.settledAt > loadedAt
 	);
 	if (!sent) return loaded;
-	return sent.undone ? sent.before : sent.amount;
+	return sent.undone ? sent.previousAmount : sent.amount;
 }
 
 /** Stops counting what the server has removed. */
-function unsend(ids: string[]) {
+function markAmountsUndone(ids: string[]) {
 	for (const one of sentAmounts) {
 		if (!one.ids.some((id) => ids.includes(id))) continue;
 		one.undone = true;
@@ -113,7 +113,7 @@ function unsend(ids: string[]) {
 
 /** What just happened, for `Notice.svelte`. */
 export const notice = $state<{
-	added: {
+	lastChange: {
 		/** Whose log it went to. Nobody else is told. */
 		account?: string;
 		/** The day it happened on. A saved meal isn't on one. */
@@ -124,14 +124,14 @@ export const notice = $state<{
 		/** Set if a saved meal was deleted, which shows where they're listed. */
 		savedMeal?: boolean;
 		/** It was saved on this device first, so it can be undone without a connection. */
-		kept?: boolean;
+		onDevice?: boolean;
 		/** Set if it was a move, which is undone by moving it back. */
 		move?: Move;
 		/** Set if it was a delete. Puts back what was deleted, and says so if it can't. */
 		putBack?: () => Promise<void>;
 	} | null;
 	problem: string | null;
-}>({ added: null, problem: null });
+}>({ lastChange: null, problem: null });
 
 interface Add {
 	action: 'add' | 'copy' | 'saved';
@@ -168,7 +168,7 @@ export async function addToLog(add: Add) {
 	if (!sent.ok) {
 		notice.problem = sent.message;
 		// Otherwise the problem would show with an Undo for the add before it.
-		notice.added = null;
+		notice.lastChange = null;
 		if (sent.lost) await lostConnection();
 		// Signed out. The location comes from the server, so it's already resolved.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -178,7 +178,7 @@ export async function addToLog(add: Add) {
 	if (add.eaten) {
 		sentAmounts.push({ ...add.eaten, account, ids: sent.ids, settledAt: Date.now() });
 	}
-	notice.added = {
+	notice.lastChange = {
 		account,
 		day,
 		ids: sent.ids,
@@ -196,7 +196,7 @@ const MOVE_OFFLINE = 'Moving this needs a connection';
 export const canMove = (account: string, id: string) => !connection.offline || isHere(account, id);
 
 export function sayCantMove() {
-	notice.added = null;
+	notice.lastChange = null;
 	notice.problem = MOVE_OFFLINE;
 }
 
@@ -204,15 +204,16 @@ export function sayCantMove() {
  * Moves an entry that's waiting on this device. Returns its place from before, or null if it isn't
  * here, or was sent meanwhile.
  */
-async function moveHere({ account, id, to, back, place }: Move) {
+async function moveHere({ account, id, to, orderToRestore, place }: Move) {
 	if (!isHere(account, id)) return null;
 	// A plain copy, because the device can't store what Svelte wraps.
-	const undo = back && place !== undefined ? { order: [...back], place } : undefined;
+	const undo =
+		orderToRestore && place !== undefined ? { order: [...orderToRestore], place } : undefined;
 	return moveWaiting(id, to, undo).catch(() => null);
 }
 
-/** Moves are sent one at a time, so that the server ends up with the last one. */
-let sending: Promise<unknown> = Promise.resolve();
+/** Moves and deletes are sent one at a time, so that the server ends up with the last one. */
+let lastMoveOrDelete: Promise<unknown> = Promise.resolve();
 
 /**
  * Shows a move at once, then saves it. Returns false, and puts the entry back, if it can't be
@@ -227,9 +228,9 @@ async function move(wanted: Move, failed: string) {
 	body.append('account', wanted.account);
 	body.append('id', wanted.id);
 	body.append('meal', wanted.to);
-	for (const id of wanted.back ?? []) body.append('order', id);
-	const sent = sending.then(() => postToToday('move', body).catch(() => null));
-	sending = sent;
+	for (const id of wanted.orderToRestore ?? []) body.append('order', id);
+	const sent = lastMoveOrDelete.then(() => postToToday('move', body).catch(() => null));
+	lastMoveOrDelete = sent;
 	const result = await sent;
 
 	if (result?.type === 'success') {
@@ -239,11 +240,7 @@ async function move(wanted: Move, failed: string) {
 	}
 
 	moves.splice(moves.indexOf(shown), 1);
-	const why =
-		result?.type === 'failure' && result.data?.message
-			? String(result.data.message)
-			: 'Check your connection, then try again.';
-	notice.problem = `${failed} ${why}`;
+	notice.problem = `${failed} ${failureReason(result)}`;
 	if (!result) await lostConnection();
 	else if (result.type === 'redirect') {
 		// Signed out. The location comes from the server, so it's already resolved.
@@ -260,7 +257,7 @@ async function move(wanted: Move, failed: string) {
 export async function moveQuietly(wanted: Move) {
 	notice.problem = null;
 	if ((await moveHere(wanted)) !== null) return true;
-	notice.added = null;
+	notice.lastChange = null;
 	return move(wanted, `Couldn't move ${wanted.what}.`);
 }
 
@@ -277,15 +274,15 @@ export async function moveEntry(wanted: Move) {
 	notice.problem = null;
 	const place = await moveHere(wanted);
 	if (place !== null) {
-		notice.added = { ...done, kept: true, move: { ...wanted, place } };
+		notice.lastChange = { ...done, onDevice: true, move: { ...wanted, place } };
 		return;
 	}
 	if (connection.offline) return sayCantMove();
-	notice.added = done;
+	notice.lastChange = done;
 	// Read back, because the state holds its own copy.
-	const mine = notice.added;
-	if (!(await move(wanted, `Couldn't move ${what}.`)) && notice.added === mine) {
-		notice.added = null;
+	const mine = notice.lastChange;
+	if (!(await move(wanted, `Couldn't move ${what}.`)) && notice.lastChange === mine) {
+		notice.lastChange = null;
 	}
 }
 
@@ -310,11 +307,11 @@ export interface Deletion {
 export const deletions = $state<{ id: string; settledAt?: number }[]>([]);
 
 /** Why the server didn't do as it was asked, as a sentence. */
-const reason = (result: Awaited<ReturnType<Post>> | null) =>
+const failureReason = (result: Awaited<ReturnType<Post>> | null) =>
 	result?.type === 'failure' && result.data?.message ? String(result.data.message) : TRY_AGAIN;
 
 /** After something the server didn't do: says so if it can't be reached, or goes to sign in. */
-async function notDone(result: Awaited<ReturnType<Post>> | null) {
+async function goOfflineOrToSignIn(result: Awaited<ReturnType<Post>> | null) {
 	if (!result) await lostConnection();
 	// Signed out. The location comes from the server, so it's already resolved.
 	// eslint-disable-next-line svelte/no-navigation-without-resolve
@@ -332,8 +329,8 @@ export async function deleteEntry(
 ) {
 	const order = orderAround(id);
 	const done = { account, day, ids: [id], text: `Deleted ${what}` };
-	const cant = (problem: string) => {
-		notice.added = null;
+	const showProblem = (problem: string) => {
+		notice.lastChange = null;
 		notice.problem = problem;
 	};
 	notice.problem = null;
@@ -343,17 +340,17 @@ export async function deleteEntry(
 		try {
 			taken = await takeWaiting(id);
 		} catch {
-			return cant(`Couldn't delete ${what}. This device couldn't save the change.`);
+			return showProblem(`Couldn't delete ${what}. This device couldn't save the change.`);
 		}
 		// Otherwise it was sent meanwhile, and only the server can delete it.
 		if (taken) {
 			const entry = taken;
-			notice.added = { ...done, kept: true, putBack: () => putBackHere(entry, order) };
+			notice.lastChange = { ...done, onDevice: true, putBack: () => putBackHere(entry, order) };
 			await leave?.();
 			return;
 		}
 	}
-	if (connection.offline) return cant(DELETE_OFFLINE);
+	if (connection.offline) return showProblem(DELETE_OFFLINE);
 
 	deletions.push({ id });
 	// The one in the array, so that changing it is noticed.
@@ -367,10 +364,10 @@ export async function deleteEntry(
 	body.append('account', account);
 	body.append('id', id);
 	// After any move of it that's still on its way.
-	const answer = sending.then(() => postToToday('remove', body).catch(() => null));
-	sending = answer;
+	const answer = lastMoveOrDelete.then(() => postToToday('remove', body).catch(() => null));
+	lastMoveOrDelete = answer;
 
-	notice.added = {
+	notice.lastChange = {
 		...done,
 		async putBack() {
 			const result = await answer;
@@ -383,21 +380,22 @@ export async function deleteEntry(
 		}
 	};
 	// Read back, because the state holds its own copy.
-	const mine = notice.added;
+	const mine = notice.lastChange;
 
 	const result = await answer;
 	if (result?.type === 'success') {
 		shown.settledAt = Date.now();
 		// Another device got there first, so there's nothing to put back.
-		if (!result.data?.undo && notice.added === mine) cant(`${what} was already deleted`);
+		if (!result.data?.undo && notice.lastChange === mine)
+			showProblem(`${what} was already deleted`);
 		await (leave ?? invalidateAll)();
 		return;
 	}
 	showAgain();
-	const problem = `Couldn't delete ${what}. ${reason(result)}`;
-	if (notice.added === mine) cant(problem);
+	const problem = `Couldn't delete ${what}. ${failureReason(result)}`;
+	if (notice.lastChange === mine) showProblem(problem);
 	else notice.problem = problem;
-	await notDone(result);
+	await goOfflineOrToSignIn(result);
 }
 
 /**
@@ -408,29 +406,29 @@ export async function deleteSavedMeal(
 	{ id, name }: { id: number; name: string },
 	leave: () => Promise<unknown>
 ) {
-	const send = postToMeal(id);
+	const postAction = postToMeal(id);
 	notice.problem = null;
-	const result = await send('remove', new FormData()).catch(() => null);
+	const result = await postAction('remove', new FormData()).catch(() => null);
 
 	if (result?.type !== 'success') {
-		notice.added = null;
-		notice.problem = `Couldn't delete ${name}. ${reason(result)}`;
-		await notDone(result);
+		notice.lastChange = null;
+		notice.problem = `Couldn't delete ${name}. ${failureReason(result)}`;
+		await goOfflineOrToSignIn(result);
 		return;
 	}
 	const undo = result.data?.undo;
 	if (undo) {
 		const body = new FormData();
 		body.append('undo', String(undo));
-		notice.added = {
+		notice.lastChange = {
 			ids: [],
 			text: `Deleted ${name}`,
 			savedMeal: true,
-			putBack: () => restore(send, body)
+			putBack: () => restore(postAction, body)
 		};
 	} else {
 		// Another device got there first, so there's nothing to put back.
-		notice.added = null;
+		notice.lastChange = null;
 		notice.problem = `${name} was already deleted`;
 	}
 	await leave();
@@ -438,37 +436,37 @@ export async function deleteSavedMeal(
 
 /** Puts back an entry that was waiting on this device, whether or not there's a connection. */
 async function putBackHere(entry: Waiting, order?: string[]) {
-	const added = notice.added;
+	const change = notice.lastChange;
 	try {
 		await putBackWaiting(entry, order);
 	} catch {
 		notice.problem = "Couldn't undo. This device couldn't save the change.";
 		return;
 	}
-	if (notice.added === added) notice.added = null;
+	if (notice.lastChange === change) notice.lastChange = null;
 }
 
 /** Asks the server to put back what it deleted. */
-async function restore(send: Post, body: FormData, showAgain?: () => void) {
-	const added = notice.added;
+async function restore(postAction: Post, body: FormData, showAgain?: () => void) {
+	const change = notice.lastChange;
 	// From an earlier try.
 	notice.problem = null;
-	const result = await send('restore', body).catch(() => null);
+	const result = await postAction('restore', body).catch(() => null);
 
 	if (result?.type === 'success') {
 		showAgain?.();
-		if (notice.added === added) notice.added = null;
+		if (notice.lastChange === change) notice.lastChange = null;
 		await invalidateAll();
 		return;
 	}
 	if (result?.type === 'failure') {
 		// Trying again wouldn't help.
-		if (notice.added === added) notice.added = null;
-		notice.problem = reason(result);
+		if (notice.lastChange === change) notice.lastChange = null;
+		notice.problem = failureReason(result);
 		return;
 	}
 	notice.problem = UNDO_FAILED;
-	await notDone(result);
+	await goOfflineOrToSignIn(result);
 }
 
 const addedText = (what: string, meal: Meal) =>
@@ -486,14 +484,14 @@ async function addToDevice({ account, day, meal, what, items }: Add) {
 	} catch {
 		return null;
 	}
-	notice.added = { account, day, ids, text: addedText(what, meal), kept: true };
+	notice.lastChange = { account, day, ids, text: addedText(what, meal), onDevice: true };
 
 	if (!connection.offline) {
 		await Promise.race([sendWaiting(), new Promise((done) => setTimeout(done, BRIEFLY))]);
 	}
 	const added = entriesOf(account).filter((entry) => ids.includes(entry.id));
 	// Today shows why, so it shouldn't also say that it was added.
-	if (added.some((entry) => entry.state === 'refused')) notice.added = null;
+	if (added.some((entry) => entry.state === 'refused')) notice.lastChange = null;
 	// Asks the browser not to clear these to save space.
 	if (added.some((entry) => entry.state === 'waiting')) void navigator.storage?.persist?.();
 	return ids;
@@ -516,12 +514,12 @@ const UNDO_FAILED = "Couldn't undo. Check your connection, then try again.";
 async function removeAdded(ids: string[], account: string | undefined) {
 	const result = await sendUndo(ids, account);
 	if (result?.type === 'success') {
-		unsend(ids);
-		if (notice.added?.ids.some((id) => ids.includes(id))) notice.added = null;
+		markAmountsUndone(ids);
+		if (notice.lastChange?.ids.some((id) => ids.includes(id))) notice.lastChange = null;
 		await invalidateAll();
 		return { removed: true as const };
 	}
-	await notDone(result);
+	await goOfflineOrToSignIn(result);
 	if (result?.type === 'redirect') return { removed: false as const, problem: null };
 	const problem = result?.type === 'failure' ? String(result.data?.message) : UNDO_FAILED;
 	return { removed: false as const, problem };
@@ -533,36 +531,38 @@ export async function undoAdded(ids: string[], account: string | undefined) {
 	return result.removed ? null : (result.problem ?? UNDO_FAILED);
 }
 
-export async function undoLastAdd() {
-	const added = notice.added;
-	if (!added) return;
+export async function undoLastChange() {
+	const change = notice.lastChange;
+	if (!change) return;
 	notice.problem = null;
 
-	if (added.putBack) return added.putBack();
-	if (added.move) {
-		const { from, to, what, order } = added.move;
-		notice.added = null;
-		const back = { ...added.move, from: to, to: from, back: order };
+	if (change.putBack) return change.putBack();
+	if (change.move) {
+		const { from, to, what, order } = change.move;
+		notice.lastChange = null;
+		const back = { ...change.move, from: to, to: from, orderToRestore: order };
 		// It may have been sent since it was moved here, and then the server moves it back.
 		if ((await moveHere(back)) !== null) return;
 		// Undo can be tried again, unless something else has happened since.
-		if (!(await move(back, `Couldn't undo moving ${what}.`)) && notice.added === null) {
-			notice.added = added;
+		if (!(await move(back, `Couldn't undo moving ${what}.`)) && notice.lastChange === null) {
+			notice.lastChange = change;
 		}
 		return;
 	}
 
-	const ids = added.kept ? await removeEntries(added.ids).catch(() => added.ids) : added.ids;
+	const ids = change.onDevice
+		? await removeEntries(change.ids).catch(() => change.ids)
+		: change.ids;
 	if (ids.length === 0) {
-		if (notice.added === added) notice.added = null;
+		if (notice.lastChange === change) notice.lastChange = null;
 		return;
 	}
 
-	const result = await removeAdded(ids, added.account);
+	const result = await removeAdded(ids, change.account);
 	if (!result.removed) {
 		notice.problem = result.problem;
 		// Undo tries this one again, even if something else was added meanwhile.
-		notice.added = added;
+		notice.lastChange = change;
 	}
 }
 
@@ -584,7 +584,7 @@ export async function markDay(account: string, day: string, complete: boolean) {
 			? String(result.data?.message)
 			: "Couldn't save. Check your connection, then try again.";
 	// Otherwise the problem would show with an Undo for the last add.
-	notice.added = null;
+	notice.lastChange = null;
 	if (!result) await lostConnection();
 	// Signed out. The location comes from the server, so it's already resolved.
 	// eslint-disable-next-line svelte/no-navigation-without-resolve
