@@ -4,10 +4,10 @@ import { foodFinder } from '../foods/search.ts';
 import type { FoodRef } from '../log/foods.ts';
 import { findMeal, mealFromCall, saveMeal } from '../meals/index.ts';
 import { describeMeal, mealOutput, readId } from './search-foods.ts';
-import { amount, creating, name, Refused, UNITS } from './values.ts';
+import { amount, createCallId, name, Refused, UNITS } from './values.ts';
 
 export const createMealInput = z.strictObject({
-	callId: creating,
+	callId: createCallId,
 	name: name.describe('What the person calls it, such as "usual lunch"'),
 	items: z
 		.array(

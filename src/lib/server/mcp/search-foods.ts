@@ -4,7 +4,7 @@ import { searchFoods, type FoodResult } from '../foods/search.ts';
 import type { FoodRef } from '../log/foods.ts';
 import { searchMeals, type Item, type SavedMeal } from '../meals/index.ts';
 import { forAmount } from '../../ui/portion.ts';
-import { eachNutrient, known, orUnknown, round, UNITS } from './values.ts';
+import { eachNutrient, numberOrUnknown, orUnknown, round, UNITS } from './values.ts';
 
 const LIMIT = 20;
 
@@ -29,7 +29,7 @@ export const foodOutput = z.object({
 	name: z.string(),
 	brand,
 	unit: z.enum(['g', 'ml']).describe('The unit that log_food takes an amount of this in'),
-	per100: z.object(eachNutrient(() => known)).describe('For 100 of the unit'),
+	per100: z.object(eachNutrient(() => numberOrUnknown)).describe('For 100 of the unit'),
 	portions: z
 		.array(z.object({ name: z.string(), amount: z.number() }))
 		.describe('Common portions, and how much each is in the unit')
@@ -40,7 +40,7 @@ export const mealOutput = z.object({
 	name: z.string(),
 	items: z.array(z.object({ name: z.string(), brand, amount: z.string() })),
 	totals: z
-		.object(eachNutrient(() => known))
+		.object(eachNutrient(() => numberOrUnknown))
 		.describe('For the whole meal. Unknown if it is unknown for any item.'),
 	canBeLogged: z.boolean().describe('False when a food in it no longer exists')
 });

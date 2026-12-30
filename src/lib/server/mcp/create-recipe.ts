@@ -4,10 +4,10 @@ import { foodFinder } from '../foods/search.ts';
 import { recipeFromCall, saveRecipe } from '../recipes/index.ts';
 import { readFoods } from './create-meal.ts';
 import { describeFood, foodOutput } from './search-foods.ts';
-import { amount, creating, name, Refused, UNITS } from './values.ts';
+import { amount, createCallId, name, Refused, UNITS } from './values.ts';
 
 export const createRecipeInput = z.strictObject({
-	callId: creating,
+	callId: createCallId,
 	name: name.describe('What the dish is'),
 	portions: amount.describe('How many portions it makes'),
 	cookedWeight: amount
