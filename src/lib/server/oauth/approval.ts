@@ -127,7 +127,7 @@ function outcome({ problem }: Exchange, response: Response): Outcome {
 function explain(error: string | undefined) {
 	switch (error) {
 		case 'invalid_client':
-			return "Macronaut doesn't know this app, or couldn't read its details. Only Claude's web, desktop and phone apps can connect.";
+			return "Macronaut doesn't know this app, or couldn't read its details. Only Claude's web, desktop and phone apps, and ChatGPT, can connect.";
 		case 'invalid_redirect_uri':
 			return "It asked to send you to an address that isn't one of its own.";
 		default:

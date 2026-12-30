@@ -152,7 +152,7 @@ If it's the wrong day, open Macronaut in a browser once. That's how it learns yo
 
 - **Claude can't reach the server**: open `https://macronaut.example.com/.well-known/oauth-protected-resource/mcp` on your phone with Wi-Fi off. You should see a few lines that include your address. If they say connecting apps is turned off, set `ORIGIN`
 - **It works in your browser but not in Claude**: a firewall or a Cloudflare rule that blocks bots can stop Claude connecting. Let [Anthropic's addresses](https://platform.claude.com/docs/en/api/ip-addresses) through
-- **Macronaut says the app can't connect**: only Claude's web, desktop and phone apps can. Claude Code [uses a key](connect-claude-code-and-codex.md) instead
+- **Macronaut says the app can't connect**: of the Claude apps, only the web, desktop and phone ones can connect this way. Claude Code [uses a key](connect-claude-code-and-codex.md) instead. ChatGPT can sign in too, with [its own guide](connect-chatgpt.md)
 - **Claude says it isn't allowed to add, or to change goals, meals or foods**: its permission doesn't cover it. [Approve it again](#change-what-claude-can-do)
 - **The address in Claude is different from `ORIGIN`**: they have to match. Remove the connector and add it again with the right one
 

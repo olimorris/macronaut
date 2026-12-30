@@ -14,7 +14,10 @@
 
 	let { data } = $props();
 
-	const GUIDE = 'https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude.md';
+	const CLAUDE_GUIDE =
+		'https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude.md';
+	const CHATGPT_GUIDE =
+		'https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-chatgpt.md';
 
 	type Kind = 'app' | 'key' | 'scale';
 	type Row = (typeof data)['keys'][number];
@@ -115,9 +118,15 @@
 		<div class="nothing">
 			<h2 tabindex="-1" bind:this={nothing}>Nothing is connected</h2>
 			<p class="quiet">
-				Tell Claude what you ate and it logs it for you, or make a key for Claude Code or Codex.
+				Tell Claude or ChatGPT what you ate and it logs it for you, or make a key for Claude Code or
+				Codex.
 			</p>
-			<a class="guide" href={GUIDE} target="_blank" rel="noreferrer">How to connect Claude</a>
+			<a class="guide" href={CLAUDE_GUIDE} target="_blank" rel="noreferrer">
+				How to connect Claude
+			</a>
+			<a class="guide second" href={CHATGPT_GUIDE} target="_blank" rel="noreferrer">
+				How to connect ChatGPT
+			</a>
 			<Button variant="soft" size="large" href="/settings/connections/new-key">Make a key</Button>
 			<Button variant="soft" size="large" href="/settings/connections/new-scale">
 				Add a scale
@@ -130,7 +139,10 @@
 		</p>
 		<section>
 			{@render list('app', 'Apps', data.connections, 'No apps are connected.')}
-			<a class="more" href={GUIDE} target="_blank" rel="noreferrer">How to connect Claude</a>
+			<a class="more" href={CLAUDE_GUIDE} target="_blank" rel="noreferrer">How to connect Claude</a>
+			<a class="more" href={CHATGPT_GUIDE} target="_blank" rel="noreferrer">
+				How to connect ChatGPT
+			</a>
 		</section>
 		<section>
 			{@render list('key', 'Keys', data.keys, 'You have no keys.')}
@@ -186,7 +198,7 @@
 		text-align: center;
 	}
 
-	/* As a large filled Button, which can only lead to Macronaut's own pages. */
+	/* As a large Button, which can only lead to Macronaut's own pages. */
 	.guide {
 		display: flex;
 		align-items: center;
@@ -199,6 +211,12 @@
 		font-size: var(--text-button);
 		font-weight: 700;
 		text-decoration: none;
+	}
+
+	/* Soft, because a screen has one filled button. */
+	.second {
+		background: var(--color-tint);
+		color: var(--color-main);
 	}
 
 	/* Only as wide as its words, so the space beside them isn't a link. */

@@ -189,28 +189,32 @@ test('with nothing connected, it offers the guide, a key and a scale', async () 
 	expect(links).toEqual([
 		'/settings',
 		'https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-claude.md',
+		'https://github.com/olimorris/macronaut/blob/main/docs/guide/connect-chatgpt.md',
 		'/settings/connections/new-key',
 		'/settings/connections/new-scale'
 	]);
 });
 
-test('with nothing connected, the guide opens in a new tab', async () => {
-	expect(guideLinks(await show())).toEqual([
-		['How to connect Claude', `${GUIDES}connect-claude.md`, true]
-	]);
+const APP_GUIDES = [
+	['How to connect Claude', `${GUIDES}connect-claude.md`, true],
+	['How to connect ChatGPT', `${GUIDES}connect-chatgpt.md`, true]
+];
+
+test('with nothing connected, the guides open in a new tab', async () => {
+	expect(guideLinks(await show())).toEqual(APP_GUIDES);
 });
 
 test.each([
 	['an app', () => connect(ann, 'Claude')],
 	['a key', () => createKey(db, { userId: ann.id, name: 'Laptop', scope: 'log:read' })],
 	['a scale', () => createWeightCode(db, ann.id, 'Scale')]
-])('with %s connected, the Apps section still links to the guide', async (_, add) => {
+])('with %s connected, the Apps section still links to the guides', async (_, add) => {
 	add();
 
 	const apps = (await show()).match(/<section[^>]*>(.*?)<\/section>/s)![1];
 
 	expect(apps).toContain('>Apps</h2>');
-	expect(guideLinks(apps)).toEqual([['How to connect Claude', `${GUIDES}connect-claude.md`, true]]);
+	expect(guideLinks(apps)).toEqual(APP_GUIDES);
 	// Make a key is the main button now, so this isn't styled as one.
 	expect(apps).not.toMatch(/class="[^"]*\bguide\b/);
 });
