@@ -1,7 +1,7 @@
 <!--
-	The mark from assets/logo.svg, and assets/logo-dark.svg in the dark theme. Its colours are its own,
-	not tokens. The light and dark bowls are shaded differently, so each is drawn and is see-through in
-	the other theme.
+	The mark from docs/assets/logo.svg, and docs/assets/logo-dark.svg in the dark theme. Its colours are
+	its own, not tokens. The light and dark bowls are shaded differently, so each is drawn and is
+	see-through in the other theme.
 -->
 <script lang="ts">
 	/** `markOnly` leaves out the name. */
