@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/olimorris/macronaut/compare/v1.2.0...v1.3.0) (2027-01-02)
+
+
+### Features
+
+* copy a food from a past day to today ([#153](https://github.com/olimorris/macronaut/issues/153)) ([98acf8b](https://github.com/olimorris/macronaut/commit/98acf8bc0fcea6082ac052fb35c968f67e69c1a5))
+
 ## [1.2.0](https://github.com/olimorris/macronaut/compare/v1.1.0...v1.2.0) (2026-12-30)
 
 
