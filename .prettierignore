@@ -3,7 +3,7 @@
 build/
 bun.lock
 drizzle/
-assets/
+docs/assets/
 docs/mockups/
 docs/duo-test/
 docs/ROADMAP.md

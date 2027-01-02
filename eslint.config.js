@@ -10,7 +10,7 @@ export default defineConfig(
 		'.orbit/',
 		'.svelte-kit/',
 		'build/',
-		'assets/',
+		'docs/assets/',
 		'docs/mockups/',
 		'docs/duo-test/'
 	]),
