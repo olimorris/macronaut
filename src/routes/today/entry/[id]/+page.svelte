@@ -9,7 +9,7 @@
 	import { editable, removeFrom } from '#lib/ui/format.ts';
 	import { sendForm } from '#lib/ui/forms.ts';
 	import { entrySource, MEAL_OPTIONS } from '#lib/ui/labels.ts';
-	import { deleteEntry } from '#lib/ui/log.svelte.ts';
+	import { addToLog, deleteEntry } from '#lib/ui/log.svelte.ts';
 	import Notice from '#lib/ui/Notice.svelte';
 	import Switch from '#lib/ui/Switch.svelte';
 	import TextField from '#lib/ui/TextField.svelte';
@@ -25,6 +25,29 @@
 		entrySource({ addedByAi: entry.addedBy === 'ai', isEstimate: entry.isEstimate })
 	);
 	let removing = $state(false);
+	let copying = $state(false);
+
+	/** Adds the food to the same meal today, then goes back to its day, where the message has Undo. */
+	async function copyToToday() {
+		const { id, userId, day, meal, name } = entry;
+		copying = true;
+		try {
+			const added = await addToLog({
+				action: 'copy',
+				account: String(userId),
+				day: data.today,
+				meal,
+				what: `${name ?? 'typed-in calories'} to today`,
+				fields: [['from', id]],
+				showOn: day
+			});
+			// The address is made with `resolve`, then given its query.
+			// eslint-disable-next-line svelte/no-navigation-without-resolve
+			if (added) await goto(resolve('/') + `?day=${day}`);
+		} finally {
+			copying = false;
+		}
+	}
 
 	/** Goes back to the day, where the message has Undo. Without a script, the form does the rest. */
 	async function remove(event: SubmitEvent) {
@@ -95,8 +118,14 @@
 			</EntryValues>
 		</form>
 
+		{#if entry.day < data.today}
+			<Button variant="outlined" size="large" disabled={copying || removing} onclick={copyToToday}>
+				Copy to today
+			</Button>
+		{/if}
+
 		<form method="POST" action="?/remove" onsubmit={remove}>
-			<Button type="submit" variant="delete" size="large" disabled={removing}>
+			<Button type="submit" variant="delete" size="large" disabled={copying || removing}>
 				{removeFrom(entry.day, data.today)}
 			</Button>
 		</form>

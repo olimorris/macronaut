@@ -23,7 +23,7 @@ import {
 	use
 } from '#lib/offline/testing.ts';
 import { createdFoods } from '#lib/server/db/schema.ts';
-import { addLogEntry } from '#lib/server/log/entries.ts';
+import { addLogEntry, removeEntry } from '#lib/server/log/entries.ts';
 import type { Meal } from './meals.ts';
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 120_000 });
@@ -170,6 +170,51 @@ test("undoing a copy removes only what was copied, and the copies keep yesterday
 	await press('button.undo');
 	await soon(() => expect(onServer(ann).map(({ name }) => name)).toEqual(['Soup']));
 	expect(onServer(ann, ago(1))).toHaveLength(3);
+});
+
+test('"Copy to today" adds the food to its meal today, and undo removes only the copy', async () => {
+	const past = ago(2);
+	const byHand = { userId: ann, meal: 'lunch', addedBy: 'person', isEstimate: false } as const;
+	const rice = { name: 'Rice', amount: 90, amountUnit: 'g', calories: 117, protein: 2.4 } as const;
+	const typed = { name: null, calories: 250 };
+	const ids = { rice: crypto.randomUUID(), typed: crypto.randomUUID() };
+	addLogEntry(db, { ...byHand, ...rice, id: ids.rice, day: past });
+	addLogEntry(db, { ...byHand, ...typed, id: ids.typed, day: past });
+	eat(ann, today, 'Toast');
+	await use();
+	const originals = onServer(ann, past);
+
+	for (const [id, values, says] of [
+		[ids.rice, rice, 'Added Rice to today'],
+		[ids.typed, typed, 'Added typed-in calories to today']
+	] as const) {
+		await open(`/today/entry/${id}`);
+		await press('button::-p-text(Copy to today)');
+		await see(says);
+		expect(path()).toBe('/');
+		expect(new URL(page.url()).search).toBe(`?day=${past}`);
+		expect(onServer(ann)).toMatchObject([{ name: 'Toast' }, { ...values, meal: 'lunch' }]);
+		expect(onServer(ann, past)).toEqual(originals);
+
+		await press('button.undo');
+		await soon(() => expect(onServer(ann).map(({ name }) => name)).toEqual(['Toast']));
+		expect(onServer(ann, past)).toEqual(originals);
+	}
+});
+
+test("a copy to today that can't be saved stays on the food's screen and says why", async () => {
+	eat(ann, ago(1), 'Porridge');
+	const [{ id }] = onServer(ann, ago(1));
+	await use();
+	await open(`/today/entry/${id}`);
+	// Deleted elsewhere since the screen was opened.
+	removeEntry(db, ann, id);
+
+	await press('button::-p-text(Copy to today)');
+
+	await see('Those entries have changed. Reload the page and try again.');
+	expect(path()).toBe(`/today/entry/${id}`);
+	expect(onServer(ann)).toEqual([]);
 });
 
 test('a waiting food moves offline, survives closing the app, and is sent to its new meal', async () => {

@@ -133,17 +133,33 @@ test('another meal puts it at the end of that one, and saving in the same meal l
 	expect(names('lunch')).toEqual(['Pie', 'Rice']);
 });
 
-test.each([
-	['2026-12-01T12:00:00Z', 'Remove from today'],
-	['2026-12-02T12:00:00Z', 'Remove from Tue 1 December']
-])('on %s the button says "%s"', async (now, says) => {
+/** The text of each button on the entry's screen, from top to bottom, as of `now`. */
+async function buttonsAt(now: string) {
 	vi.useFakeTimers({ now: new Date(now) });
 	try {
 		const data = (await load(event(ann))) as PageData;
-		expect(render(Page, { props: { data, form: null } }).body).toContain(says);
+		const { body } = render(Page, { props: { data, form: null } });
+		return [...body.matchAll(/<button[^>]*>(.*?)<\/button>/gs)].map(([, inside]) =>
+			inside.replace(/<svg.*?<\/svg>|<[^>]*>/gs, '').trim()
+		);
 	} finally {
 		vi.useRealTimers();
 	}
+}
+
+test('an entry from today can be removed from today, and not copied to it', async () => {
+	const buttons = await buttonsAt('2026-12-01T12:00:00Z');
+
+	expect(buttons).toContain('Remove from today');
+	expect(buttons).not.toContain('Copy to today');
+});
+
+test('an entry from a past day has "Copy to today" directly above "Remove from…"', async () => {
+	const buttons = await buttonsAt('2026-12-02T12:00:00Z');
+
+	const remove = buttons.indexOf('Remove from Tue 1 December');
+	expect(remove).toBeGreaterThan(0);
+	expect(buttons[remove - 1]).toBe('Copy to today');
 });
 
 test('saving without typing anything leaves the exact values', async () => {
