@@ -18,6 +18,10 @@ Press the food on Today. Change its meal, amount or values, then press **Save**.
 
 **Copy yesterday** shows on a meal while it's empty, if the day before has food in that meal. Press it to add the same food. On a past day, it copies from the day before that one. You can undo it.
 
+## Copy a food to today
+
+Open a food from a past day and press **Copy to today** to add it to the same meal today. It copies the food as last saved, and you can undo it.
+
 ## Type in calories
 
 Use this when you know the numbers and don't need to find a food.

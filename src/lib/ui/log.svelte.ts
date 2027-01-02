@@ -148,6 +148,8 @@ interface Add {
 	items?: ToLog[];
 	/** Given for a food, so that it's known as the last amount before the page has loaded again. */
 	eaten?: Eaten;
+	/** The day whose screen says it was added, if that isn't the `day` it was added to. */
+	showOn?: string;
 }
 
 /** How long to stay on the page for the server to answer, for what's already on this device. */
@@ -158,7 +160,7 @@ const BRIEFLY = 1500;
  * this device if `items` is given, and otherwise on the server, with the page's data up to date.
  */
 export async function addToLog(add: Add) {
-	const { action, account, day, meal, what, fields = [], count = 1 } = add;
+	const { action, account, day, meal, what, fields = [], count = 1, showOn = day } = add;
 	notice.problem = null;
 	const kept = await addToDevice(add);
 	if (kept) return kept;
@@ -180,7 +182,7 @@ export async function addToLog(add: Add) {
 	}
 	notice.lastChange = {
 		account,
-		day,
+		day: showOn,
 		ids: sent.ids,
 		// A copy's `what` already names the meal.
 		text: action === 'copy' ? `Added ${what}` : addedText(what, meal)
@@ -476,7 +478,7 @@ const addedText = (what: string, meal: Meal) =>
  * Saves what's added on this device, then starts sending it. Returns null if it can't be: the
  * browser may not allow storage, and then it has to go straight to the server.
  */
-async function addToDevice({ account, day, meal, what, items }: Add) {
+async function addToDevice({ account, day, meal, what, items, showOn = day }: Add) {
 	if (!account || !items) return null;
 	let ids: string[];
 	try {
@@ -484,7 +486,7 @@ async function addToDevice({ account, day, meal, what, items }: Add) {
 	} catch {
 		return null;
 	}
-	notice.lastChange = { account, day, ids, text: addedText(what, meal), onDevice: true };
+	notice.lastChange = { account, day: showOn, ids, text: addedText(what, meal), onDevice: true };
 
 	if (!connection.offline) {
 		await Promise.race([sendWaiting(), new Promise((done) => setTimeout(done, BRIEFLY))]);
